@@ -1,10 +1,13 @@
 from collections import deque
+from dataclasses import replace
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
+import module.base.timer as timer_module
 import module.island_handler.dock as dock_module
-from module.island_handler.dock import IslandDock, dock_character_matches
+from module.island_handler.dock import DockPage, IslandDock, dock_character_matches
 from module.island_handler.dock_scanner import Character
 
 
@@ -15,11 +18,6 @@ class FakeButton:
 
     def __repr__(self):
         return 'FakeButton({!r})'.format(self.name)
-
-
-class FakeDetect:
-    def load_color(self, image):
-        self.image = image
 
 
 def character(identity, *, status='free', emotion=100, emotion_limit=110, grade='B', page='p'):
@@ -33,9 +31,15 @@ def character(identity, *, status='free', emotion=100, emotion_limit=110, grade=
     )
 
 
-def card_anchor(index):
-    x, y = index % 6 * 140, 11 + index // 6 * 180
-    return SimpleNamespace(area=(x, y, x + 18, y + 18))
+def card_anchor(index, origin=(56, 139)):
+    return index % 6, origin[1] + index // 6 * 180
+
+
+def page_snapshot(grid, characters):
+    portraits = tuple(np.random.RandomState(index).randint(0, 255, (54, 68, 3)).astype(np.uint8)
+                      if c.identity in dock_module.UNKNOWN_IDENTITIES else None
+                      for index, c in enumerate(characters))
+    return DockPage(grid, tuple(c.identity for c in characters), portraits)
 
 
 def make_main(pages, selected=(), grid_size=None, grid_origins=None):
@@ -49,36 +53,40 @@ def make_main(pages, selected=(), grid_size=None, grid_origins=None):
     main._selected_buttons = set(selected)
     main.device = SimpleNamespace(image=object(), click_record_remove=lambda name: None)
 
-    def scan_page(disabled=()):
+    def get_grid():
         characters = list(main._pages[min(main._page_index, len(main._pages) - 1)])
         count = len(characters) if grid_size is None else grid_size
         origin = (56, 139) if grid_origins is None else grid_origins[main._page_index]
-        main.dock_grid = SimpleNamespace(buttons=[None] * count, origin=origin,
-                                         grid_shape=(6, (count + 5) // 6))
+        return SimpleNamespace(buttons=[None] * count, origin=origin,
+                               grid_shape=(6, (count + 5) // 6),
+                               card_count=len(characters), has_third_row=False)
+
+    def scan_page(disabled=(), after_drag=False):
+        main.device.image = object()
+        characters = list(main._pages[min(main._page_index, len(main._pages) - 1)])
+        main.dock_grid = get_grid()
+        main.dock_page = page_snapshot(main.dock_grid, characters)
         return characters
 
     def sort_method(enable=True, wait_loading=True):
+        assert wait_loading is False
         main._sort_calls.append(enable)
 
     def next_page(wait_loading=True):
+        assert wait_loading is False
         main._next_calls += 1
-        main._terminal_transition = main._page_index >= len(main._pages) - 1
         main._page_index = min(main._page_index + 1, len(main._pages) - 1)
 
     def prev_page(wait_loading=True):
+        assert wait_loading is False
         main._prev_calls += 1
-        main._terminal_transition = main._page_index == 0
         main._page_index = max(main._page_index - 1, 0)
-
-    def appear(button, offset=0):
-        return getattr(main, '_terminal_transition', False)
 
     main.island_dock_scan_page = scan_page
     main.island_dock_has_third_row = lambda: False
     main.island_dock_sort_method_dsc_set = sort_method
     main.next_dock_page = next_page
     main.prev_dock_page = prev_page
-    main.appear = appear
     main.loop = lambda skip_first=True, timeout=None: range(len(pages) + 3)
     main.is_button_selected = lambda button, color=None: button in main._selected_buttons
     main.island_dock_select_one = lambda button: main._clicks.append(button) or True
@@ -94,14 +102,6 @@ def make_scanning_main(monkeypatch, frames, anchor_counts=None, grid_origins=Non
     if grid_origins is None:
         grid_origins = [(56, 139)] * len(frames)
 
-    def get_grid():
-        index = images.index(main.device.image)
-        rows = (len(frames[index]) + 5) // 6
-        return SimpleNamespace(buttons=[None] * (6 * rows), origin=grid_origins[index],
-                               delta=(140, 180), grid_shape=(6, rows))
-
-    main.get_dock_grid = get_grid
-    main.dock_grid = get_grid()
     if anchor_counts is None:
         anchor_counts = [len(frame) for frame in frames]
 
@@ -113,14 +113,20 @@ def make_scanning_main(monkeypatch, frames, anchor_counts=None, grid_origins=Non
 
     def anchors():
         frame_index = images.index(main.device.image)
-        y_offset = grid_origins[frame_index][1] - 139
-        return [SimpleNamespace(area=(anchor.area[0], anchor.area[1] + y_offset,
-                                      anchor.area[2], anchor.area[3] + y_offset))
-                for anchor in (card_anchor(index) for index in range(anchor_counts[frame_index]))]
+        return [card_anchor(index, grid_origins[frame_index])
+                for index in range(anchor_counts[frame_index])]
 
     main._get_dock_anchors = anchors
     main.loop = loop
-    main.island_dock_has_third_row = lambda: False
+
+    def stable_frames(skip_first=True):
+        for _ in main.loop(skip_first=skip_first):
+            grid = main.dock_grid
+            frame = frames[images.index(main.device.image)][:grid.card_count]
+            main.dock_page = page_snapshot(grid, frame)
+            yield grid if grid.card_count else None
+
+    main._stable_dock_frames = stable_frames
     main.next_dock_page = lambda: pytest.fail('Swiped while confirming empty cards')
     main.prev_dock_page = lambda: pytest.fail('Swiped while confirming empty cards')
     scanned = []
@@ -134,14 +140,75 @@ def make_scanning_main(monkeypatch, frames, anchor_counts=None, grid_origins=Non
 
         def scan(self, image):
             index = images.index(image)
-            frame = frames[index]
             scanned.append(image)
-            if self.grid.origin != grid_origins[index]:
-                return [character('unknown') for _ in frame]
-            return list(frame)
+            return list(frames[index])
 
     monkeypatch.setattr(dock_module, 'CharacterScanner', Scanner)
     return main, scanned, images
+
+
+def make_settling_main(monkeypatch, specs):
+    """Drive real stability detection with (card y, portrait order, card count) frames."""
+    main = object.__new__(IslandDock)
+    state = SimpleNamespace(specs=specs, frame=0, elapsed=0., events=[])
+    monkeypatch.setattr(timer_module, 'time', lambda: 100 + state.elapsed)
+    portraits = [np.random.RandomState(index).randint(30, 240, (50, 64, 3)).astype(np.uint8)
+                 for index in range(max(2, max(count for y, order, count in specs)))]
+
+    def current_spec():
+        return state.specs[min(state.frame, len(state.specs) - 1)]
+
+    def render():
+        y, order, count = current_spec()
+        image = np.zeros((720, 1280, 3), dtype=np.uint8)
+        for index in range(count):
+            left, top = 86 + index % 6 * 140, y + index // 6 * 180 + 17
+            portrait = portraits[index ^ order if index < 2 else index]
+            image[top:top + 50, left:left + 64] = portrait
+        return image
+
+    def screenshot():
+        state.elapsed = round(state.elapsed + 0.1, 2)
+        state.frame += 1
+        main.device.image = render()
+        state.events.append(('screenshot', current_spec()[0]))
+        return main.device.image
+
+    def get_grid():
+        y, _, count = current_spec()
+        return dock_module.DockGrid([card_anchor(index, (56, y)) for index in range(count)])
+
+    main.device = SimpleNamespace(image=render(), screenshot=screenshot,
+                                  click_record_remove=lambda name: None,
+                                  config=SimpleNamespace(Emulator_ControlMethod='MaaTouch'))
+    main.get_dock_grid = get_grid
+    return main, state
+
+
+def make_dragged_main(monkeypatch, specs, unreadable=False):
+    main, state = make_settling_main(monkeypatch, specs)
+
+    def stable_frames(skip_first=True):
+        state.events.append(('slow', state.frame))
+        grid = main.dock_grid
+        yield grid if grid.card_count else None
+
+    class Scanner:
+        def __init__(self, grid, **kwargs):
+            self.grid = grid
+
+        def disable(self, *fields):
+            pass
+
+        def scan(self, image):
+            state.events.append(('ocr', state.frame))
+            return [replace(character('Card{}'.format(index), grade='unknown' if unreadable else 'A'),
+                            button=button)
+                    for index, button in enumerate(self.grid.buttons[:self.grid.card_count])]
+
+    main._stable_dock_frames = stable_frames
+    monkeypatch.setattr(dock_module, 'CharacterScanner', Scanner)
+    return main, state
 
 
 def install_search_stub(monkeypatch, main, specs):
@@ -222,6 +289,15 @@ def test_scan_page_without_identity_does_not_retry_name_recognition(monkeypatch)
     assert main._disabled == ('identity', 'grade')
 
 
+def test_emotion_only_scan_retries_failed_ocr_and_accepts_real_zero(monkeypatch):
+    frames = [[character(None, emotion=None, emotion_limit=None, grade=None)],
+              [character(None, emotion=0, emotion_limit=None, grade=None)]]
+    main, scanned, images = make_scanning_main(monkeypatch, frames)
+
+    assert main.island_dock_scan_page(disabled=('identity', 'emotion_limit', 'grade')) == frames[-1]
+    assert scanned == images
+
+
 @pytest.mark.parametrize(('last', 'disabled', 'scan_count'), [
     (character('unknown', emotion=0, emotion_limit=0), (), 3),
     (character('unknown', emotion=0, emotion_limit=150), (), 3),
@@ -268,7 +344,84 @@ def test_scan_page_retries_an_unreadable_character_with_fresh_grid_coordinates(m
 
     assert main.island_dock_scan_page() == frames[-1]
     assert scanned == images
-    assert main.dock_grid.origin == (56, 145)
+    assert tuple(main.dock_grid.origin) == (56, 145)
+
+
+def test_separate_scans_refresh_coordinates_even_when_identity_stays_readable(monkeypatch):
+    frames = [[character('Alice')], [character('Alice')]]
+    origins = [(56, 139), (56, 142)]
+    main, scanned, images = make_scanning_main(monkeypatch, frames, grid_origins=origins)
+
+    class Scanner:
+        def __init__(self, grid, **kwargs):
+            self.grid = grid
+
+        def disable(self, *fields):
+            pass
+
+        def scan(self, image):
+            index = images.index(image)
+            scanned.append(image)
+            return [replace(frames[index][0], button=self.grid.buttons[0])]
+
+    monkeypatch.setattr(dock_module, 'CharacterScanner', Scanner)
+
+    first = main.island_dock_scan_page()[0]
+    main.device.screenshot()
+    second = main.island_dock_scan_page()[0]
+
+    assert scanned == images
+    assert first.identity == second.identity == 'Alice'
+    assert first.button.area == (56, 139, 180, 303)
+    assert second.button.area == (56, 142, 180, 306)
+
+
+def test_scan_page_waits_for_anchors_to_appear_on_a_later_frame(monkeypatch):
+    cards = [character('Alice')]
+    main, scanned, images = make_scanning_main(monkeypatch, [[], cards])
+
+    assert main.island_dock_scan_page() == cards
+    assert scanned == images[1:]
+    assert main.device.image is images[-1]
+    assert main.dock_grid.card_count == 1
+
+
+@pytest.mark.parametrize('first_bob_grade', ['unknown', 'B'])
+def test_scan_page_retries_unreadable_grades_with_known_identities(monkeypatch, first_bob_grade):
+    frames = [[character('Alice', grade='unknown'), character('Bob', grade=first_bob_grade)],
+              [character('Alice', grade='A'), character('Bob', grade='B')]]
+    main, scanned, images = make_scanning_main(monkeypatch, frames)
+
+    assert main.island_dock_scan_page() == frames[-1]
+    assert scanned == images
+
+
+def test_scan_page_keeps_known_grades_when_some_remain_unreadable_on_timeout(monkeypatch):
+    cards = [character('Alice', grade='A'), character('Bob', grade='unknown')]
+    main, scanned, images = make_scanning_main(monkeypatch, [cards])
+
+    assert main.island_dock_scan_page() == cards
+    assert scanned == images
+
+
+def test_unreadable_grades_leave_search_incomplete_without_handling_page(monkeypatch):
+    cards = [character('Alice', grade='unknown'), character('Bob', grade='unknown')]
+    main, scanned, images = make_scanning_main(monkeypatch, [cards])
+    main.island_dock_sort_method_dsc_set = lambda **kwargs: None
+
+    def handle_page(page):
+        pytest.fail('Handled a page with unreadable grades')
+
+    assert main.island_dock_search(handle_page) == (None, False)
+    assert scanned == images
+
+
+def test_scan_page_skips_grade_readiness_when_grade_is_disabled(monkeypatch):
+    cards = [character('Alice', grade='unknown'), character('Bob', grade='unknown')]
+    main, scanned, images = make_scanning_main(monkeypatch, [cards])
+
+    assert main.island_dock_scan_page(disabled=('grade',)) == cards
+    assert scanned == images
 
 
 def test_no_anchors_return_an_incomplete_page(monkeypatch):
@@ -305,7 +458,6 @@ def test_scan_page_keeps_an_unreadable_detected_card_on_timeout(monkeypatch):
 
 def test_scan_without_identity_can_reach_a_reliable_end(monkeypatch):
     main = make_main([[character(None, grade=None)]])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     result, completed = main.island_dock_search(lambda page: None, disabled=('identity', 'grade'))
 
@@ -325,7 +477,6 @@ def test_scan_without_identity_can_reach_a_reliable_end(monkeypatch):
 def test_unknown_cards_keep_search_incomplete(monkeypatch, identity, emotion, emotion_limit):
     candidate = character(identity, emotion=emotion, emotion_limit=emotion_limit)
     main = make_main([[candidate]])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     seen = []
 
     result, completed = main.island_dock_search(lambda page: seen.extend(page))
@@ -389,7 +540,6 @@ def test_search_stops_before_navigation_after_handler_decision(monkeypatch):
     first = character('First', page='first')
     second = character('Second', page='second')
     main = make_main([[first], [second]], grid_size=2)
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     result, completed = main.island_dock_search(
         lambda page: page[0] if page[0].identity == 'First' else None,
@@ -408,7 +558,6 @@ def test_reverse_search_reads_current_page_backwards_before_moving_up(monkeypatc
     main = make_main([[character('Lower')], [character('High'), highest]],
                      grid_size=12, grid_origins=[(56, 139), (56, 206)])
     main._page_index = 1
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_search(lambda page: page[0], descending=False, reverse=True) == (highest, True)
     assert main._sort_calls == [False]
@@ -422,7 +571,6 @@ def test_reverse_search_scans_to_confirmed_top_even_with_a_third_row(monkeypatch
     main = make_main([top, bottom], grid_size=12, grid_origins=[(56, 139), (56, 206)])
     main._page_index = 1
     main.island_dock_has_third_row = lambda: True
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     seen = []
 
     assert main.island_dock_search(
@@ -437,7 +585,6 @@ def test_reverse_search_selects_a_fresh_match_on_an_upper_page(monkeypatch):
     main = make_main([[character('LowerEligible'), chosen], [character('Other')]],
                      grid_size=12, grid_origins=[(56, 139), (56, 206)])
     main._page_index = 1
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     def select_page(page):
         for candidate in page:
@@ -452,66 +599,269 @@ def test_reverse_search_selects_a_fresh_match_on_an_upper_page(monkeypatch):
     assert main._next_calls == 0
 
 
+@pytest.mark.parametrize('dy', [-2, 2])
+def test_after_drag_scans_immediately_then_verifies_once_and_refreshes_buttons(monkeypatch, dy):
+    main, state = make_dragged_main(monkeypatch, [(250, 0, 6), (250 + dy, 0, 6)])
+
+    characters = main.island_dock_scan_page(after_drag=True)
+
+    assert state.events == [('ocr', 0), ('screenshot', 250 + dy)]
+    assert len(characters) == 6
+    assert characters[0].identity == 'Card0'
+    assert characters[0].button.area == (56, 250 + dy, 180, 414 + dy)
+    assert characters[-1].button.area == (756, 250 + dy, 880, 414 + dy)
+
+
+@pytest.mark.parametrize('specs', [
+    [(250, 0, 6), (253, 0, 6)],
+    [(250, 0, 6), (250, 1, 6)],
+    [(250, 0, 6), (250, 0, 5)],
+    [(250, 0, 6), (250, 0, 0)],
+    [(137, 0, 12), (137, 0, 13)],
+    [(139, 0, 6), (139, 0, 6)],
+    [(208, 0, 12), (206, 0, 12)],
+], ids=['moving', 'portraits', 'missing_card', 'empty', 'third_row',
+        'top', 'arriving_bottom'])
+def test_after_drag_falls_back_for_changed_cards_or_endpoints(monkeypatch, specs):
+    main, state = make_dragged_main(monkeypatch, specs)
+
+    main.island_dock_scan_page(after_drag=True)
+
+    assert any(event[0] == 'slow' for event in state.events)
+
+
+def test_after_drag_falls_back_when_the_immediate_scan_is_unreadable(monkeypatch):
+    main, state = make_dragged_main(monkeypatch, [(250, 0, 6)], unreadable=True)
+
+    assert main.island_dock_scan_page(after_drag=True) == []
+    assert state.events[0] == ('ocr', 0)
+    assert any(event[0] == 'slow' for event in state.events)
+
+
+def test_after_drag_rechecks_occupied_state_on_the_verified_frame(monkeypatch):
+    main, state = make_dragged_main(monkeypatch, [(250, 0, 6), (250, 0, 6)])
+    read_cards = main._read_dock_cards
+
+    def read(grid, disabled):
+        cards = read_cards(grid, disabled)
+        if state.frame:
+            cards[0] = replace(cards[0], status='occupied')
+        return cards
+
+    class Status:
+        def __init__(self, grid):
+            self.count = grid.card_count
+
+        def scan(self, image):
+            return ['occupied'] + ['free'] * (self.count - 1)
+
+    main._read_dock_cards = read
+    monkeypatch.setattr(dock_module, 'StatusScanner', Status)
+
+    cards = main.island_dock_scan_page(after_drag=True)
+
+    assert cards[0].status == 'occupied'
+    assert ('slow', 1) in state.events
+
+
+def test_disabled_identity_still_distinguishes_new_portraits_at_the_same_bottom_origin(monkeypatch):
+    main, state = make_dragged_main(monkeypatch, [(206, 0, 12)])
+    main.island_dock_sort_method_dsc_set = lambda **kwargs: None
+
+    def read(grid, disabled):
+        return [replace(character(None, grade=None, emotion_limit=None), button=button)
+                for button in grid.buttons[:grid.card_count]]
+
+    def drag(*args, **kwargs):
+        state.events.append('drag')
+        state.specs, state.frame = [(206, 1, 12)], -1
+
+    main._read_dock_cards = read
+    main.device.drag = drag
+    pages = []
+
+    assert main.island_dock_search(
+        lambda page: pages.append(page), disabled=('identity', 'grade', 'emotion_limit')) == (None, True)
+    assert len(pages) == 3
+    assert state.events.count('drag') == 2
+    assert all(card.identity is None for page in pages for card in page)
+
+
+@pytest.mark.parametrize('reverse, origin, changed', [
+    (False, 206, True), (True, 139, True), (False, 206, False),
+])
+def test_public_outward_swipe_releases_a_geometric_endpoint_when_occupants_change(
+        monkeypatch, reverse, origin, changed):
+    main, state = make_settling_main(monkeypatch, [(origin, 0, 12)])
+
+    def drag(*args, **kwargs):
+        state.specs, state.frame = [(250, int(changed), 6)], -1
+
+    main.device.drag = drag
+    (main.prev_dock_page if reverse else main.next_dock_page)()
+
+    assert tuple(main.dock_grid.origin) == (56, 250)
+    assert main._dock_boundary_page is None
+    if changed:
+        assert state.elapsed == 0.2
+    else:
+        assert state.elapsed >= 4
+
+
+def test_empty_portrait_placeholders_do_not_establish_a_loaded_page():
+    main = object.__new__(IslandDock)
+    main.device = SimpleNamespace(image=np.zeros((720, 1280, 3), dtype=np.uint8))
+    main._get_dock_anchors = lambda: [card_anchor(index) for index in range(6)]
+    main.loop = lambda **kwargs: range(4)
+
+    assert not main.handle_island_dock_loading()
+
+
+def test_middle_page_is_confirmed_by_cards_without_a_fixed_pause(monkeypatch):
+    specs = [(250, 0, 6), (248, 0, 6)]
+    main, state = make_settling_main(monkeypatch, specs)
+
+    assert main.handle_island_dock_loading()
+    assert tuple(main.dock_grid.origin) == (56, 248)
+    assert state.elapsed == 0.1
+
+
+def test_stability_restarts_when_sorting_changes_portraits_at_the_same_y(monkeypatch):
+    main, state = make_settling_main(monkeypatch, [(139, 0, 6)] * 2 + [(139, 1, 6)])
+
+    assert main.handle_island_dock_loading()
+    assert tuple(main.dock_grid.origin) == (56, 139)
+    assert state.elapsed >= 0.4
+
+
+@pytest.mark.parametrize('empty', [False, True])
+def test_empty_or_continuously_moving_pages_timeout_without_ocr_or_handling(monkeypatch, empty):
+    specs = [(139, 0, 0)] if empty else [(250 - index * 3, 0, 6) for index in range(45)]
+    main, state = make_settling_main(monkeypatch, specs)
+    main.island_dock_sort_method_dsc_set = lambda **kwargs: None
+
+    def scanner(*args, **kwargs):
+        pytest.fail('Ran OCR before the dock settled')
+
+    monkeypatch.setattr(dock_module, 'CharacterScanner', scanner)
+
+    assert main.island_dock_search(lambda page: pytest.fail('Handled an unsettled page')) == (None, False)
+    assert state.elapsed >= 4
+
+
+def test_moving_frames_clear_earlier_incomplete_scan_results_before_timeout(monkeypatch):
+    specs = [(250, 0, 2)] * 8 + [(247 - index * 3, 0, 2) for index in range(45)]
+    main, state = make_settling_main(monkeypatch, specs)
+    main.island_dock_sort_method_dsc_set = lambda **kwargs: None
+    scanned = []
+
+    class Scanner:
+        def __init__(self, grid, **kwargs):
+            pass
+
+        def disable(self, *fields):
+            pass
+
+        def scan(self, image):
+            scanned.append(state.frame)
+            return [character('Alice', grade='A'), character('Bob', grade='unknown')]
+
+    monkeypatch.setattr(dock_module, 'CharacterScanner', Scanner)
+
+    assert main.island_dock_search(lambda page: pytest.fail('Handled stale scan results')) == (None, False)
+    assert scanned
+    assert all(frame < 8 for frame in scanned)
+    assert state.elapsed >= 4
+
+
+@pytest.mark.parametrize('reverse, wait_loading, control_method, distance, hold', [
+    (False, True, 'MaaTouch', 226, 0.55), (True, False, 'MaaTouch', 300, 0.55),
+    (True, True, 'ADB', 250, 0), (False, False, 'Hermit', 226, 0),
+])
+def test_public_swipes_share_waiting_and_skip_the_pre_drag_screenshot(
+        reverse, wait_loading, control_method, distance, hold):
+    main = object.__new__(IslandDock)
+    calls = []
+    drags = []
+
+    def drag(p1, p2, **kwargs):
+        calls.append(('drag', kwargs['name']))
+        drags.append((p1, p2, kwargs))
+
+    main.device = SimpleNamespace(drag=drag, config=SimpleNamespace(Emulator_ControlMethod=control_method))
+    # At y=219, a fixed 300px next swipe skipped all six occupants of the following row.
+    main.dock_grid = dock_module.DockGrid([card_anchor(i, (56, 219)) for i in range(6)])
+
+    def stable_frames(skip_first=True):
+        calls.append(('stable', skip_first))
+        yield None
+        yield object()
+        pytest.fail('Kept waiting after the first stable frame')
+
+    main._stable_dock_frames = stable_frames
+    swipe = main.prev_dock_page if reverse else main.next_dock_page
+    swipe(wait_loading=wait_loading)
+
+    name = 'ISLAND_DOCK_PREV_PAGE_SWIPE' if reverse else 'ISLAND_DOCK_NEXT_PAGE_SWIPE'
+    assert calls == [('drag', name)] + ([('stable', False)] if wait_loading else [])
+    p1, p2, options = drags[0]
+    assert p1[0] == p2[0]
+    assert all(460 < x < 476 and 139 <= y <= 550 for x, y in (p1, p2))
+    assert p2[1] - p1[1] == (distance if reverse else -distance)
+    assert options['point_random'] == options['shake_random'] == (0, 0, 0, 0)
+    assert options['shake'] == (0, 0)
+    assert options['hold_duration'] == hold
+
+
+@pytest.mark.parametrize('changed, wait_loading', [(False, True), (True, True), (True, False)])
+def test_public_sort_waits_even_when_the_requested_order_already_matches(monkeypatch, changed, wait_loading):
+    main = object.__new__(IslandDock)
+    waits = []
+    monkeypatch.setattr(dock_module.ISLAND_DOCK_SORTING, 'set', lambda state, main: changed)
+
+    def stable_frames(skip_first=True):
+        waits.append(skip_first)
+        yield object()
+
+    main._stable_dock_frames = stable_frames
+    main.island_dock_sort_method_dsc_set(wait_loading=wait_loading)
+
+    assert waits == ([True] if wait_loading else [])
+
+
 @pytest.mark.parametrize('reverse', [False, True])
 def test_search_settles_boundary_bounce_before_checking_unchanged(monkeypatch, reverse):
-    main = object.__new__(IslandDock)
     endpoint = (56, 139) if reverse else (56, 206)
     bouncing = (56, 143) if reverse else (56, 200)
-    origins = {'initial': endpoint, 'bouncing': bouncing, 'settled': endpoint}
+    main, state = make_settling_main(monkeypatch, [(endpoint[1], 0, 12)])
     cards = [character('Card{}'.format(index)) for index in range(12)]
-    events = []
-    clock = SimpleNamespace(elapsed=0)
+    events = state.events
 
-    def screenshot():
-        clock.elapsed += 0.1
-        main.device.image = 'bouncing' if clock.elapsed < 0.6 else 'settled'
-        events.append(('screenshot', main.device.image))
-
-    def loop(skip_first=True, timeout=None):
-        started = clock.elapsed
-        for _ in range(20):
-            if timeout is not None and clock.elapsed - started >= timeout:
-                return
-            if skip_first:
-                skip_first = False
-            else:
-                main.device.screenshot()
-            yield None
-
-    main.device = SimpleNamespace(
-        image='initial', click_record_remove=lambda name: None,
-        screenshot=screenshot)
-    main.get_dock_grid = lambda: SimpleNamespace(
-        buttons=[card.button for card in cards], origin=origins[main.device.image], grid_shape=(6, 2))
-
-    def scan(disabled=()):
-        events.append(('scan', main.dock_grid.origin))
-        return list(cards)
+    def scan(disabled=(), after_drag=False):
+        for grid in main._stable_dock_frames():
+            if grid is not None:
+                events.append(('scan', tuple(grid.origin)))
+                return list(cards)
+        return []
 
     def drag(*args, **kwargs):
         assert 'drag' not in events, 'Dragged again before the boundary finished settling'
         events.append('drag')
-        main.device.image = 'bouncing'
-
-    def unchanged(*args, **kwargs):
-        events.append(('unchanged', main.device.image))
-        return main.device.image == 'settled'
+        state.specs = ([(endpoint[1], 0, 12)] * 2
+                       + [(bouncing[1], 0, 12)] * 3 + [(endpoint[1], 0, 12)])
+        state.frame = -1
 
     main.island_dock_scan_page = scan
     main.island_dock_sort_method_dsc_set = lambda **kwargs: None
     main.island_dock_has_third_row = lambda: True
     main.device.drag = drag
-    main.appear = unchanged
-    main.loop = loop
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_search(lambda page: None, reverse=reverse) == (None, True)
-    assert [event for event in events if isinstance(event, tuple) and event[0] == 'unchanged'] == [
-        ('unchanged', 'settled'),
-    ]
-    settled = events.index(('screenshot', 'settled'))
-    assert events[settled + 1] == ('unchanged', 'settled')
-    assert events[0] == events[-1] == ('scan', endpoint)
+    scan_events = [event for event in events if isinstance(event, tuple) and event[0] == 'scan']
+    assert scan_events == [('scan', endpoint)] * 2
+    assert events.index(('scan', endpoint)) < events.index('drag')
+    assert events[-1] == ('scan', endpoint)
+    assert ('screenshot', bouncing[1]) in events[events.index('drag') + 1:]
 
 
 @pytest.mark.parametrize(('pages', 'completed', 'swipes'), [
@@ -522,7 +872,6 @@ def test_search_settles_boundary_bounce_before_checking_unchanged(monkeypatch, r
 ])
 def test_search_processes_trimmed_bottom_page_without_another_swipe(monkeypatch, pages, completed, swipes):
     main = make_main(pages, grid_size=2)
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     seen = []
 
     result, finished = main.island_dock_search(lambda page: seen.extend(page))
@@ -538,7 +887,6 @@ def test_search_cannot_finish_with_one_row_away_from_end_positions(monkeypatch, 
     first = [character('First{}'.format(index)) for index in range(12)]
     last = [character('Last{}'.format(index)) for index in range(6)]
     main = make_main([first, last], grid_size=grid_size, grid_origins=[(56, 139), (56, 254)])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     result, completed = main.island_dock_search(lambda page: None)
 
@@ -551,8 +899,6 @@ def test_search_checks_rows_after_two_unchanged_swipes(monkeypatch):
     full = [character('Full{}'.format(index)) for index in range(12)]
     partial = [character('Partial{}'.format(index)) for index in range(6)]
     main = make_main([full, full, partial], grid_origins=[(56, 139), (56, 250), (56, 254)])
-    main.appear = lambda *args, **kwargs: True
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     seen = []
 
     result, completed = main.island_dock_search(lambda page: seen.append(len(page)))
@@ -569,7 +915,6 @@ def test_search_keeps_scrolling_past_one_row_until_exact_bottom(monkeypatch):
     bottom = [character('Bottom{}'.format(index)) for index in range(7)]
     main = make_main([full, partial, bottom], grid_size=12,
                      grid_origins=[(56, 139), (56, 254), (56, 206)])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     scans = []
 
     result, completed = main.island_dock_search(lambda page: scans.append(page))
@@ -585,7 +930,6 @@ def test_search_keeps_scrolling_past_one_row_until_exact_bottom(monkeypatch):
 def test_search_cannot_finish_at_a_nearby_unaligned_grid(monkeypatch, origin, count):
     page = [character('Card{}'.format(index)) for index in range(count)]
     main = make_main([page], grid_size=12, grid_origins=[origin])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_search(lambda page: None) == (None, False)
     assert main._next_calls > 2
@@ -595,7 +939,6 @@ def test_search_cannot_finish_at_a_nearby_unaligned_grid(monkeypatch, origin, co
 def test_search_only_drags_at_exact_bottom_when_all_slots_are_filled(monkeypatch, count, swipes):
     page = [character('Card{}'.format(index)) for index in range(count)]
     main = make_main([page], grid_size=12, grid_origins=[(56, 206)])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     scans = []
 
     assert main.island_dock_search(lambda page: scans.append(page)) == (None, True)
@@ -609,7 +952,6 @@ def test_search_continues_past_bottom_aligned_middle_pages(monkeypatch):
     bottom = [character('Last{}'.format(index)) for index in range(12)]
     main = make_main([first, middle, bottom], grid_size=12,
                      grid_origins=[(56, 139), (56, 206), (56, 206)])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     scans = []
 
     assert main.island_dock_search(lambda page: scans.append(page)) == (None, True)
@@ -621,7 +963,6 @@ def test_search_continues_past_bottom_aligned_middle_pages(monkeypatch):
 def test_search_confirms_full_short_dock_in_requested_direction(monkeypatch, reverse, swipes):
     page = [character('Card{}'.format(index)) for index in range(12)]
     main = make_main([page])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     scans = []
 
     assert main.island_dock_search(lambda page: scans.append(page), reverse=reverse) == (None, True)
@@ -645,7 +986,6 @@ def test_third_row_rules_out_a_short_dock_despite_failed_drags(monkeypatch, coun
     page = [character('Card{}'.format(index)) for index in range(count)]
     main = make_main([page], grid_size=12)
     main.island_dock_has_third_row = lambda: True
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_search(lambda page: None) == (None, False)
     assert main._next_calls > 2
@@ -656,7 +996,6 @@ def test_search_remembers_a_third_row_if_later_anchor_scans_miss_it(monkeypatch)
     main = make_main([page])
     detections = iter([True, False, False, False])
     main.island_dock_has_third_row = lambda: next(detections)
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_search(lambda page: None) == (None, False)
     assert main._next_calls > 2
@@ -668,7 +1007,6 @@ def test_search_continues_from_a_trimmed_middle_page_to_the_aligned_bottom(monke
     bottom = [character('Last{}'.format(index)) for index in range(7)]
     main = make_main([full, middle, bottom], grid_size=12,
                      grid_origins=[(56, 139), (56, 250), (56, 206)])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     scans = []
 
     assert main.island_dock_search(lambda page: scans.append(page)) == (None, True)
@@ -680,7 +1018,6 @@ def test_search_continues_from_a_trimmed_middle_page_to_the_aligned_bottom(monke
 def test_search_can_finish_in_a_dock_that_only_has_one_row(monkeypatch, count):
     page = [character('Only{}'.format(index)) for index in range(count)]
     main = make_main([page], grid_size=6)
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_search(lambda page: None) == (None, True)
 
@@ -689,7 +1026,6 @@ def test_search_can_select_a_current_one_row_match_after_seeing_two(monkeypatch)
     full = [character('Full{}'.format(index)) for index in range(12)]
     candidate = character('Alice', page='current')
     main = make_main([full, [candidate]], grid_size=12)
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_select_character(lambda candidate: candidate.identity == 'Alice') is candidate
     assert main._clicks == [candidate.button]
@@ -700,7 +1036,6 @@ def test_search_refreshes_pages_and_ends_with_bounded_navigation(monkeypatch):
     first = character('First', page='first')
     second = character('Second', page='second')
     main = make_main([[first], [second]])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     seen = []
 
     result, completed = main.island_dock_search(
@@ -733,7 +1068,6 @@ def test_predicate_can_skip_current_page_for_a_later_match(monkeypatch):
     other = character('Other', page='top')
     preferred = character('Alice', page='lower')
     main = make_main([[other], [preferred]])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
 
     assert main.island_dock_select_character(
         lambda candidate: candidate.identity in {'Alice', 'Bob'}) is preferred
@@ -748,7 +1082,6 @@ def test_reverse_search_after_a_completed_pass_uses_new_coordinates(monkeypatch)
     new_other = character('Other', page='after-sort')
     busy = character('Alice', status='occupied', page='lower')
     main = make_main([[old_other], [busy]])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     original_sort = main.island_dock_sort_method_dsc_set
 
     def sort(enable=True, **kwargs):
@@ -784,7 +1117,6 @@ def test_search_clears_only_previous_dock_swipe_history(monkeypatch, reverse):
                      grid_origins=[(56, 139)] + [(56, 250)] * 5 + [(56, 206)])
     main._page_index = 6 if reverse else 0
     main.island_dock_has_third_row = lambda: True
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     main.device = object.__new__(Device)
     main.device.image = object()
     down = 'ISLAND_DOCK_NEXT_PAGE_SWIPE'
@@ -793,10 +1125,10 @@ def test_search_clears_only_previous_dock_swipe_history(monkeypatch, reverse):
     swipe = up if reverse else down
     scroll = main.prev_dock_page if reverse else main.next_dock_page
 
-    def scroll_page():
+    def scroll_page(wait_loading=True):
         main.device.click_record_add(swipe)
         main.device.click_record_check()
-        scroll()
+        scroll(wait_loading=wait_loading)
 
     if reverse:
         main.prev_dock_page = scroll_page
@@ -849,7 +1181,6 @@ def test_workerjuu_after_failed_ascending_search_is_selected_locally_in_descendi
     mature = character('Mature', emotion_limit=150, page='bottom')
     workerjuu = character('Workerjuu', page='sorted-bottom')
     main = make_main([[low_emotion], [mature]])
-    monkeypatch.setattr(dock_module, 'ISLAND_DOCK_DETECT', FakeDetect())
     original_sort = main.island_dock_sort_method_dsc_set
 
     def sort(enable=True, **kwargs):
