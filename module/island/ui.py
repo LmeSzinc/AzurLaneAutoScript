@@ -272,17 +272,20 @@ class IslandUI(UI):
                 count = 0
         return False
 
+    def is_island_get_items(self, interval=0):
+        return self.appear(GET_ITEMS_1, offset=(20, 20), interval=interval) or self.has_white_band()
+
     def handle_island_get_items(self):
-        if self.appear(GET_ITEMS_1, offset=(20, 20), interval=3):
-            self.device.click(ISLAND_CLICK_SAFE_AREA)
-            return True
-        if self.has_white_band():
+        if self.is_island_get_items(interval=3):
             self.device.click(ISLAND_CLICK_SAFE_AREA)
             return True
         return False
 
+    def is_island_level_up(self, interval=0):
+        return self.appear(ISLAND_LEVEL_UP, offset=(20, 20), interval=interval)
+
     def handle_island_level_up(self):
-        if self.appear(ISLAND_LEVEL_UP, offset=(20, 20), interval=3):
+        if self.is_island_level_up(interval=3):
             self.device.click(ISLAND_CLICK_SAFE_AREA)
             return True
         return False

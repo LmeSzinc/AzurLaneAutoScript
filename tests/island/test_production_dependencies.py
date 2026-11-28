@@ -43,6 +43,7 @@ def make_production(places=(602, 706), claimed=(9207,), config=None):
         'IslandProduction.IslandProduction.DailyBufferItems': '{2000: 1}',
         **(config or {}),
     })
+    main.device = SimpleNamespace(image=None)
     main.slot_grids = {
         place: SimpleNamespace(buttons=DIC_ISLAND_PRODUCTION_PLACE[place]['slot'])
         for place in places
@@ -56,7 +57,7 @@ def make_production(places=(602, 706), claimed=(9207,), config=None):
     main.ensure_top_page = lambda: events.append('top')
     main.next_page = lambda: False
     main.is_slot_empty = lambda button: events.append(('empty', button)) or True
-    main.dispatch_slot = lambda slot_id, slot_button: events.append(('dispatch', slot_id))
+    main.dispatch_slot = lambda slot_id: events.append(('dispatch', slot_id))
     return main, events
 
 
@@ -76,7 +77,7 @@ def test_fish_exchange_runs_once_before_dispatch(empty, finished, exchange):
     del main.claim_all_rewards
     main.is_slot_empty = lambda button: button in empty or button in finished
     main.is_slot_finished = lambda button: button in finished
-    main.claim_slot_reward = lambda button: True
+    main.claim_slot_reward = lambda button, slot_id: True
     main.exchange_surplus_fish = lambda: events.append('exchange')
 
     main.run()
@@ -137,7 +138,7 @@ def test_second_product_retries_its_consumer_and_the_finished_slot():
 def test_crop_to_feed_retries_each_ranch_recipe_independently():
     main, events = make_production(places=(102,), claimed=(9001,))
 
-    def dispatch(slot_id, slot_button):
+    def dispatch(slot_id):
         events.append(('dispatch', slot_id))
         main.recipe_id_sequence = []
 
@@ -210,7 +211,7 @@ def test_interrupted_first_pass_does_not_mark_process_checked(monkeypatch):
     monkeypatch.setattr(IslandProduction, '_first_run', True)
     main, _ = make_production(config={CHECK_ALL: False})
 
-    def fail(slot_id, slot_button):
+    def fail(slot_id):
         raise RuntimeError('interrupted dispatch')
 
     main.dispatch_slot = fail
@@ -289,7 +290,7 @@ def test_no_completion_or_external_reward_does_not_retry_dependent_slots():
 def test_failed_dispatch_preserves_pending_full_check(check_all):
     main, _ = make_production(config={CHECK_ALL: check_all})
 
-    def fail(slot_id, slot_button):
+    def fail(slot_id):
         raise RuntimeError('interrupted dispatch')
 
     main.dispatch_slot = fail
