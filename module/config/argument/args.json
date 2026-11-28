@@ -1673,24 +1673,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -2035,6 +2033,254 @@
       }
     }
   },
+  "Coalition": {
+    "Scheduler": {
+      "Enable": {
+        "type": "checkbox",
+        "value": false,
+        "option": [
+          true,
+          false
+        ]
+      },
+      "NextRun": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime"
+      },
+      "Command": {
+        "type": "input",
+        "value": "Coalition",
+        "display": "hide"
+      },
+      "SuccessInterval": {
+        "type": "input",
+        "value": 30,
+        "display": "hide"
+      },
+      "FailureInterval": {
+        "type": "input",
+        "value": 30,
+        "display": "hide"
+      },
+      "ServerUpdate": {
+        "type": "input",
+        "value": "00:00",
+        "display": "hide"
+      }
+    },
+    "Campaign": {
+      "Name": {
+        "type": "input",
+        "value": "dynamic",
+        "display": "hide"
+      },
+      "Event": {
+        "type": "select",
+        "value": "campaign_main",
+        "option": [
+          "coalition_20260723",
+          "coalition_20261124"
+        ],
+        "option_cn": [
+          "coalition_20261124"
+        ],
+        "option_en": [
+          "coalition_20261124"
+        ],
+        "option_jp": [
+          "coalition_20261124"
+        ],
+        "option_tw": [
+          "coalition_20260723"
+        ],
+        "option_bold": [
+          "coalition_20260723",
+          "coalition_20261124"
+        ]
+      },
+      "Mode": {
+        "type": "select",
+        "value": "normal",
+        "option": [
+          "normal",
+          "hard"
+        ],
+        "display": "hide"
+      },
+      "UseClearMode": {
+        "type": "checkbox",
+        "value": true,
+        "display": "hide"
+      },
+      "UseFleetLock": {
+        "type": "checkbox",
+        "value": true,
+        "display": "hide"
+      },
+      "UseAutoSearch": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "Use2xBook": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "AmbushEvade": {
+        "type": "checkbox",
+        "value": true,
+        "display": "hide"
+      }
+    },
+    "Coalition": {
+      "Mode": {
+        "type": "select",
+        "value": "hard",
+        "option": [
+          "easy",
+          "normal",
+          "hard",
+          "sp"
+        ]
+      },
+      "Fleet": {
+        "type": "select",
+        "value": "single",
+        "option": [
+          "single",
+          "multi"
+        ]
+      }
+    },
+    "StopCondition": {
+      "OilLimit": {
+        "type": "input",
+        "value": 1000
+      },
+      "RunCount": {
+        "type": "input",
+        "value": 0
+      },
+      "MapAchievement": {
+        "type": "select",
+        "value": "non_stop",
+        "option": [
+          "non_stop",
+          "100_percent_clear",
+          "map_3_stars",
+          "threat_safe",
+          "threat_safe_without_3_stars"
+        ],
+        "display": "hide"
+      },
+      "StageIncrease": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "GetNewShip": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "ReachLevel": {
+        "type": "input",
+        "value": 0,
+        "display": "hide"
+      }
+    },
+    "Emotion": {
+      "Mode": {
+        "type": "select",
+        "value": "calculate",
+        "option": [
+          "calculate",
+          "ignore",
+          "calculate_ignore"
+        ]
+      },
+      "Fleet1Value": {
+        "type": "input",
+        "value": 119
+      },
+      "Fleet1Record": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime",
+        "display": "disabled"
+      },
+      "Fleet1Control": {
+        "type": "select",
+        "value": "prevent_green_face",
+        "option": [
+          "keep_exp_bonus",
+          "prevent_green_face",
+          "prevent_yellow_face",
+          "prevent_red_face"
+        ]
+      },
+      "Fleet1Recover": {
+        "type": "select",
+        "value": "not_in_dormitory",
+        "option": [
+          "not_in_dormitory",
+          "dormitory_floor_1",
+          "dormitory_floor_2"
+        ]
+      },
+      "Fleet1Oath": {
+        "type": "checkbox",
+        "value": false
+      },
+      "Fleet2Value": {
+        "type": "input",
+        "value": 119,
+        "display": "hide"
+      },
+      "Fleet2Record": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime",
+        "display": "hide"
+      },
+      "Fleet2Control": {
+        "type": "select",
+        "value": "prevent_yellow_face",
+        "option": [
+          "keep_exp_bonus",
+          "prevent_green_face",
+          "prevent_yellow_face",
+          "prevent_red_face"
+        ],
+        "display": "hide"
+      },
+      "Fleet2Recover": {
+        "type": "select",
+        "value": "not_in_dormitory",
+        "option": [
+          "not_in_dormitory",
+          "dormitory_floor_1",
+          "dormitory_floor_2"
+        ],
+        "display": "hide"
+      },
+      "Fleet2Oath": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
+  },
   "Event": {
     "Scheduler": {
       "Enable": {
@@ -2080,24 +2326,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -2477,24 +2721,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -3244,252 +3486,6 @@
       }
     }
   },
-  "Coalition": {
-    "Scheduler": {
-      "Enable": {
-        "type": "checkbox",
-        "value": false,
-        "option": [
-          true,
-          false
-        ]
-      },
-      "NextRun": {
-        "type": "datetime",
-        "value": "2020-01-01 00:00:00",
-        "validate": "datetime"
-      },
-      "Command": {
-        "type": "input",
-        "value": "Coalition",
-        "display": "hide"
-      },
-      "SuccessInterval": {
-        "type": "input",
-        "value": 30,
-        "display": "hide"
-      },
-      "FailureInterval": {
-        "type": "input",
-        "value": 30,
-        "display": "hide"
-      },
-      "ServerUpdate": {
-        "type": "input",
-        "value": "00:00",
-        "display": "hide"
-      }
-    },
-    "Campaign": {
-      "Name": {
-        "type": "input",
-        "value": "dynamic",
-        "display": "hide"
-      },
-      "Event": {
-        "type": "select",
-        "value": "campaign_main",
-        "option": [
-          "coalition_20260723"
-        ],
-        "option_cn": [
-          "coalition_20260723"
-        ],
-        "option_en": [
-          "coalition_20260723"
-        ],
-        "option_jp": [
-          "coalition_20260723"
-        ],
-        "option_tw": [
-          "coalition_20260723"
-        ],
-        "option_bold": [
-          "coalition_20260723"
-        ]
-      },
-      "Mode": {
-        "type": "select",
-        "value": "normal",
-        "option": [
-          "normal",
-          "hard"
-        ],
-        "display": "hide"
-      },
-      "UseClearMode": {
-        "type": "checkbox",
-        "value": true,
-        "display": "hide"
-      },
-      "UseFleetLock": {
-        "type": "checkbox",
-        "value": true,
-        "display": "hide"
-      },
-      "UseAutoSearch": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "Use2xBook": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "AmbushEvade": {
-        "type": "checkbox",
-        "value": true,
-        "display": "hide"
-      }
-    },
-    "Coalition": {
-      "Mode": {
-        "type": "select",
-        "value": "hard",
-        "option": [
-          "easy",
-          "normal",
-          "hard",
-          "sp"
-        ]
-      },
-      "Fleet": {
-        "type": "select",
-        "value": "single",
-        "option": [
-          "single",
-          "multi"
-        ]
-      }
-    },
-    "StopCondition": {
-      "OilLimit": {
-        "type": "input",
-        "value": 1000
-      },
-      "RunCount": {
-        "type": "input",
-        "value": 0
-      },
-      "MapAchievement": {
-        "type": "select",
-        "value": "non_stop",
-        "option": [
-          "non_stop",
-          "100_percent_clear",
-          "map_3_stars",
-          "threat_safe",
-          "threat_safe_without_3_stars"
-        ],
-        "display": "hide"
-      },
-      "StageIncrease": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "GetNewShip": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "ReachLevel": {
-        "type": "input",
-        "value": 0,
-        "display": "hide"
-      }
-    },
-    "Emotion": {
-      "Mode": {
-        "type": "select",
-        "value": "calculate",
-        "option": [
-          "calculate",
-          "ignore",
-          "calculate_ignore"
-        ]
-      },
-      "Fleet1Value": {
-        "type": "input",
-        "value": 119
-      },
-      "Fleet1Record": {
-        "type": "datetime",
-        "value": "2020-01-01 00:00:00",
-        "validate": "datetime",
-        "display": "disabled"
-      },
-      "Fleet1Control": {
-        "type": "select",
-        "value": "prevent_green_face",
-        "option": [
-          "keep_exp_bonus",
-          "prevent_green_face",
-          "prevent_yellow_face",
-          "prevent_red_face"
-        ]
-      },
-      "Fleet1Recover": {
-        "type": "select",
-        "value": "not_in_dormitory",
-        "option": [
-          "not_in_dormitory",
-          "dormitory_floor_1",
-          "dormitory_floor_2"
-        ]
-      },
-      "Fleet1Oath": {
-        "type": "checkbox",
-        "value": false
-      },
-      "Fleet2Value": {
-        "type": "input",
-        "value": 119,
-        "display": "hide"
-      },
-      "Fleet2Record": {
-        "type": "datetime",
-        "value": "2020-01-01 00:00:00",
-        "validate": "datetime",
-        "display": "hide"
-      },
-      "Fleet2Control": {
-        "type": "select",
-        "value": "prevent_yellow_face",
-        "option": [
-          "keep_exp_bonus",
-          "prevent_green_face",
-          "prevent_yellow_face",
-          "prevent_red_face"
-        ],
-        "display": "hide"
-      },
-      "Fleet2Recover": {
-        "type": "select",
-        "value": "not_in_dormitory",
-        "option": [
-          "not_in_dormitory",
-          "dormitory_floor_1",
-          "dormitory_floor_2"
-        ],
-        "display": "hide"
-      },
-      "Fleet2Oath": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      }
-    },
-    "Storage": {
-      "Storage": {
-        "type": "storage",
-        "value": {},
-        "valuetype": "ignore",
-        "display": "disabled"
-      }
-    }
-  },
   "EventShop": {
     "Scheduler": {
       "Enable": {
@@ -3653,10 +3649,16 @@
           "war_archives_20230223_cn",
           "war_archives_20230525_cn",
           "war_archives_20230803_cn",
+          "war_archives_20230817_cn",
           "war_archives_20231026_cn",
-          "war_archives_20240725_cn"
+          "war_archives_20240725_cn",
+          "war_archives_20241024_cn",
+          "war_archives_20251023_cn"
         ],
         "option_cn": [
+          "war_archives_20230817_cn",
+          "war_archives_20251023_cn",
+          "war_archives_20241024_cn",
           "war_archives_20240725_cn",
           "war_archives_20230525_cn",
           "war_archives_20230803_cn",
@@ -3707,6 +3709,9 @@
           "war_archives_20181020_en"
         ],
         "option_en": [
+          "war_archives_20230817_cn",
+          "war_archives_20251023_cn",
+          "war_archives_20241024_cn",
           "war_archives_20240725_cn",
           "war_archives_20230525_cn",
           "war_archives_20230803_cn",
@@ -3757,6 +3762,9 @@
           "war_archives_20181020_en"
         ],
         "option_jp": [
+          "war_archives_20230817_cn",
+          "war_archives_20251023_cn",
+          "war_archives_20241024_cn",
           "war_archives_20240725_cn",
           "war_archives_20230525_cn",
           "war_archives_20230803_cn",
@@ -3807,6 +3815,9 @@
           "war_archives_20181020_en"
         ],
         "option_tw": [
+          "war_archives_20230817_cn",
+          "war_archives_20251023_cn",
+          "war_archives_20241024_cn",
           "war_archives_20240725_cn",
           "war_archives_20230525_cn",
           "war_archives_20230803_cn",
@@ -4189,6 +4200,255 @@
       }
     }
   },
+  "CoalitionSp": {
+    "Scheduler": {
+      "Enable": {
+        "type": "checkbox",
+        "value": false,
+        "option": [
+          true,
+          false
+        ]
+      },
+      "NextRun": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime"
+      },
+      "Command": {
+        "type": "input",
+        "value": "CoalitionSp",
+        "display": "hide"
+      },
+      "SuccessInterval": {
+        "type": "input",
+        "value": 30,
+        "display": "hide"
+      },
+      "FailureInterval": {
+        "type": "input",
+        "value": 30,
+        "display": "hide"
+      },
+      "ServerUpdate": {
+        "type": "input",
+        "value": "00:00",
+        "display": "hide"
+      }
+    },
+    "Campaign": {
+      "Name": {
+        "type": "input",
+        "value": "sp",
+        "display": "hide"
+      },
+      "Event": {
+        "type": "select",
+        "value": "campaign_main",
+        "option": [
+          "coalition_20260723",
+          "coalition_20261124"
+        ],
+        "option_cn": [
+          "coalition_20261124"
+        ],
+        "option_en": [
+          "coalition_20261124"
+        ],
+        "option_jp": [
+          "coalition_20261124"
+        ],
+        "option_tw": [
+          "coalition_20260723"
+        ],
+        "option_bold": [
+          "coalition_20260723",
+          "coalition_20261124"
+        ]
+      },
+      "Mode": {
+        "type": "select",
+        "value": "normal",
+        "option": [
+          "normal",
+          "hard"
+        ],
+        "display": "hide"
+      },
+      "UseClearMode": {
+        "type": "checkbox",
+        "value": true,
+        "display": "hide"
+      },
+      "UseFleetLock": {
+        "type": "checkbox",
+        "value": true,
+        "display": "hide"
+      },
+      "UseAutoSearch": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "Use2xBook": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "AmbushEvade": {
+        "type": "checkbox",
+        "value": true,
+        "display": "hide"
+      }
+    },
+    "Coalition": {
+      "Mode": {
+        "type": "select",
+        "value": "sp",
+        "option": [
+          "easy",
+          "normal",
+          "hard",
+          "sp"
+        ],
+        "display": "hide"
+      },
+      "Fleet": {
+        "type": "select",
+        "value": "single",
+        "option": [
+          "single",
+          "multi"
+        ]
+      }
+    },
+    "StopCondition": {
+      "OilLimit": {
+        "type": "input",
+        "value": 1000
+      },
+      "RunCount": {
+        "type": "input",
+        "value": 0
+      },
+      "MapAchievement": {
+        "type": "select",
+        "value": "non_stop",
+        "option": [
+          "non_stop",
+          "100_percent_clear",
+          "map_3_stars",
+          "threat_safe",
+          "threat_safe_without_3_stars"
+        ],
+        "display": "hide"
+      },
+      "StageIncrease": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "GetNewShip": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      },
+      "ReachLevel": {
+        "type": "input",
+        "value": 0,
+        "display": "hide"
+      }
+    },
+    "Emotion": {
+      "Mode": {
+        "type": "select",
+        "value": "calculate",
+        "option": [
+          "calculate",
+          "ignore",
+          "calculate_ignore"
+        ]
+      },
+      "Fleet1Value": {
+        "type": "input",
+        "value": 119
+      },
+      "Fleet1Record": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime",
+        "display": "disabled"
+      },
+      "Fleet1Control": {
+        "type": "select",
+        "value": "prevent_green_face",
+        "option": [
+          "keep_exp_bonus",
+          "prevent_green_face",
+          "prevent_yellow_face",
+          "prevent_red_face"
+        ]
+      },
+      "Fleet1Recover": {
+        "type": "select",
+        "value": "not_in_dormitory",
+        "option": [
+          "not_in_dormitory",
+          "dormitory_floor_1",
+          "dormitory_floor_2"
+        ]
+      },
+      "Fleet1Oath": {
+        "type": "checkbox",
+        "value": false
+      },
+      "Fleet2Value": {
+        "type": "input",
+        "value": 119,
+        "display": "hide"
+      },
+      "Fleet2Record": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime",
+        "display": "hide"
+      },
+      "Fleet2Control": {
+        "type": "select",
+        "value": "prevent_yellow_face",
+        "option": [
+          "keep_exp_bonus",
+          "prevent_green_face",
+          "prevent_yellow_face",
+          "prevent_red_face"
+        ],
+        "display": "hide"
+      },
+      "Fleet2Recover": {
+        "type": "select",
+        "value": "not_in_dormitory",
+        "option": [
+          "not_in_dormitory",
+          "dormitory_floor_1",
+          "dormitory_floor_2"
+        ],
+        "display": "hide"
+      },
+      "Fleet2Oath": {
+        "type": "checkbox",
+        "value": false,
+        "display": "hide"
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
+  },
   "EventA": {
     "Scheduler": {
       "Enable": {
@@ -4245,24 +4505,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -4659,24 +4917,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -5073,24 +5329,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -5487,24 +5741,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -5891,24 +6143,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_cn": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_en": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_jp": [
-          "event_20260908_cn"
+          "event_20261022_cn"
         ],
         "option_tw": [
-          "event_20260813_cn"
+          "event_20261022_cn"
         ],
         "option_bold": [
-          "event_20260813_cn",
-          "event_20260908_cn"
+          "event_20261022_cn"
         ]
       },
       "Mode": {
@@ -6364,253 +6614,6 @@
         "type": "input",
         "value": 0,
         "display": "hide"
-      },
-      "MapAchievement": {
-        "type": "select",
-        "value": "non_stop",
-        "option": [
-          "non_stop",
-          "100_percent_clear",
-          "map_3_stars",
-          "threat_safe",
-          "threat_safe_without_3_stars"
-        ],
-        "display": "hide"
-      },
-      "StageIncrease": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "GetNewShip": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "ReachLevel": {
-        "type": "input",
-        "value": 0,
-        "display": "hide"
-      }
-    },
-    "Emotion": {
-      "Mode": {
-        "type": "select",
-        "value": "calculate",
-        "option": [
-          "calculate",
-          "ignore",
-          "calculate_ignore"
-        ]
-      },
-      "Fleet1Value": {
-        "type": "input",
-        "value": 119
-      },
-      "Fleet1Record": {
-        "type": "datetime",
-        "value": "2020-01-01 00:00:00",
-        "validate": "datetime",
-        "display": "disabled"
-      },
-      "Fleet1Control": {
-        "type": "select",
-        "value": "prevent_green_face",
-        "option": [
-          "keep_exp_bonus",
-          "prevent_green_face",
-          "prevent_yellow_face",
-          "prevent_red_face"
-        ]
-      },
-      "Fleet1Recover": {
-        "type": "select",
-        "value": "not_in_dormitory",
-        "option": [
-          "not_in_dormitory",
-          "dormitory_floor_1",
-          "dormitory_floor_2"
-        ]
-      },
-      "Fleet1Oath": {
-        "type": "checkbox",
-        "value": false
-      },
-      "Fleet2Value": {
-        "type": "input",
-        "value": 119,
-        "display": "hide"
-      },
-      "Fleet2Record": {
-        "type": "datetime",
-        "value": "2020-01-01 00:00:00",
-        "validate": "datetime",
-        "display": "hide"
-      },
-      "Fleet2Control": {
-        "type": "select",
-        "value": "prevent_yellow_face",
-        "option": [
-          "keep_exp_bonus",
-          "prevent_green_face",
-          "prevent_yellow_face",
-          "prevent_red_face"
-        ],
-        "display": "hide"
-      },
-      "Fleet2Recover": {
-        "type": "select",
-        "value": "not_in_dormitory",
-        "option": [
-          "not_in_dormitory",
-          "dormitory_floor_1",
-          "dormitory_floor_2"
-        ],
-        "display": "hide"
-      },
-      "Fleet2Oath": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      }
-    },
-    "Storage": {
-      "Storage": {
-        "type": "storage",
-        "value": {},
-        "valuetype": "ignore",
-        "display": "disabled"
-      }
-    }
-  },
-  "CoalitionSp": {
-    "Scheduler": {
-      "Enable": {
-        "type": "checkbox",
-        "value": false,
-        "option": [
-          true,
-          false
-        ]
-      },
-      "NextRun": {
-        "type": "datetime",
-        "value": "2020-01-01 00:00:00",
-        "validate": "datetime"
-      },
-      "Command": {
-        "type": "input",
-        "value": "CoalitionSp",
-        "display": "hide"
-      },
-      "SuccessInterval": {
-        "type": "input",
-        "value": 30,
-        "display": "hide"
-      },
-      "FailureInterval": {
-        "type": "input",
-        "value": 30,
-        "display": "hide"
-      },
-      "ServerUpdate": {
-        "type": "input",
-        "value": "00:00",
-        "display": "hide"
-      }
-    },
-    "Campaign": {
-      "Name": {
-        "type": "input",
-        "value": "sp",
-        "display": "hide"
-      },
-      "Event": {
-        "type": "select",
-        "value": "campaign_main",
-        "option": [
-          "coalition_20260723"
-        ],
-        "option_cn": [
-          "coalition_20260723"
-        ],
-        "option_en": [
-          "coalition_20260723"
-        ],
-        "option_jp": [
-          "coalition_20260723"
-        ],
-        "option_tw": [
-          "coalition_20260723"
-        ],
-        "option_bold": [
-          "coalition_20260723"
-        ]
-      },
-      "Mode": {
-        "type": "select",
-        "value": "normal",
-        "option": [
-          "normal",
-          "hard"
-        ],
-        "display": "hide"
-      },
-      "UseClearMode": {
-        "type": "checkbox",
-        "value": true,
-        "display": "hide"
-      },
-      "UseFleetLock": {
-        "type": "checkbox",
-        "value": true,
-        "display": "hide"
-      },
-      "UseAutoSearch": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "Use2xBook": {
-        "type": "checkbox",
-        "value": false,
-        "display": "hide"
-      },
-      "AmbushEvade": {
-        "type": "checkbox",
-        "value": true,
-        "display": "hide"
-      }
-    },
-    "Coalition": {
-      "Mode": {
-        "type": "select",
-        "value": "sp",
-        "option": [
-          "easy",
-          "normal",
-          "hard",
-          "sp"
-        ],
-        "display": "hide"
-      },
-      "Fleet": {
-        "type": "select",
-        "value": "single",
-        "option": [
-          "single",
-          "multi"
-        ]
-      }
-    },
-    "StopCondition": {
-      "OilLimit": {
-        "type": "input",
-        "value": 1000
-      },
-      "RunCount": {
-        "type": "input",
-        "value": 0
       },
       "MapAchievement": {
         "type": "select",
@@ -8471,7 +8474,8 @@
           "new_jersey",
           "taihou",
           "aegir",
-          "nakhimov"
+          "nakhimov",
+          "implacable"
         ]
       }
     },
@@ -9420,6 +9424,40 @@
       }
     }
   },
+  "IslandGeneral": {
+    "IslandGeneral": {
+      "Season": {
+        "type": "select",
+        "value": "season_20261105_cn",
+        "option": [
+          "season_20261105_cn"
+        ],
+        "option_cn": [
+          "season_20261105_cn"
+        ],
+        "option_en": [
+          "season_20261105_cn"
+        ],
+        "option_jp": [
+          "season_20261105_cn"
+        ],
+        "option_tw": [
+          "season_20261105_cn"
+        ],
+        "option_bold": [
+          "season_20261105_cn"
+        ]
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
+  },
   "IslandProduction": {
     "Scheduler": {
       "Enable": {
@@ -9476,6 +9514,10 @@
       "SkipBufferSurplus": {
         "type": "checkbox",
         "value": true
+      },
+      "UseWorkerjuuByDefault": {
+        "type": "checkbox",
+        "value": true
       }
     },
     "Storage": {
@@ -9527,6 +9569,51 @@
       "StuckSeasonOrderId": {
         "type": "input",
         "value": 0
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
+  },
+  "IslandTransport": {
+    "Scheduler": {
+      "Enable": {
+        "type": "checkbox",
+        "value": false,
+        "option": [
+          true,
+          false
+        ]
+      },
+      "NextRun": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime"
+      },
+      "Command": {
+        "type": "input",
+        "value": "IslandTransport",
+        "display": "hide"
+      },
+      "SuccessInterval": {
+        "type": "input",
+        "value": 0,
+        "display": "hide"
+      },
+      "FailureInterval": {
+        "type": "input",
+        "value": 120,
+        "display": "hide"
+      },
+      "ServerUpdate": {
+        "type": "input",
+        "value": "03:00, 18:00",
+        "display": "hide"
       }
     },
     "Storage": {
@@ -9734,10 +9821,10 @@
       },
       "KoiWaitress1": {
         "type": "select",
-        "value": "any",
+        "value": "business_grade",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Chao_Ho",
           "Chang_Feng"
         ]
@@ -9747,7 +9834,7 @@
         "value": "none",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Chao_Ho",
           "Chang_Feng"
         ]
@@ -9768,10 +9855,10 @@
       },
       "BearWaitress1": {
         "type": "select",
-        "value": "any",
+        "value": "business_grade",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Cheshire",
           "Chang_Feng"
         ]
@@ -9781,7 +9868,7 @@
         "value": "none",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Cheshire",
           "Chang_Feng"
         ]
@@ -9802,10 +9889,10 @@
       },
       "EateryWaitress1": {
         "type": "select",
-        "value": "any",
+        "value": "business_grade",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Helena",
           "Prinz_Eugen",
           "Chang_Feng"
@@ -9816,7 +9903,7 @@
         "value": "none",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Helena",
           "Prinz_Eugen",
           "Chang_Feng"
@@ -9838,10 +9925,10 @@
       },
       "GrillWaitress1": {
         "type": "select",
-        "value": "any",
+        "value": "business_grade",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "August_von_Parseval",
           "Prinz_Eugen",
           "Chang_Feng"
@@ -9852,7 +9939,7 @@
         "value": "none",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "August_von_Parseval",
           "Prinz_Eugen",
           "Chang_Feng"
@@ -9874,10 +9961,10 @@
       },
       "CafeWaitress1": {
         "type": "select",
-        "value": "any",
+        "value": "business_grade",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Cheshire",
           "Belfast",
           "Chang_Feng"
@@ -9888,7 +9975,7 @@
         "value": "none",
         "option": [
           "none",
-          "any",
+          "business_grade",
           "Cheshire",
           "Belfast",
           "Chang_Feng"
