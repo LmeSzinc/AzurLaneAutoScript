@@ -54,7 +54,8 @@ def make_business(monkeypatch, states, outcomes, midnight_offsets, remain=None):
     main.is_restaurant_running = lambda button: states[restaurant_ids[state.index]] == 'running'
     main.is_restaurant_resting = lambda button: states[restaurant_ids[state.index]] == 'resting'
     main.get_remain_time = lambda button: remain or timedelta(hours=1)
-    main.appear = lambda *args, **kwargs: True
+    main.appear = lambda button, **kwargs: False
+    main.restaurant_layout_ready = lambda: True
 
     def fake_restaurant_run(module):
         restaurant_id = module.working_restaurant_id
@@ -136,3 +137,30 @@ def test_busy_flag_resets_before_each_restaurant(monkeypatch):
 
     assert state.delays == [NOW + timedelta(hours=4)]
     assert state.flags == [(601, False), (602, False)]
+
+
+def test_menu_layout_is_cached_until_the_next_restaurant(monkeypatch):
+    main, _ = make_business(monkeypatch, {601: 'ready', 602: 'ready'}, {},
+                            [timedelta(hours=12), timedelta(hours=12)])
+    event_checks = []
+    origins = []
+
+    def appear(button, **kwargs):
+        if button == restaurant.ISLAND_RESTAURANT_EVENT_CHECK:
+            event_checks.append(main.working_restaurant_id)
+            return main.working_restaurant_id == 602
+        return False
+
+    def read_menu(module):
+        grid = module.restaurant_grid
+        module.device.image = object()
+        assert module.restaurant_grid is grid
+        origins.append((module._restaurant_offset_x, tuple(grid.origin)))
+        return True
+
+    main.appear = appear
+    monkeypatch.setattr(restaurant.IslandRestaurant, 'run', read_menu)
+    main.run()
+
+    assert event_checks == [601, 602]
+    assert origins == [(0, (583, 208)), (150, (733, 208))]

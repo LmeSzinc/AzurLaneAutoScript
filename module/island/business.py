@@ -5,7 +5,6 @@ from module.base.decorator import cached_property, del_cached_property
 from module.config.utils import get_server_next_update
 from module.island.assets import *
 from module.island.utils import production_place_name_with_id
-from module.island_handler.assets import ISLAND_RESTAURANT_ANIMATION_CHECK
 from module.island_handler.restaurant import IslandRestaurant
 from module.island_handler.restaurant_config import (
     RESTAURANT_IDS,
@@ -176,13 +175,19 @@ class IslandBusiness(IslandRestaurant):
                 self.next_restaurant()
                 continue
             logger.info(f"Restaurant {restaurant} is ready")
-            for _ in self.loop():
+            for _ in self.loop(timeout=10):
                 if self.appear(page_island_manage.check_button, offset=(20, 20), interval=1):
                     self.device.click(entrance_button)
                     continue
-                if self.appear(ISLAND_RESTAURANT_ANIMATION_CHECK, offset=(-170, -20, 20, 20)):  # 20261016, slow animation for loading restaurants
+                if self.restaurant_layout_ready():
                     break
+            else:
+                logger.warning(f'Failed to enter restaurant {restaurant}')
+                self.next_restaurant()
+                continue
             self.working_restaurant_id = restaurant_id
+            for name in ('_restaurant_offset_x', 'restaurant_grid', 'event_buff'):
+                del_cached_property(self, name)
             self.waitress_occupied = False
             success = super().run()
             if not success and self.waitress_occupied:
@@ -193,11 +198,6 @@ class IslandBusiness(IslandRestaurant):
             for _ in self.loop(timeout=0.8, skip_first=False):
                 if self.appear(page_island_manage.check_button, offset=(0, 20)):
                     break
-            del_cached_property(super(), 'restaurant_has_event')
-            del_cached_property(super(), '_restaurant_offset_x')
-            del_cached_property(super(), 'restaurant_grid')
-            del_cached_property(super(), 'event_buff')
-            del_cached_property(super(), '_restaurant_offset')
             if restaurant_id in unchecked_restaurants:
                 unchecked_restaurants.remove(restaurant_id)
             if success:

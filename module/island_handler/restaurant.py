@@ -6,7 +6,7 @@ import module.config.server as server
 from module.base.button import ButtonGrid
 from module.base.decorator import cached_property
 from module.base.timer import Timer
-from module.base.utils import color_mask, color_similar
+from module.base.utils import area_offset, color_mask, color_similar
 from module.island.assets import ISLAND_CLICK_SAFE_AREA
 from module.island.data import (
     DIC_ISLAND_ITEM,
@@ -38,7 +38,11 @@ from module.logger import logger
 from module.ocr.ocr import Digit
 from module.statistics.item import Item, ItemGrid
 
-RESTAURANT_SWIPE_AREA = (583, 208, 1023, 400)
+RESTAURANT_MENU_AREA = (583, 203, 1024, 411)
+# Drag between the last dish and the scrollbar so the ADB stop tap misses both.
+RESTAURANT_MENU_DRAG_AREA = (1028, 222, 1033, 392)
+RESTAURANT_SCROLL_AREA = (1040, 207, 1043, 407)
+RESTAURANT_EVENT_OFFSET = 150
 _RESTAURANT_ITEM_IDS = {
     item_id
     for menu in DIC_ISLAND_RESTAURANT_MENU_TO_RECIPE.values()
@@ -194,23 +198,31 @@ class IslandRestaurant(IslandDock):
     def is_in_island_restaurant(self):
         return self.appear(ISLAND_RESTAURANT_CHECK, offset=(0, 20))
 
-    @cached_property
-    def restaurant_has_event(self):
-        return self.appear(ISLAND_RESTAURANT_EVENT_CHECK, offset=(20, 20))
+    def restaurant_layout_ready(self):
+        # The revenue coin becomes readable as the dock overlay fades out.
+        if not self.appear(ISLAND_RESTAURANT_ANIMATION_CHECK, offset=(-170, -20, 20, 20)):
+            return False
+        # The rounded left edge of the revenue field moves with the menu.
+        marker = ISLAND_RESTAURANT_MENU_POSITION
+        if not self.match_template_color(marker, offset=(-20, -4, RESTAURANT_EVENT_OFFSET + 20, 4)):
+            return False
+        dx = marker.button[0] - marker.area[0]
+        return abs(dx) <= 1 or abs(dx - RESTAURANT_EVENT_OFFSET) <= 1
 
-    # 364 and 214
     @cached_property
     def _restaurant_offset_x(self):
-        if self.restaurant_has_event:
-            offset = 150
-        else:
-            offset = 0
+        offset = RESTAURANT_EVENT_OFFSET if self.appear(ISLAND_RESTAURANT_EVENT_CHECK, offset=(20, 20)) else 0
         logger.attr('restaurant_offset_x', offset)
         return offset
 
-    @cached_property
+    @property
+    def restaurant_has_event(self):
+        return self._restaurant_offset_x == RESTAURANT_EVENT_OFFSET
+
+    @property
     def _restaurant_offset(self):
-        return (self._restaurant_offset_x - 20, -20, self._restaurant_offset_x + 20, 20)
+        dx = self._restaurant_offset_x
+        return (dx - 20, -20, dx + 20, 20)
 
     def receive_revenue(self):
         confirm_timer = Timer(1, count=3)
@@ -226,7 +238,8 @@ class IslandRestaurant(IslandDock):
                 confirm_timer.reset()
                 continue
             # End
-            if (self.appear(ISLAND_RESTAURANT_RECOMMEND, offset=self._restaurant_offset)
+            # The start label is also visible while the button is disabled.
+            if (ISLAND_RESTAURANT_START.match_luma(self.device.image, offset=self._restaurant_offset)
                     or self.restaurant_resting()):
                 if confirm_timer.reached():
                     return True
@@ -238,25 +251,62 @@ class IslandRestaurant(IslandDock):
             button_shape=(83, 87), grid_shape=(5, 2), name='restaurant_grid'
         )
 
+    def restaurant_menu_scrollable(self):
+        area = area_offset(RESTAURANT_SCROLL_AREA, (self._restaurant_offset_x, 0))
+        return self.image_color_count(area, color=(145, 146, 146), threshold=30, count=20)
+
+    def _restaurant_menu_grid_aligned(self, bottom, scrollable):
+        grid = self.restaurant_grid.move((0, 24)) if bottom else self.restaurant_grid
+        # Each item frame has a dark blue notch. Its second row rounds one pixel lower.
+        expected = np.array([grid[0, 0].area[1] + 4, grid[0, 1].area[1] + 5])
+        rows = [set(), set()]
+        for column in range(5):
+            x = grid[column, 0].area[0]
+            strip = self.image_crop((x + 22, 203, x + 64, 337), copy=False)
+            mask = color_mask(strip, (32, 68, 94), threshold=30)
+            _, _, components, _ = cv2.connectedComponentsWithStats(mask)
+            for left, top, width, height, _ in components[1:]:
+                # A white highlight covers the left half while the right edge stays at card x57.
+                right = left + width - 1
+                if not (8 <= width <= 34 and 2 <= height <= 6 and abs(right - 35) <= 1):
+                    continue
+                distance = np.abs(expected - (203 + top))
+                row = int(np.argmin(distance))
+                if distance[row] > 1:
+                    return False
+                rows[row].add(column)
+        return bool(rows[0]) and (not scrollable or len(rows[0]) == 5 and bool(rows[1]))
+
+    def _restaurant_menu_to_end(self, bottom):
+        marker = ISLAND_RESTAURANT_SCROLL_BOTTOM if bottom else ISLAND_RESTAURANT_SCROLL_TOP
+        dx = self._restaurant_offset_x
+        interval = Timer(1)
+        for _ in self.loop(timeout=6):
+            scrollable = self.restaurant_menu_scrollable()
+            if not scrollable:
+                if self._restaurant_menu_grid_aligned(bottom=False, scrollable=False):
+                    return not bottom
+                continue
+            offset = (dx - 20, 0, dx + 20, 0)
+            if self.match_template_color(marker, offset=offset):
+                if self._restaurant_menu_grid_aligned(bottom, scrollable):
+                    return True
+                continue
+            if interval.reached():
+                grid = self.restaurant_grid if bottom else self.restaurant_grid.move((0, 24))
+                viewport = area_offset(RESTAURANT_MENU_AREA, (dx, 0))
+                box = area_offset(RESTAURANT_MENU_DRAG_AREA, (dx, 0))
+                self.island_list_drag(grid, viewport, box, -160 if bottom else 160,
+                                      name=f'{marker.name}_DRAG', adb_distance=150)
+                interval.reset()
+        logger.warning('Failed to reach the restaurant menu end')
+        return False
+
     def swipe_top_to_bottom(self):
-        if not self.match_template_color(ISLAND_RESTAURANT_SCROLL_TOP, offset=self._restaurant_offset):
-            return False
-        box = (RESTAURANT_SWIPE_AREA[0] + self._restaurant_offset_x, RESTAURANT_SWIPE_AREA[1],
-               RESTAURANT_SWIPE_AREA[2] + self._restaurant_offset_x, RESTAURANT_SWIPE_AREA[3])
-        self.device.swipe_vector((0, -150), box=box, padding=-5)
-        for _ in self.loop(timeout=0.8):
-            pass
-        return True
+        return self._restaurant_menu_to_end(bottom=True)
 
     def swipe_bottom_to_top(self):
-        if not self.match_template_color(ISLAND_RESTAURANT_SCROLL_BOTTOM, offset=self._restaurant_offset):
-            return False
-        box = (RESTAURANT_SWIPE_AREA[0] + self._restaurant_offset_x, RESTAURANT_SWIPE_AREA[1],
-               RESTAURANT_SWIPE_AREA[2] + self._restaurant_offset_x, RESTAURANT_SWIPE_AREA[3])
-        self.device.swipe_vector((0, 150), box=box, padding=-5)
-        for _ in self.loop(timeout=0.8):
-            pass
-        return True
+        return self._restaurant_menu_to_end(bottom=False)
 
     def scan_item_grid(self, grid: ButtonGrid):
         item_grid = RestaurantItemGrid(grid)
@@ -268,13 +318,16 @@ class IslandRestaurant(IslandDock):
     def scan_all_items(self):
         items = []
         items_set = set()
-        self.swipe_bottom_to_top()
+        if not self.swipe_bottom_to_top():
+            return []
         result = self.scan_item_grid(self.restaurant_grid)
         for item in result:
             if item.name not in items_set:
                 items.append(item)
                 items_set.add(item.name)
-        if self.swipe_top_to_bottom():
+        if self.restaurant_menu_scrollable():
+            if not self.swipe_top_to_bottom():
+                return []
             result = self.scan_item_grid(self.restaurant_grid.move((0, 24)))
             for item in result:
                 if item.name not in items_set:
@@ -496,14 +549,15 @@ class IslandRestaurant(IslandDock):
             logger.warning("Failed to choose waitress")
             self.island_dock_quit()
             return False
-        self.island_dock_select_confirm(check_button=self.is_in_island_restaurant, skip_first=False)
+        self.island_dock_select_confirm(check_button=self.restaurant_layout_ready, skip_first=False)
         return True
 
     def select_dishes(self):
         plan = self.get_sell_plan()
         if not plan:
             return False
-        self.swipe_bottom_to_top()
+        if not self.swipe_bottom_to_top():
+            return False
         result = self.scan_item_grid(self.restaurant_grid)
         plan_to_click = []
         for item in result:

@@ -19,10 +19,9 @@ def restaurant_dialog(monkeypatch, requests, pages, blacklist=(), preselected=()
                             committed=None)
     main.config = object()
     main.working_restaurant_id = 601
-    main._restaurant_offset = (0, 0)
+    main._restaurant_offset_x = 0
     main.loop = lambda **kwargs: range(len(pages) + 5)
     main.is_in_island_dock = lambda: True
-    main.is_in_island_restaurant = lambda: True
     main.appear_then_click = lambda *args, **kwargs: False
     main.unavailable_waitress_list = lambda: list(blacklist)
     main.device = SimpleNamespace(image=object(), click_record_remove=lambda name: None)
