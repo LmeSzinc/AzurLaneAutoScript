@@ -270,6 +270,16 @@ class UI(InfoHandler):
                     button = page.links[page.parent]
                     self.device.click(button)
                     self.ui_button_interval_reset(button)
+                    # One screen may match several pages, e.g. shop matches SHOP_CHECK,
+                    # MUNITIONS_CHECK and SUPPLY_PACK_CHECK. Each check button has its own interval,
+                    # so the same button was clicked again on the next screenshot,
+                    # and the second click may land on another button of the page just arrived,
+                    # like GOTO_MAIN landing on the settings button of page_main.
+                    for other in Page.iter_pages():
+                        if other.parent is None or other.check_button is None:
+                            continue
+                        if other.parent == page.parent and other.links[other.parent] == button:
+                            self.interval_timer[other.check_button.name] = Timer(5).reset()
                     clicked = True
                     break
             if clicked:
