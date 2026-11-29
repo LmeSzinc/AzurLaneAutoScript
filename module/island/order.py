@@ -291,14 +291,20 @@ class IslandOrder(IslandUI):
         return time_ocr
 
     def reject_order(self):
-        for _ in self.loop():
-            if self.appear_then_click(ISLAND_ORDER_REJECT, offset=(20, 20), interval=1):
+        clicked = False
+        for _ in self.loop(skip_first=False, timeout=20):
+            if self.handle_island_additional():
                 continue
-            if self.appear(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20)):
-                break
-        cooldown_remain_time = self.cooldown_time_ocr.ocr(self.device.image)
-        logger.info(f'Order cooldown remain time: {cooldown_remain_time}')
-        return cooldown_remain_time
+            if self.match_template_color(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20)):
+                remain_time = self.cooldown_time_ocr.ocr(self.device.image)
+                logger.info(f'Order cooldown remain time: {remain_time}')
+                return remain_time
+            # The cooldown speedup button covers the former reject button.
+            if not clicked and self.match_template_color(ISLAND_ORDER_REJECT, offset=(20, 20)):
+                self.device.click(ISLAND_ORDER_REJECT)
+                clicked = True
+        logger.warning('Order rejection unconfirmed, will check again in one minute')
+        return None
 
     next_runtime = []
     update_production_plan = False
@@ -356,6 +362,9 @@ class IslandOrder(IslandUI):
                 return False
             else:
                 remain_time = self.reject_order()
+                if remain_time is None:
+                    self.next_runtime.append(datetime.now() + timedelta(minutes=1))
+                    return False
                 next_runtime = datetime.now() + remain_time
                 self.next_runtime.append(next_runtime)
                 return True
