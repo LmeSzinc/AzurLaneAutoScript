@@ -287,6 +287,48 @@ def test_empty_recipe_names_remain_unrecognized(monkeypatch):
     assert main.recipe_ids == [None, 17, None]
 
 
+@pytest.mark.parametrize('scanned', [(603006,), (901006, 603006), (901006,)])
+def test_missing_recipe_stops_when_the_same_bottom_rows_repeat(scanned):
+    main, state = make_recipe([page([901004, 901005, 901006, 901101], (181, 71)),
+                               page([901006, 901101, 901102, 901103], (181, 71))])
+    main.all_recipe_stocks = dict.fromkeys(scanned, 0)
+
+    assert main.set_recipe(603006) is False
+    assert state.next_calls == 2
+    assert state.clears == 1
+
+
+@pytest.mark.parametrize('scanned', [(603006,), (603006, 901001)])
+def test_missing_recipe_in_short_list_does_not_drag(scanned):
+    main, state = make_recipe([page([901001, 901002])])
+    main.all_recipe_stocks = dict.fromkeys(scanned, 0)
+    main.prev_recipe_page = lambda: pytest.fail('Scrolled a complete short list')
+
+    assert main.set_recipe(603006) is False
+    assert state.next_calls == 0
+
+
+def test_unreadable_recipe_page_retries_without_dragging():
+    main, state = make_recipe([page([1, 2, 3, 4], (181, 71))])
+    main.all_recipe_stocks = {604001: 0}
+    main.recipe_ids = [None] * 4
+
+    assert main.set_recipe(604001) is False
+    assert state.next_calls == 0
+
+
+def test_recipe_before_current_page_can_move_back_from_bottom():
+    main, state = make_recipe([page([1, 2, 3, 4], (181, 71))])
+    main.all_recipe_stocks = {604001: 0, 1: 10, 2: 20, 3: 30, 4: 40}
+    previous_calls = []
+    main.prev_recipe_page = lambda: previous_calls.append(state.index)
+    main.loop = lambda **kwargs: range(1)
+
+    assert main.set_recipe(604001) is False
+    assert previous_calls == [0]
+    assert state.next_calls == 0
+
+
 def test_recipe_selection_relocates_before_click_and_refreshes_after_snapping():
     main = object.__new__(IslandRecipe)
     picture = np.random.RandomState(1).randint(30, 180, (126, 272, 3)).astype(np.uint8)

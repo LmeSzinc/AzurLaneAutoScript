@@ -8,6 +8,7 @@ from module.island.collect import IslandCollect
 from module.island.order import IslandOrder
 from module.island.production import IslandProduction
 from module.island.transport import IslandTransport
+from module.island_handler.recipe import IslandProductionRestart
 
 
 CHECK_ALL = 'IslandProduction.Storage.Storage.CheckAllEmptySlots'
@@ -146,6 +147,48 @@ def test_crop_to_feed_retries_each_ranch_recipe_independently():
     main.dispatch_all(check_all_empty_slots=False)
 
     assert dispatched(events) == [9031, 9032, 9033, 9034]
+
+
+@pytest.mark.parametrize('buy_success', [True, False])
+def test_ingredient_restart_waits_for_the_page_and_refreshes_place_recipes(buy_success):
+    main, _ = make_production(places=(602, 603, 901))
+    eatery_page = {place: main.slot_grids[place] for place in (602, 603)}
+    cafe_page = {901: main.slot_grids[901]}
+    main.slot_grids = eatery_page
+    recipes = {9071: 602001, 9081: 603006, 9041: 901001}
+    attempted_slots = []
+    plans = []
+    main.is_slot_empty = lambda slot_id: slot_id in recipes
+    # Each visit reads a different stock count so both cached stocks and cached plans are observable.
+    main.scan_all_recipe_stocks = lambda: {recipes[main.working_slot_id]: len(attempted_slots)}
+    main.get_recipe_id_sequence_to_run = lambda: list(main.all_recipe_stocks.items())
+
+    def wait_for_page():
+        main.slot_grids = eatery_page
+
+    def next_page():
+        if 901 in main.slot_grids:
+            return False
+        main.slot_grids = cafe_page
+        return True
+
+    def dispatch(slot_id):
+        main.working_slot_id = slot_id
+        attempted_slots.append(slot_id)
+        plans.append(main.recipe_id_sequence)
+        if slot_id == 9081 and attempted_slots.count(slot_id) == 1:
+            main.slot_grids = {}
+            raise IslandProductionRestart(item_id=3004, success=buy_success)
+
+    main.ensure_island_production_page = wait_for_page
+    main.next_page = next_page
+    main.dispatch_slot = dispatch
+
+    main.dispatch_all(check_all_empty_slots=True)
+
+    assert attempted_slots == [9071, 9081, 9081, 9041]
+    assert plans == [[(602001, 1)], [(603006, 2)], [(603006, 3)], [(901001, 4)]]
+    assert main.failed_buy_items == (set() if buy_success else {3004})
 
 
 @pytest.mark.parametrize('place', [101, 201, 401, 402, 501, 502])

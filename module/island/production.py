@@ -414,11 +414,14 @@ class IslandProduction(IslandRecipe, IslandDock):
         self.production_dock = None
         return None
 
+    def _clear_recipe_cache(self):
+        del_cached_property(self, 'recipe_id_sequence')
+        del_cached_property(self, 'all_recipe_stocks')
+
     def dispatch_slot(self, slot_id):
         place_id = DIC_ISLAND_SLOT[slot_id]['place']
         if slot_id in DIC_ISLAND_PRODUCTION_PLACE[102]['slot']:
-            del_cached_property(super(), 'recipe_id_sequence')
-            del_cached_property(super(), 'all_recipe_stocks')
+            self._clear_recipe_cache()
         for _ in self.loop():
             if self.is_in_island_dock():
                 break
@@ -457,8 +460,7 @@ class IslandProduction(IslandRecipe, IslandDock):
         else:
             logger.warning(f'Failed to start production for {production_slot_name_with_id(slot_id)}')
             if slot_id in [9031, 9032, 9033, 9034]:
-                del_cached_property(super(), 'recipe_id_sequence')
-                del_cached_property(super(), 'all_recipe_stocks')
+                self._clear_recipe_cache()
             self.ui_back(check_button=page_island_manage.check_button)
             self.ensure_island_production_page()
             return False
@@ -492,8 +494,7 @@ class IslandProduction(IslandRecipe, IslandDock):
                 self.dispatch_slot(slot_id)
             if is_first:
                 is_first = False
-        del_cached_property(super(), 'recipe_id_sequence')
-        del_cached_property(super(), 'all_recipe_stocks')
+        self._clear_recipe_cache()
 
     def dispatch_all(self, check_all_empty_slots=False):
         logger.hr("Dispatch Production", level=2)
@@ -521,6 +522,7 @@ class IslandProduction(IslandRecipe, IslandDock):
                 if not self.next_page():
                     break
             except IslandProductionRestart as e:
+                self._clear_recipe_cache()
                 if not e.success:
                     self.failed_buy_items.add(e.item_id)
                     logger.warning(
@@ -532,7 +534,9 @@ class IslandProduction(IslandRecipe, IslandDock):
                         f'Acquired ingredient {item_name_with_id(e.item_id)}; '
                         'restart production from current page'
                     )
-                continue
+                # The management header appears before the place list is ready after a shop visit.
+                self._production_loaded = False
+                self.ensure_island_production_page()
 
     def ensure_island_production_page(self):
         for _ in self.loop(timeout=6):

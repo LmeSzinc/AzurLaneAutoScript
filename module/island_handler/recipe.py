@@ -345,6 +345,14 @@ class IslandRecipe(IslandExchange, IslandShop):
                 and tuple(grid.grid_shape) == (1, 4)
                 or self._recipe_list_is_short(grid))
 
+    def _confirm_recipe_bottom(self, recipe_ids, previous_bottom_rows):
+        # A middle page can share the bottom alignment. Check its recipes after a downward drag.
+        if not self.recipe_at_bottom():
+            return False, None
+        rows = tuple(recipe_ids)
+        confirmed = rows == previous_bottom_rows or self._recipe_list_is_short(self.recipe_grid)
+        return confirmed, rows
+
     @cached_on_screenshot
     def recipe_ids(self):
         return self.get_recipe_ids()
@@ -401,14 +409,11 @@ class IslandRecipe(IslandExchange, IslandShop):
                           for recipe_id, stock in zip(recipe_ids, self.get_recipe_product_stocks())
                           if recipe_id is not None}
             all_stocks.update(new_stocks)
-            # A middle page can share the bottom alignment. Check which recipes
-            # occupy those rows after one more drag, independently of stock changes.
-            bottom_rows = tuple(recipe_ids) if self.recipe_at_bottom() else None
-            if bottom_rows and (bottom_rows == previous_bottom_rows or self._recipe_list_is_short(self.recipe_grid)):
+            at_end, previous_bottom_rows = self._confirm_recipe_bottom(recipe_ids, previous_bottom_rows)
+            if at_end:
                 logger.info('Reached recipe list bottom')
                 self.device.click_record_clear()
                 break
-            previous_bottom_rows = bottom_rows
             self.next_recipe_page()
         else:
             logger.warning('Recipe stock scan timed out before recognizing the bottom of the list')
@@ -669,14 +674,18 @@ class IslandRecipe(IslandExchange, IslandShop):
         return counters
 
     def set_recipe(self, recipe_id):
-        all_recipe_ids = list(self.all_recipe_stocks.keys())
+        recipe_order = {scanned_id: index for index, scanned_id in enumerate(self.all_recipe_stocks)}
+        target_index = recipe_order.get(recipe_id)
         clicked = False
+        previous_bottom_rows = None
         for _ in self.loop(timeout=30):
             if clicked and self.get_active_recipe_id() == recipe_id:
                 self.device.click_record_clear()
                 return True
-            if recipe_id in self.recipe_ids:
-                index = self.recipe_ids.index(recipe_id)
+            recipe_ids = self.recipe_ids
+            if recipe_id in recipe_ids:
+                previous_bottom_rows = None
+                index = recipe_ids.index(recipe_id)
                 button = self.recipe_grid.buttons[index]
                 # Relocate the product picture after OCR, before tapping inside the card.
                 target = Button(area=area_offset(RECIPE_PRODUCT_IMAGE_AREA, button.area[:2]), color=(),
@@ -689,29 +698,28 @@ class IslandRecipe(IslandExchange, IslandShop):
                 self.device.click(target)
                 clicked = True
                 continue
-            first_index = None
-            for first_recipe_id in self.recipe_ids:
-                if first_recipe_id in all_recipe_ids:
-                    # Avoid error due to unscanned recipe_ids outside all_recipe_ids
-                    first_index = all_recipe_ids.index(first_recipe_id)
-                    break
-            if first_index is None:
-                logger.warning('No recognized recipe id in current page, swipe and retry')
-                self.next_recipe_page()
-                clicked = False
+            if not any(recipe_ids):
                 continue
-            if all_recipe_ids.index(recipe_id) < first_index:
+            first_index = next((recipe_order[row_id] for row_id in recipe_ids if row_id in recipe_order), None)
+            if first_index is None:
+                logger.warning(f'Visible recipe IDs {recipe_ids} are missing from the stock scan')
+            if first_index is not None and target_index is not None and target_index < first_index:
+                if self._recipe_list_is_short(self.recipe_grid):
+                    break
+                previous_bottom_rows = None
                 self.prev_recipe_page()
             else:
+                at_end, previous_bottom_rows = self._confirm_recipe_bottom(recipe_ids, previous_bottom_rows)
+                if at_end:
+                    break
                 self.next_recipe_page()
             clicked = False
-        else:
-            logger.warning(
-                f'Unable to find recipe {format_recipe_with_product(recipe_id)} '
-                'after looping through recipe pages, failed to set recipe'
-            )
-            self.device.click_record_clear()
-            return False
+        logger.warning(
+            f'Unable to find recipe {format_recipe_with_product(recipe_id)} '
+            'after looping through recipe pages, failed to set recipe'
+        )
+        self.device.click_record_clear()
+        return False
 
     def goto_ingredient_shop_page(self, entrance_button):
         click_timer = Timer(1, count=3).reset()
