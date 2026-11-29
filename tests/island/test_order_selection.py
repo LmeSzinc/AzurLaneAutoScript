@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -66,6 +67,21 @@ def test_click_order_retries_wrong_type_and_reports_timeout(monkeypatch):
     assert len(state.clicks) >= 3
     assert all(button is target for _, button in state.clicks)
     assert state.now >= 105
+
+
+def test_cooldown_check_reuses_selected_frame(monkeypatch):
+    cooldown = {ISLAND_ORDER_COOLDOWN_SPEED_UP}
+    main, _ = make_order(monkeypatch, [cooldown, cooldown, {ISLAND_ORDER_REQUIREMENTS_CHECK}])
+    match = Mock(wraps=ISLAND_ORDER_COOLDOWN_SPEED_UP.match)
+    monkeypatch.setattr(ISLAND_ORDER_COOLDOWN_SPEED_UP, 'match', match)
+
+    assert main.click_order(object())
+    assert main.handle_order_cooldown()
+    assert match.call_count == 1
+
+    main.device.screenshot()
+    assert not main.handle_order_cooldown()
+    assert match.call_count == 2
 
 
 def test_execute_order_does_not_read_unconfirmed_requirements():
@@ -136,7 +152,7 @@ def test_execute_order_retries_failed_rejection_later():
     main.handle_island_additional = lambda: False
     main.handle_info_bar = lambda: False
     main.click_order = lambda *args, **kwargs: True
-    main.appear = lambda *args, **kwargs: False
+    main.handle_order_cooldown = lambda: False
     main.scan_current_order_requirements = lambda: {2000: (0, 1, -1)}
     main.is_order_satisfied = lambda *args, **kwargs: False
     main.reject_order = lambda: None
@@ -146,3 +162,14 @@ def test_execute_order_retries_failed_rejection_later():
     assert main.execute_order(object()) is False
     assert len(main.next_runtime) == 1
     assert started + timedelta(minutes=1) <= main.next_runtime[0] <= datetime.now() + timedelta(minutes=1)
+
+
+def test_submit_order_refreshes_stale_requirements_before_clicking(monkeypatch):
+    main, state = make_order(monkeypatch, [{ISLAND_ORDER_COOLDOWN_SPEED_UP}])
+    main.device.image = {ISLAND_ORDER_REQUIREMENTS_CHECK, ISLAND_ORDER_ACCEPT}
+    started = datetime.now()
+
+    assert main.submit_order() is False
+    assert state.clicks == []
+    assert len(main.next_runtime) == 1
+    assert started + timedelta(seconds=27) <= main.next_runtime[0] <= datetime.now() + timedelta(seconds=27)
