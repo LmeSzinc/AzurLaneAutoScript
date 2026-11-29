@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Tuple, Union
 
 import cv2
+import numpy as np
 
 from module.base.button import Button, ButtonGrid
-from module.base.utils import color_similarity_2d, crop, limit_in, load_image
+from module.base.utils import crop, limit_in, load_image
 from module.island_handler.assets import *
 from module.logger import logger
 from module.ocr.ocr import Ocr
@@ -52,27 +53,29 @@ class IslandEmotionCounterOcr(Ocr):
                  name=None):
         super().__init__(buttons, lang=lang, letter=letter, threshold=threshold, alphabet=alphabet, name=name)
 
-    def pre_process(self, image, background_color_main=(18, 209, 183), background_color_sub=(207, 207, 207)):
-        mask = color_similarity_2d(image, background_color_sub)
-        mask2 = color_similarity_2d(image, self.letter)
-        mask[mask < mask2] = 0
-        cv2.inRange(mask, 232, 255, dst=mask)
-        image[mask > 0] = background_color_main
-        return super().pre_process(image)
+    def pre_process(self, image):
+        # Exclude the rounded bar edges, which can resemble an extra digit.
+        # The green channel has similar brightness on gray and turquoise fills.
+        image = image[1:-1, :, 1].astype(np.float32)
+        # Normalize white text against each column's gray or turquoise background.
+        contrast = np.maximum(255 - image.min(axis=0), 1)
+        image = (255 - image) * (255 / contrast)
+        image = np.clip(image, 0, 255).astype(np.uint8)
+        return cv2.copyMakeBorder(image, 1, 1, 0, 0, cv2.BORDER_CONSTANT, value=255)
 
     def after_process(self, result):
         result = super().after_process(result)
         result = result.replace('I', '1').replace('D', '0').replace('S', '5')
         result = result.replace('B', '8')
-        result = re.search(r'(\d+)/(\d+)', result)
-        if result:
-            result = [int(s) for s in result.groups()]
-            current, total = int(result[0]), int(result[1])
-            current = min(current, total)
-            return current, total - current, total
-        else:
-            logger.warning(f'Unexpected ocr result: {result}')
-            return 0, 0, 0
+        match = re.search(r'(\d+)/(\d+)', result)
+        if match:
+            current, total = map(int, match.groups())
+            # Island characters start with 100 capacity. Clipped digits can read as 13/15.
+            if total >= 100:
+                current = min(current, total)
+                return current, total - current, total
+        logger.warning(f'Unexpected emotion counter: {result!r}')
+        return 0, 0, 0
 
 
 class Scanner(metaclass=ABCMeta):
@@ -132,6 +135,9 @@ class Scanner(metaclass=ABCMeta):
 
 
 class IdentityScanner(Scanner):
+    PORTRAIT_AREA = (28, 15, 96, 69)
+    SIMILARITY = 0.75
+
     def __init__(self, grids: ButtonGrid) -> None:
         super().__init__()
         self._results = []
@@ -140,18 +146,38 @@ class IdentityScanner(Scanner):
         data = load_folder('./assets/island/character/')
         for name, image in data.items():
             self.templates[name] = load_image(image)
+        self._frame_image = None
+        self._frame_grid = None
+        self._frame_results = []
+        self._portrait_identities = {}
 
     def _match(self, image) -> str:
+        identity = 'unknown'
+        best = self.SIMILARITY
         for name, template_image in self.templates.items():
             res = cv2.matchTemplate(image, template_image, cv2.TM_CCOEFF_NORMED)
             _, sim, _, _ = cv2.minMaxLoc(res)
-            if sim > 0.75:
-                return name
-        return 'unknown'
+            if sim > best:
+                identity, best = name, sim
+        return identity
 
     def _scan(self, image) -> List:
-        image_list = [crop(image, button.area) for button in self.grids.buttons]
-        return [self._match(image) for image in image_list]
+        if self._frame_image is not image or self._frame_grid is not self.grids:
+            portraits = self.grids.crop(self.PORTRAIT_AREA)
+            count = getattr(self.grids, 'card_count', len(self.grids.buttons))
+            identities = {}
+            self._frame_results = []
+            for button in portraits.buttons[:count]:
+                portrait = crop(image, button.area, copy=False)
+                key = (portrait.shape, portrait.tobytes())
+                identity = identities.get(key, self._portrait_identities.get(key))
+                if identity is None:
+                    identity = self._match(portrait)
+                identities[key] = identity
+                self._frame_results.append(identity)
+            self._portrait_identities = identities
+            self._frame_image, self._frame_grid = image, self.grids
+        return list(self._frame_results)
 
     def limit_value(self, value) -> str:
         return value if value in self.templates.keys() else 'any'
@@ -164,14 +190,17 @@ class EmotionCounterScanner(Scanner):
         self.grids = grids.crop((7, 141, 59, 154), name='EMOTION')
         self.ocr_model = IslandEmotionCounterOcr(self.grids.buttons, name='EMOTION_COUNTER_OCR')
 
-    def _scan(self, image) -> List:
-        return self.ocr_model.ocr(image)
+    def read_counters(self, image) -> List:
+        result = self.ocr_model.ocr(image)
+        if isinstance(result, tuple):
+            result = [result]
+        # A missing counter must stay distinguishable from 0/150 in current-only scans.
+        return [(current if total else None, remaining, total) for current, remaining, total in result]
 
 
 class EmotionScanner(EmotionCounterScanner):
     def _scan(self, image) -> List:
-        results = super()._scan(image)
-        return [result[0] for result in results]
+        return [result[0] for result in self.read_counters(image)]
 
     def limit_value(self, value):
         if value == 999:
@@ -181,8 +210,7 @@ class EmotionScanner(EmotionCounterScanner):
 
 class EmotionLimitScanner(EmotionCounterScanner):
     def _scan(self, image) -> List:
-        results = super()._scan(image)
-        return [result[2] for result in results]
+        return [result[2] for result in self.read_counters(image)]
 
     def limit_value(self, value):
         if value == 999:
@@ -194,7 +222,8 @@ class GradeScanner(Scanner):
     def __init__(self, grids: ButtonGrid) -> None:
         super().__init__()
         self._results = []
-        self.grids = grids.crop((98, 138, 117, 157), name='GRADE')
+        # The badge can round one pixel above or below the card anchor while scrolling.
+        self.grids = grids.crop((98, 137, 117, 158), name='GRADE')
         self.templates = {
             # TEMPLATE_ISLAND_DOCK_GRADE_S: 'S',
             TEMPLATE_ISLAND_DOCK_GRADE_A: 'A',
@@ -205,10 +234,12 @@ class GradeScanner(Scanner):
         }
 
     def _match(self, image) -> str:
-        for template, grade in self.templates.items():
-            if template.match(image, similarity=0.95):
-                return grade
-        return 'unknown'
+        similarity, grade = max(
+            (template.match_result(image)[0], grade)
+            for template, grade in self.templates.items()
+        )
+        # A settled badge at a fractional scroll position can score only 0.93.
+        return grade if similarity > 0.90 else 'unknown'
 
     def _scan(self, image) -> List:
         image_list = [crop(image, button.area) for button in self.grids.buttons]
@@ -244,9 +275,7 @@ class StatusScanner(Scanner):
 
 class CharacterScanner(Scanner):
     """
-    CharacterScanner is designed to use with an 'Initial' page at island_dock,
-    which means there cannot be any move once a dock filter was set.
-    Otherwise it may return untrustable results.
+    Scan the visible characters using the card grid for the same screenshot.
 
     By default all properties of the character are scanned.
     You can set the required properties by calling enable() or disable().
@@ -265,7 +294,8 @@ class CharacterScanner(Scanner):
             emotion: Tuple[int, int] = (0, 999),
             emotion_limit: Tuple[int, int] = (100, 999),
             grade: str = 'any',
-            status: str = 'any'
+            status: str = 'any',
+            identity_scanner=None,
     ) -> None:
         super().__init__()
         self._results = []
@@ -278,8 +308,12 @@ class CharacterScanner(Scanner):
             'status': 'any'
         }
 
+        if identity_scanner is None:
+            identity_scanner = IdentityScanner(grids)
+        identity_scanner.grids = grids
+        identity_scanner.enable()
         self.sub_scanners: Dict[str, Scanner] = {
-            'identity': IdentityScanner(grids),
+            'identity': identity_scanner,
             'emotion': EmotionScanner(grids),
             'emotion_limit': EmotionLimitScanner(grids),
             'grade': GradeScanner(grids),
@@ -289,10 +323,18 @@ class CharacterScanner(Scanner):
         self.set_limitation(identity=identity, emotion=emotion, emotion_limit=emotion_limit, grade=grade, status=status)
 
     def _scan(self, image) -> List[Character]:
-        for scanner in self.sub_scanners.values():
-            scanner.scan(image, cached=True)
+        scanners = self.sub_scanners
+        emotion = scanners['emotion']
+        limit = scanners['emotion_limit']
+        if emotion._enabled and limit._enabled:
+            counters = emotion.read_counters(image)
+            emotions = [counter[0] for counter in counters]
+            limits = [counter[2] for counter in counters]
+        else:
+            emotions = emotion.scan(image)
+            limits = limit.scan(image)
 
-        candidates: List[Character] = [
+        return [
             Character(
                 identity=identity,
                 emotion=emotion,
@@ -302,19 +344,11 @@ class CharacterScanner(Scanner):
                 button=button
             )
             for identity, emotion, emotion_limit, grade, status, button in zip(
-                self.sub_scanners['identity'].results,
-                self.sub_scanners['emotion'].results,
-                self.sub_scanners['emotion_limit'].results,
-                self.sub_scanners['grade'].results,
-                self.sub_scanners['status'].results,
+                scanners['identity'].scan(image), emotions, limits,
+                scanners['grade'].scan(image), scanners['status'].scan(image),
                 self.grids.buttons
             )
         ]
-
-        for scanner in self.sub_scanners.values():
-            scanner.clear()
-
-        return candidates
 
     def scan(self, image, cached=False, output=True) -> Union[List[Character], None]:
         candidates = super().scan(image, cached=cached, output=output)

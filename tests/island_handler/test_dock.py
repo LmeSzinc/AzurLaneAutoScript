@@ -1,9 +1,89 @@
 """Screenshot golden results; awaiting human review of collection/ images."""
+import numpy as np
 import pytest
 
+from module.base.button import ButtonGrid
 from module.testing.screenshot import image
 
 from module.island_handler.dock import IslandDock, dock_character_matches
+from module.island_handler.dock_scanner import (
+    ISLAND_DOCK_CARD_GRIDS, EmotionScanner, GradeScanner, IdentityScanner, IslandEmotionCounterOcr,
+)
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('13/15', (0, 0, 0)),
+    ('15/15', (0, 0, 0)),
+    ('0/150', (0, 150, 150)),
+    ('999/999', (999, 0, 999)),
+])
+def test_emotion_counter_rejects_clipped_capacity_and_preserves_valid_values(text, expected):
+    assert IslandEmotionCounterOcr([]).after_process(text) == expected
+
+
+def test_current_emotion_distinguishes_missing_counter_from_zero(monkeypatch):
+    scanner = EmotionScanner(ISLAND_DOCK_CARD_GRIDS)
+    monkeypatch.setattr(scanner.ocr_model, 'ocr', lambda image: [(0, 0, 0), (0, 150, 150)])
+    assert scanner.scan(None) == [None, 0]
+
+
+@pytest.mark.parametrize('scores, expected', [
+    ([('B', 0.96), ('D', 0.99)], 'D'),
+    ([('A', 0.604), ('E', 0.9315)], 'E'),
+    ([('A', 0.604), ('E', 0.70)], 'unknown'),
+    ([('A', 0.), ('E', 0.)], 'unknown'),
+], ids=['best_match', 'subpixel_e', 'poor_match', 'blank'])
+def test_grade_scanner_chooses_the_highest_matching_score(scores, expected):
+    class ScoredTemplate:
+        def __init__(self, score):
+            self.score = score
+
+        def match_result(self, image):
+            return self.score, None
+
+    scanner = GradeScanner(ISLAND_DOCK_CARD_GRIDS)
+    scanner.templates = {ScoredTemplate(score): grade for grade, score in scores}
+
+    assert scanner._match(object()) == expected
+
+
+def test_local_portraits_distinguish_similar_characters_and_an_empty_placeholder():
+    scanner = IdentityScanner(ISLAND_DOCK_CARD_GRIDS)
+    portrait = np.zeros((54, 68, 3), dtype=np.uint8)
+    for identity in ('Takao', 'Atago', 'Yat_Sen', 'Royal_Fortune', 'Workerjuu', 'Laffey'):
+        portrait[2:52, 2:66] = scanner.templates[identity]
+        assert scanner._match(portrait) == identity
+    assert scanner._match(np.zeros_like(portrait)) == 'unknown'
+
+
+def test_identity_cache_reuses_exact_crops_after_motion_and_rechecks_changed_portraits(monkeypatch):
+    grid = ButtonGrid(origin=(56, 139), delta=(140, 180), button_shape=(124, 164), grid_shape=(2, 1))
+    scanner = IdentityScanner(grid)
+    unknown = np.random.RandomState(1).randint(0, 255, (50, 64, 3)).astype(np.uint8)
+    matches = []
+    match = scanner._match
+
+    def counted(portrait):
+        matches.append(portrait.copy())
+        return match(portrait)
+
+    def frame(portraits):
+        image = np.zeros((720, 1280, 3), dtype=np.uint8)
+        for button, portrait in zip(scanner.grids.buttons, portraits):
+            x, y = button.area[:2]
+            image[y + 17:y + 67, x + 30:x + 94] = portrait
+        return image
+
+    monkeypatch.setattr(scanner, '_match', counted)
+    first = frame([scanner.templates['Workerjuu'], unknown])
+    assert scanner.scan(first) == ['Workerjuu', 'unknown']
+    assert len(matches) == 2
+    first[:] = 255
+    scanner.grids = grid.move((0, 3))
+    assert scanner.scan(frame([unknown, scanner.templates['Workerjuu']])) == ['unknown', 'Workerjuu']
+    assert len(matches) == 2
+    assert scanner.scan(frame([unknown, scanner.templates['Laffey']])) == ['unknown', 'Laffey']
+    assert len(matches) == 3
 
 
 class TestDockGrid:
@@ -42,7 +122,15 @@ class TestDockGrid:
 
 class TestCharactersEN:
     @image('island/dock/65c571e2', server='en')
-    def test_selected_character_on_a_partial_bottom_row(self, main: IslandDock):
+    def test_selected_character_on_a_partial_bottom_row(self, main: IslandDock, monkeypatch):
+        ocr = IslandEmotionCounterOcr.ocr
+        ocr_images = []
+
+        def counted_ocr(scanner, screenshot, *args, **kwargs):
+            ocr_images.append(screenshot)
+            return ocr(scanner, screenshot, *args, **kwargs)
+
+        monkeypatch.setattr(IslandEmotionCounterOcr, 'ocr', counted_ocr)
         characters = main.island_dock_scan_page()
         actual = [dict(identity=character.identity, emotion=character.emotion,
                        emotion_limit=character.emotion_limit, grade=character.grade,
@@ -60,6 +148,8 @@ class TestCharactersEN:
             dict(identity='Ying_Swei', emotion=150, emotion_limit=150, grade='B', status='free', selected=False),
             dict(identity='Saratoga', emotion=150, emotion_limit=150, grade='B', status='free', selected=True),
         ]
+        assert len(ocr_images) == 1
+        assert ocr_images[0] is main.device.image
 
 
 @pytest.mark.parametrize('disabled', [('identity', 'grade'), ('identity', 'emotion_limit', 'grade')])
@@ -94,6 +184,22 @@ class TestShortDocksTW:
 
 
 class TestCharactersJP:
+    @image('island/dock/68676026', server='jp')
+    def test_stamina_across_short_fill_and_text_boundaries(self, main: IslandDock):
+        expected = {
+            'Hwah_Jah': (0, 150),
+            'Leonardo_da_Vinci': (16, 150),
+            'Mogador': (64, 150),
+            'Le_Malin': (80, 150),
+            'Chang_Feng': (51, 130),
+            'Akashi': (76, 120),
+        }
+        characters = main.island_dock_scan_page()
+        actual = {c.identity: (c.emotion, c.emotion_limit) for c in characters if c.identity in expected}
+        main.device.review(actual, [(c.button.area, str(actual[c.identity]))
+                                    for c in characters if c.identity in expected])
+        assert actual == expected
+
     @image('island/dock/f9bd49a5', server='jp')
     def test_two_selected_characters(self, main: IslandDock):
         characters = main.island_dock_scan_page()
