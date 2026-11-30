@@ -8,6 +8,7 @@ from module.island.collect import IslandCollect
 from module.island.order import IslandOrder
 from module.island.production import IslandProduction
 from module.island.transport import IslandTransport
+from module.island_handler.recipe import IslandProductionRestart
 
 
 CHECK_ALL = 'IslandProduction.Storage.Storage.CheckAllEmptySlots'
@@ -43,6 +44,7 @@ def make_production(places=(602, 706), claimed=(9207,), config=None):
         'IslandProduction.IslandProduction.DailyBufferItems': '{2000: 1}',
         **(config or {}),
     })
+    main.device = SimpleNamespace(image=None)
     main.slot_grids = {
         place: SimpleNamespace(buttons=DIC_ISLAND_PRODUCTION_PLACE[place]['slot'])
         for place in places
@@ -56,7 +58,7 @@ def make_production(places=(602, 706), claimed=(9207,), config=None):
     main.ensure_top_page = lambda: events.append('top')
     main.next_page = lambda: False
     main.is_slot_empty = lambda button: events.append(('empty', button)) or True
-    main.dispatch_slot = lambda slot_id, slot_button: events.append(('dispatch', slot_id))
+    main.dispatch_slot = lambda slot_id: events.append(('dispatch', slot_id))
     return main, events
 
 
@@ -76,7 +78,7 @@ def test_fish_exchange_runs_once_before_dispatch(empty, finished, exchange):
     del main.claim_all_rewards
     main.is_slot_empty = lambda button: button in empty or button in finished
     main.is_slot_finished = lambda button: button in finished
-    main.claim_slot_reward = lambda button: True
+    main.claim_slot_reward = lambda button, slot_id: True
     main.exchange_surplus_fish = lambda: events.append('exchange')
 
     main.run()
@@ -137,7 +139,7 @@ def test_second_product_retries_its_consumer_and_the_finished_slot():
 def test_crop_to_feed_retries_each_ranch_recipe_independently():
     main, events = make_production(places=(102,), claimed=(9001,))
 
-    def dispatch(slot_id, slot_button):
+    def dispatch(slot_id):
         events.append(('dispatch', slot_id))
         main.recipe_id_sequence = []
 
@@ -145,6 +147,48 @@ def test_crop_to_feed_retries_each_ranch_recipe_independently():
     main.dispatch_all(check_all_empty_slots=False)
 
     assert dispatched(events) == [9031, 9032, 9033, 9034]
+
+
+@pytest.mark.parametrize('buy_success', [True, False])
+def test_ingredient_restart_waits_for_the_page_and_refreshes_place_recipes(buy_success):
+    main, _ = make_production(places=(602, 603, 901))
+    eatery_page = {place: main.slot_grids[place] for place in (602, 603)}
+    cafe_page = {901: main.slot_grids[901]}
+    main.slot_grids = eatery_page
+    recipes = {9071: 602001, 9081: 603006, 9041: 901001}
+    attempted_slots = []
+    plans = []
+    main.is_slot_empty = lambda slot_id: slot_id in recipes
+    # Each visit reads a different stock count so both cached stocks and cached plans are observable.
+    main.scan_all_recipe_stocks = lambda: {recipes[main.working_slot_id]: len(attempted_slots)}
+    main.get_recipe_id_sequence_to_run = lambda: list(main.all_recipe_stocks.items())
+
+    def wait_for_page():
+        main.slot_grids = eatery_page
+
+    def next_page():
+        if 901 in main.slot_grids:
+            return False
+        main.slot_grids = cafe_page
+        return True
+
+    def dispatch(slot_id):
+        main.working_slot_id = slot_id
+        attempted_slots.append(slot_id)
+        plans.append(main.recipe_id_sequence)
+        if slot_id == 9081 and attempted_slots.count(slot_id) == 1:
+            main.slot_grids = {}
+            raise IslandProductionRestart(item_id=3004, success=buy_success)
+
+    main.ensure_island_production_page = wait_for_page
+    main.next_page = next_page
+    main.dispatch_slot = dispatch
+
+    main.dispatch_all(check_all_empty_slots=True)
+
+    assert attempted_slots == [9071, 9081, 9081, 9041]
+    assert plans == [[(602001, 1)], [(603006, 2)], [(603006, 3)], [(901001, 4)]]
+    assert main.failed_buy_items == (set() if buy_success else {3004})
 
 
 @pytest.mark.parametrize('place', [101, 201, 401, 402, 501, 502])
@@ -210,7 +254,7 @@ def test_interrupted_first_pass_does_not_mark_process_checked(monkeypatch):
     monkeypatch.setattr(IslandProduction, '_first_run', True)
     main, _ = make_production(config={CHECK_ALL: False})
 
-    def fail(slot_id, slot_button):
+    def fail(slot_id):
         raise RuntimeError('interrupted dispatch')
 
     main.dispatch_slot = fail
@@ -289,7 +333,7 @@ def test_no_completion_or_external_reward_does_not_retry_dependent_slots():
 def test_failed_dispatch_preserves_pending_full_check(check_all):
     main, _ = make_production(config={CHECK_ALL: check_all})
 
-    def fail(slot_id, slot_button):
+    def fail(slot_id):
         raise RuntimeError('interrupted dispatch')
 
     main.dispatch_slot = fail
@@ -324,7 +368,7 @@ def test_order_submission_does_not_request_full_check(submitted):
     main.handle_island_additional = lambda: False
     main.handle_info_bar = lambda: None
     main.click_order = lambda *args, **kwargs: True
-    main.appear = lambda *args, **kwargs: False
+    main.handle_order_cooldown = lambda: False
     main.scan_current_order_requirements = lambda: {}
     main.is_order_satisfied = lambda *args, **kwargs: True
     main.submit_order = lambda **kwargs: submitted

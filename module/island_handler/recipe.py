@@ -9,9 +9,9 @@ from yaml import safe_load
 
 import module.config.server as server
 from module.base.button import ButtonGrid
-from module.base.decorator import cached_property, del_cached_property
+from module.base.decorator import cached_on_screenshot, cached_property, del_cached_property
 from module.base.timer import Timer
-from module.base.utils import area_offset, color_similarity_2d, extract_letters, random_rectangle_vector_opted
+from module.base.utils import area_offset, area_pad, color_similarity_2d, extract_letters
 from module.exception import GameTooManyClickError
 from module.island.data import (
     DIC_ISLAND_ITEM, DIC_ISLAND_PRODUCTION_PLACE, DIC_ISLAND_RECIPE, DIC_ISLAND_SHOP_ITEM_TO_RECIPE,
@@ -38,7 +38,7 @@ from module.island_handler.shop import IslandShop
 from module.logger import logger
 from module.map_detection.utils import Points
 from module.ocr.ocr import Digit, Duration, Ocr
-from module.ui.page import page_island, page_island_manage, page_island_shop
+from module.ui.page import page_island, page_island_manage
 
 
 class IslandProductionRestart(Exception):
@@ -50,10 +50,12 @@ class IslandProductionRestart(Exception):
 RECIPE_SIZE = (280, 134)
 RECIPE_DELTA = (0, 149)
 RECIPE_DETECT_AREA = (181, 55, 460, 668)
-RECIPE_DRAG_AREA = (300, 55, 350, 668)
+# The panel margin left of the cards accepts drags and ADB stop taps.
+RECIPE_DRAG_AREA = (172, 80, 178, 640)
 RECIPE_ANCHOR_AREA = (58, 97, 102, 115)
 RECIPE_GRID_TOP_ORIGIN = (181, 114)
 RECIPE_GRID_BOTTOM_ORIGIN = (181, 71)
+RECIPE_PRODUCT_IMAGE_AREA = (24, 24, 112, 112)
 RECIPE_PRODUCT_NAME_AREA = (123, 23, 269, 46)
 RECIPE_PRODUCT_STOCK_AREA = (212, 92, 275, 110)
 if server.server == 'jp':
@@ -295,7 +297,7 @@ class IslandRecipe(IslandExchange, IslandShop):
         rows = Points([(0., a.area[1]) for a in anchors]).group(threshold=5)
         return rows
 
-    @cached_property
+    @cached_on_screenshot
     def recipe_grid(self):
         for _ in self.loop(timeout=2):
             grid = self.get_recipe_grid()
@@ -309,14 +311,12 @@ class IslandRecipe(IslandExchange, IslandShop):
         rows = self._get_recipe_buttons()
         count = len(rows)
         delta_y = RECIPE_DELTA[1]
-        if count > 4:
-            logger.warning(f'Found {count} recipe anchors, which is more than expected, fixing count to 4')
-            count = 4
         if count >= 1:
             y_list = rows[:, 1]
             # Fit the shared origin so one noisy anchor cannot shift the grid.
             row_offsets = np.rint((y_list - y_list.min()) / delta_y) * delta_y
             origin_y = round(float(np.median(y_list - row_offsets))) + RECIPE_DETECT_AREA[1]
+            count = int(row_offsets.max() / delta_y) + 1
         else:
             logger.warning('Unable to find recipe anchors, assume recipes are at top')
             origin_y = RECIPE_GRID_TOP_ORIGIN[1]
@@ -340,10 +340,20 @@ class IslandRecipe(IslandExchange, IslandShop):
 
     def recipe_at_bottom(self):
         grid = self.recipe_grid
-        return (tuple(grid.origin) == RECIPE_GRID_BOTTOM_ORIGIN and tuple(grid.grid_shape) == (1, 4)
+        return (grid.origin[0] == RECIPE_GRID_BOTTOM_ORIGIN[0]
+                and abs(grid.origin[1] - RECIPE_GRID_BOTTOM_ORIGIN[1]) <= 1
+                and tuple(grid.grid_shape) == (1, 4)
                 or self._recipe_list_is_short(grid))
 
-    @cached_property
+    def _confirm_recipe_bottom(self, recipe_ids, previous_bottom_rows):
+        # A middle page can share the bottom alignment. Check its recipes after a downward drag.
+        if not self.recipe_at_bottom():
+            return False, None
+        rows = tuple(recipe_ids)
+        confirmed = rows == previous_bottom_rows or self._recipe_list_is_short(self.recipe_grid)
+        return confirmed, rows
+
+    @cached_on_screenshot
     def recipe_ids(self):
         return self.get_recipe_ids()
 
@@ -351,7 +361,8 @@ class IslandRecipe(IslandExchange, IslandShop):
         product_name_grid = self.recipe_grid.crop(RECIPE_PRODUCT_NAME_AREA, name='RECIPE_PRODUCT_NAME_GRID')
         product_name_images = [self.image_crop(button.area, copy=True) for button in product_name_grid.buttons]
         product_names = RECIPE_PRODUCT_NAME_OCR.ocr(product_name_images, direct_ocr=True)
-        corrected_ids = [recipe_product_name_to_recipe_id(name, slotcode=self.working_slot_id) for name in product_names]
+        corrected_ids = [recipe_product_name_to_recipe_id(name, slotcode=self.working_slot_id) if name else None
+                         for name in product_names]
         return corrected_ids
 
     def get_recipe_product_stocks(self):
@@ -361,28 +372,27 @@ class IslandRecipe(IslandExchange, IslandShop):
         return stocks
 
     def next_recipe_page(self):
-        grid = self.recipe_grid
-        if len(grid.buttons) < 3 or self._recipe_list_is_short(grid):
-            logger.info('No need to swipe to next recipe page')
-            return
-        else:
-            p1, p2 = random_rectangle_vector_opted((0, -300), box=RECIPE_DRAG_AREA, padding=0)
-            self.device.drag(p1, p2, hold_duration=0.1, name='RECIPE_NEXT_PAGE_SWIPE')
-            del_cached_property(self, 'recipe_grid')
-            del_cached_property(self, 'recipe_ids')
-            self.device.screenshot()
+        self._swipe_recipe_page(reverse=False)
 
     def prev_recipe_page(self):
+        self._swipe_recipe_page(reverse=True)
+
+    def _swipe_recipe_page(self, reverse):
         grid = self.recipe_grid
         if len(grid.buttons) < 3 or self._recipe_list_is_short(grid):
-            logger.info('No need to swipe to previous recipe page')
+            logger.info('No need to swipe a short recipe list')
             return
-        else:
-            p1, p2 = random_rectangle_vector_opted((0, 300), box=RECIPE_DRAG_AREA, padding=0)
-            self.device.drag(p1, p2, hold_duration=0.1, name='RECIPE_PREV_PAGE_SWIPE')
-            del_cached_property(self, 'recipe_grid')
-            del_cached_property(self, 'recipe_ids')
-            self.device.screenshot()
+        name = 'RECIPE_PREV_PAGE_SWIPE' if reverse else 'RECIPE_NEXT_PAGE_SWIPE'
+        self.island_list_drag(grid, RECIPE_DETECT_AREA, RECIPE_DRAG_AREA,
+                              440 if reverse else -440, name, adb_distance=390)
+        previous_ids = previous_y = None
+        for _ in self.loop(timeout=3, skip_first=False):
+            ids = self.recipe_ids
+            y = self.recipe_grid.origin[1]
+            if ids == previous_ids and any(ids) and abs(y - previous_y) <= 2:
+                return
+            previous_ids, previous_y = ids, y
+        logger.warning('Recipe rows are still moving or unreadable after the drag')
 
     def scan_all_recipe_stocks(self):
         for _ in self.loop(timeout=3):
@@ -390,25 +400,23 @@ class IslandRecipe(IslandExchange, IslandShop):
             if self.appear(ISLAND_RECIPE_AMOUNT_MAX, offset=(20, 20)):
                 break
         all_stocks = {}
-        confirm_bottom = False
+        previous_bottom_rows = None
         for _ in self.loop(timeout=30):
-            new_stocks = dict(zip(self.recipe_ids, self.get_recipe_product_stocks()))
+            recipe_ids = self.recipe_ids
+            if not any(recipe_id is not None for recipe_id in recipe_ids):
+                continue
+            new_stocks = {recipe_id: stock
+                          for recipe_id, stock in zip(recipe_ids, self.get_recipe_product_stocks())
+                          if recipe_id is not None}
             all_stocks.update(new_stocks)
-            at_bottom = self.recipe_at_bottom()
-            if at_bottom and (self._recipe_list_is_short(self.recipe_grid)
-                              or confirm_bottom and self.appear(ISLAND_RECIPE_DRAG_CHECK, offset=(20, 20))):
+            at_end, previous_bottom_rows = self._confirm_recipe_bottom(recipe_ids, previous_bottom_rows)
+            if at_end:
                 logger.info('Reached recipe list bottom')
                 self.device.click_record_clear()
                 break
-            # A middle page can share the bottom alignment; compare again after another drag.
-            if at_bottom:
-                ISLAND_RECIPE_DRAG_CHECK.load_color(self.device.image)
-                ISLAND_RECIPE_DRAG_CHECK._match_init = True
-            confirm_bottom = at_bottom
             self.next_recipe_page()
-            # Rescan even if sparse recognition prevented a drag.
-            del_cached_property(self, 'recipe_grid')
-            del_cached_property(self, 'recipe_ids')
+        else:
+            logger.warning('Recipe stock scan timed out before recognizing the bottom of the list')
         return all_stocks
 
     @cached_property
@@ -616,7 +624,7 @@ class IslandRecipe(IslandExchange, IslandShop):
 
     def get_active_recipe_id(self):
         for recipe_id, button in zip(self.recipe_ids, self.recipe_grid.buttons):
-            if self.is_button_selected(button):
+            if recipe_id is not None and self.is_button_selected(button):
                 logger.info(f'Selected recipe: {format_recipe_with_product(recipe_id)}')
                 return recipe_id
         logger.warning('Unable to determine selected recipe, assume no active recipe')
@@ -666,44 +674,52 @@ class IslandRecipe(IslandExchange, IslandShop):
         return counters
 
     def set_recipe(self, recipe_id):
-        all_recipe_ids = list(self.all_recipe_stocks.keys())
+        recipe_order = {scanned_id: index for index, scanned_id in enumerate(self.all_recipe_stocks)}
+        target_index = recipe_order.get(recipe_id)
         clicked = False
+        previous_bottom_rows = None
         for _ in self.loop(timeout=30):
             if clicked and self.get_active_recipe_id() == recipe_id:
                 self.device.click_record_clear()
                 return True
-            if recipe_id in self.recipe_ids:
-                index = self.recipe_ids.index(recipe_id)
+            recipe_ids = self.recipe_ids
+            if recipe_id in recipe_ids:
+                previous_bottom_rows = None
+                index = recipe_ids.index(recipe_id)
                 button = self.recipe_grid.buttons[index]
-                self.device.click(button)
-                # Selecting a recipe can snap the list to a different scroll position.
-                del_cached_property(self, 'recipe_grid')
-                del_cached_property(self, 'recipe_ids')
+                # Relocate the product picture after OCR, before tapping inside the card.
+                target = Button(area=area_offset(RECIPE_PRODUCT_IMAGE_AREA, button.area[:2]), color=(),
+                                button=area_pad(button.button, pad=20), name=button.name)
+                target.load_color(self.device.image)
+                target._match_init = True
+                self.device.screenshot()
+                if not target.match(self.device.image, offset=(0, RECIPE_DELTA[1] // 2), similarity=0.9):
+                    continue
+                self.device.click(target)
                 clicked = True
                 continue
-            first_index = None
-            for first_recipe_id in self.recipe_ids:
-                if first_recipe_id in all_recipe_ids:
-                    # Avoid error due to unscanned recipe_ids outside all_recipe_ids
-                    first_index = all_recipe_ids.index(first_recipe_id)
-                    break
-            if first_index is None:
-                logger.warning('No recognized recipe id in current page, swipe and retry')
-                self.next_recipe_page()
-                clicked = False
+            if not any(recipe_ids):
                 continue
-            if all_recipe_ids.index(recipe_id) < first_index:
+            first_index = next((recipe_order[row_id] for row_id in recipe_ids if row_id in recipe_order), None)
+            if first_index is None:
+                logger.warning(f'Visible recipe IDs {recipe_ids} are missing from the stock scan')
+            if first_index is not None and target_index is not None and target_index < first_index:
+                if self._recipe_list_is_short(self.recipe_grid):
+                    break
+                previous_bottom_rows = None
                 self.prev_recipe_page()
             else:
+                at_end, previous_bottom_rows = self._confirm_recipe_bottom(recipe_ids, previous_bottom_rows)
+                if at_end:
+                    break
                 self.next_recipe_page()
             clicked = False
-        else:
-            logger.warning(
-                f'Unable to find recipe {format_recipe_with_product(recipe_id)} '
-                'after looping through recipe pages, failed to set recipe'
-            )
-            self.device.click_record_clear()
-            return False
+        logger.warning(
+            f'Unable to find recipe {format_recipe_with_product(recipe_id)} '
+            'after looping through recipe pages, failed to set recipe'
+        )
+        self.device.click_record_clear()
+        return False
 
     def goto_ingredient_shop_page(self, entrance_button):
         click_timer = Timer(1, count=3).reset()
@@ -991,7 +1007,6 @@ class IslandRecipe(IslandExchange, IslandShop):
         """
         self.working_slot_id = slot_id
         available_workload = emotion * 3000
-        del_cached_property(self, 'recipe_grid')
         del_cached_property(self, 'recipe_ids')
         while self.recipe_id_sequence:
             for recipe_id, info, mode in self.recipe_id_sequence:
