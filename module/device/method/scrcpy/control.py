@@ -1,5 +1,4 @@
 import functools
-import socket
 import struct
 import time
 
@@ -84,8 +83,9 @@ class ControlSender:
             touch_id: Default using virtual id -1, you can specify it to emulate multi finger touch
         """
         x, y = max(x, 0), max(y, 0)
+        # scrcpy v2.0+ inserts `actionButton` before `buttons`
         return struct.pack(
-            ">BqiiHHHi",
+            ">BqiiHHHii",
             action,
             touch_id,
             int(x),
@@ -93,7 +93,8 @@ class ControlSender:
             int(self.resolution[0]),
             int(self.resolution[1]),
             0xFFFF,
-            1,
+            0,  # actionButton
+            1,  # buttons
         )
 
     @inject(const.TYPE_INJECT_SCROLL_EVENT)
@@ -109,14 +110,16 @@ class ControlSender:
         """
 
         x, y = max(x, 0), max(y, 0)
+        # scrcpy v2.0+ uses 16-bit fixed point for h/v scroll and appends `buttons`
         return struct.pack(
-            ">iiHHii",
+            ">iiHHhhi",
             int(x),
             int(y),
             int(self.resolution[0]),
             int(self.resolution[1]),
             int(h),
             int(v),
+            1,
         )
 
     @inject(const.TYPE_BACK_OR_SCREEN_ON)
@@ -149,44 +152,6 @@ class ControlSender:
         Collapse all panels
         """
         return b""
-
-    def get_clipboard(self) -> str:
-        """
-        Get clipboard
-        """
-        # Since this function need socket response, we can't auto inject it any more
-        s: socket.socket = self.control_socket
-
-        with self.control_socket_lock:
-            # Flush socket
-            s.setblocking(False)
-            while True:
-                try:
-                    s.recv(1024)
-                except BlockingIOError:
-                    break
-            s.setblocking(True)
-
-            # Read package
-            package = struct.pack(">B", const.TYPE_GET_CLIPBOARD)
-            s.send(package)
-            (code,) = struct.unpack(">B", s.recv(1))
-            assert code == 0
-            (length,) = struct.unpack(">i", s.recv(4))
-
-            return s.recv(length).decode("utf-8")
-
-    @inject(const.TYPE_SET_CLIPBOARD)
-    def set_clipboard(self, text: str, paste: bool = False) -> bytes:
-        """
-        Set clipboard
-
-        Args:
-            text: the string you want to set
-            paste: paste now
-        """
-        buffer = text.encode("utf-8")
-        return struct.pack(">?i", paste, len(buffer)) + buffer
 
     @inject(const.TYPE_SET_SCREEN_POWER_MODE)
     def set_screen_power_mode(self, mode: int = const.POWER_MODE_NORMAL) -> bytes:

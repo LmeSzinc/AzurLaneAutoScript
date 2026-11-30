@@ -136,17 +136,30 @@ class Benchmark(ModuleBase):
         logger.info(f'Testing screenshot methods: {screenshot}')
         logger.info(f'Testing click methods: {click}')
 
-        screenshot_result = []
-        for method in screenshot:
-            result = self.benchmark_test(self.device.screenshot_methods[method])
-            screenshot_result.append([method, result])
+        use_scrcpy = 'scrcpy' in screenshot
+        if use_scrcpy:
+            # scrcpy runs a background server, start it once instead of pushing
+            # the jar and starting the server again on every tested call.
+            try:
+                self.device.scrcpy_init()
+            except Exception as e:
+                logger.warning(f'Failed to start scrcpy before benchmark: {e}')
 
-        area = (124, 4, 649, 106)  # Somewhere safe to click.
-        click_result = []
-        for method in click:
-            x, y = random_rectangle_point(area)
-            result = self.benchmark_test(self.device.click_methods[method], x, y)
-            click_result.append([method, result])
+        try:
+            screenshot_result = []
+            for method in screenshot:
+                result = self.benchmark_test(self.device.screenshot_methods[method])
+                screenshot_result.append([method, result])
+
+            area = (124, 4, 649, 106)  # Somewhere safe to click.
+            click_result = []
+            for method in click:
+                x, y = random_rectangle_point(area)
+                result = self.benchmark_test(self.device.click_methods[method], x, y)
+                click_result.append([method, result])
+        finally:
+            if use_scrcpy:
+                self.device._scrcpy_server_stop()
 
         def compare(res):
             res = res[1]
@@ -179,7 +192,7 @@ class Benchmark(ModuleBase):
         Returns:
             str: The fastest screenshot method on current device.
         """
-        screenshot = ['ADB', 'ADB_nc', 'uiautomator2', 'aScreenCap', 'aScreenCap_nc', 'DroidCast', 'DroidCast_raw']
+        screenshot = ['ADB', 'ADB_nc', 'uiautomator2', 'aScreenCap', 'aScreenCap_nc', 'DroidCast', 'DroidCast_raw', 'scrcpy']
 
         def remove(*args):
             return [l for l in screenshot if l not in args]
@@ -207,7 +220,7 @@ class BenchmarkTool(Benchmark, DaemonBase, CampaignUI):
     def get_test_methods(self) -> t.Tuple[t.Tuple[str], t.Tuple[str]]:
         device = self.config.Benchmark_DeviceType
         # device == 'emulator'
-        screenshot = ['ADB', 'ADB_nc', 'uiautomator2', 'aScreenCap', 'aScreenCap_nc', 'DroidCast', 'DroidCast_raw']
+        screenshot = ['ADB', 'ADB_nc', 'uiautomator2', 'aScreenCap', 'aScreenCap_nc', 'DroidCast', 'DroidCast_raw', 'scrcpy']
         click = ['ADB', 'uiautomator2', 'minitouch', 'MaaTouch']
 
         def remove(*args):

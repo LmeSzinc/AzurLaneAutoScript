@@ -93,8 +93,8 @@ class ManualConfig:
 
     HERMIT_FILEPATH_LOCAL = './bin/hermit/hermit.apk'
 
-    SCRCPY_FILEPATH_LOCAL = './bin/scrcpy/scrcpy-server-v1.20.jar'
-    SCRCPY_FILEPATH_REMOTE = '/data/local/tmp/scrcpy-server-v1.20.jar'
+    SCRCPY_FILEPATH_LOCAL = './bin/scrcpy/scrcpy-server-v5.2.jar'
+    SCRCPY_FILEPATH_REMOTE = '/data/local/tmp/scrcpy-server-v5.2.jar'
 
     MAATOUCH_FILEPATH_LOCAL = './bin/MaaTouch/maatouchsync'
     MAATOUCH_FILEPATH_REMOTE = '/data/local/tmp/maatouchsync'

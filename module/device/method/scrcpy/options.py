@@ -1,10 +1,11 @@
 import typing as t
 
-import module.device.method.scrcpy.const as const
-
 
 class ScrcpyOptions:
-    frame_rate = 6
+    # Screenshots wait for the next frame, so a higher frame rate directly lowers
+    # screenshot latency (~33ms measured at 30fps, ~167ms at 6fps on Android 17).
+    frame_rate = 30
+    server_version = '5.2'
 
     @classmethod
     def codec_options(cls) -> str:
@@ -40,93 +41,49 @@ class ScrcpyOptions:
         return ','.join([f'{k}={v}' for k, v in options.items()])
 
     @classmethod
-    def arguments(cls) -> t.List[str]:
+    def command_v5(cls, jar_path='/data/local/tmp/scrcpy-server.jar') -> t.List[str]:
         """
-        https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/Server.java
-        https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/Options.java
+        Generate the commands to run scrcpy server v5.x (tested on v5.2).
+
+        Differences from v1.20:
+        - Arguments are `key=value` pairs instead of positional arguments.
+        - `video_codec_options` is used instead of `codec_options`.
+        - Audio is disabled so that only the video and control sockets are created.
+        - `send_stream_meta=false` and `send_frame_meta=false` keep the video stream as raw
+          H.264, without codec/session metadata or frame headers.
+        - `cleanup=false` prevents the server from deleting the jar when it exits.
 
         Returns:
-            ['log_level=info', 'max_size=1280', ...]
+            ['CLASSPATH=...', 'app_process', '/', 'com.genymobile.scrcpy.Server', '5.2', ...]
         """
-        options = [
-            'log_level=info',
-            'max_size=1280',
-            # 20Mbps, the maximum output bitrate of scrcpy
-            # If a higher value is set, scrcpy fallback to 8Mbps default.
-            'bit_rate=20000000',
-            # Screenshot time cost <= 300ms is enough for human speed.
-            f'max_fps={cls.frame_rate}',
-            # No orientation lock
-            f'lock_video_orientation={const.LOCK_SCREEN_ORIENTATION_UNLOCKED}',
-            # Always true
-            'tunnel_forward=true',
-            # Always true for controlling via scrcpy
-            'control=true',
-            # Default to 0
-            'display_id=0',
-            # Useless, always false
-            'show_touches=false',
-            # Not determined, leave it as default
-            'stay_awake=false',
-            # Encoder name
-            # Should in [
-            #     "OMX.google.h264.encoder",
-            #     "OMX.qcom.video.encoder.avc",
-            #     "c2.qti.avc.encoder",
-            #     "c2.android.avc.encoder",
-            # ]
-            # Empty value, let scrcpy to decide
-            # 'encoder_name=',
-            # Codec options
-            f'codec_options={cls.codec_options()}',
-            # Useless, always false
-            'power_off_on_close=false',
-            'clipboard_autosync=false',
-            'downsize_on_error=false',
-        ]
-        return options
-
-    @classmethod
-    def command_v125(cls, jar_path='/data/local/tmp/scrcpy-server.jar') -> t.List[str]:
-        """
-        Generate the commands to run scrcpy.
-        """
-        commands = [
+        return [
             f'CLASSPATH={jar_path}',
             'app_process',
             '/',
             'com.genymobile.scrcpy.Server',
-            '1.25',
+            cls.server_version,
+            'log_level=info',
+            'video=true',
+            'audio=false',
+            'control=true',
+            # Server listens on the abstract socket, client connects via adb forward
+            'tunnel_forward=true',
+            'send_dummy_byte=true',
+            'send_device_meta=true',
+            # Raw H.264: no codec/session metadata and no frame headers
+            'send_stream_meta=false',
+            'send_frame_meta=false',
+            'max_size=1280',
+            'video_bit_rate=20000000',
+            f'max_fps={cls.frame_rate}',
+            'display_id=0',
+            'video_codec=h264',
+            f'video_codec_options={cls.codec_options()}',
+            'clipboard_autosync=false',
+            'power_off_on_close=false',
+            'cleanup=false',
         ]
-        commands += cls.arguments()
-        return commands
-
-    @classmethod
-    def command_v120(cls, jar_path='/data/local/tmp/scrcpy-server.jar') -> t.List[str]:
-        commands = [
-            f"CLASSPATH={jar_path}",
-            "app_process",
-            "/",
-            "com.genymobile.scrcpy.Server",
-            "1.20",  # Scrcpy server version
-            "info",  # Log level: info, verbose...
-            f"1280",  # Max screen width (long side)
-            f"20000000",  # Bitrate of video
-            f"{cls.frame_rate}",  # Max frame per second
-            f"{const.LOCK_SCREEN_ORIENTATION_UNLOCKED}",  # Lock screen orientation: LOCK_SCREEN_ORIENTATION
-            "true",  # Tunnel forward
-            "-",  # Crop screen
-            "false",  # Send frame rate to client
-            "true",  # Control enabled
-            "0",  # Display id
-            "false",  # Show touches
-            "false",  # Stay awake
-            cls.codec_options(),  # Codec (video encoding) options
-            "-",  # Encoder name
-            "false",  # Power off screen after server closed
-        ]
-        return commands
 
 
 if __name__ == '__main__':
-    print(' '.join(ScrcpyOptions.command_v120()))
+    print(' '.join(ScrcpyOptions.command_v5()))

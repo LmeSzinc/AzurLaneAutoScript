@@ -1,5 +1,4 @@
 import socket
-import struct
 import threading
 import time
 import typing as t
@@ -35,7 +34,9 @@ class ScrcpyCore(Connection):
     _scrcpy_server_stream: t.Optional[AdbConnection] = None
     _scrcpy_video_socket: t.Optional[socket.socket] = None
     _scrcpy_control_socket: t.Optional[socket.socket] = None
-    _scrcpy_control_socket_lock = threading.Lock()
+    # Reentrant: the public control methods hold the lock and `ControlSender.inject`
+    # acquires it again for each message.
+    _scrcpy_control_socket_lock = threading.RLock()
 
     _scrcpy_stream_loop_thread = None
     _scrcpy_resolution: t.Tuple[int, int] = (1280, 720)
@@ -69,7 +70,7 @@ class ScrcpyCore(Connection):
             socket.timeout:
         """
         logger.hr('Scrcpy server start')
-        commands = ScrcpyOptions.command_v120(jar_path=self.config.SCRCPY_FILEPATH_REMOTE)
+        commands = ScrcpyOptions.command_v5(jar_path=self.config.SCRCPY_FILEPATH_REMOTE)
         self._scrcpy_server_stream: AdbConnection = self.adb.shell(
             commands,
             stream=True,
@@ -127,9 +128,9 @@ class ScrcpyCore(Connection):
             logger.attr('Scrcpy Device', device_name)
         else:
             raise ScrcpyError('Did not receive Device Name')
-        ret = self._scrcpy_video_socket.recv(4)
-        self._scrcpy_resolution = struct.unpack(">HH", ret)
-        logger.attr('Scrcpy Resolution', self._scrcpy_resolution)
+
+        # send_stream_meta=false: the video socket carries raw H.264.
+        # The resolution is read from the first decoded frame.
 
         self._scrcpy_video_socket.setblocking(False)
         self._scrcpy_alive = True
