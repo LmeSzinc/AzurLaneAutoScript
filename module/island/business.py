@@ -18,7 +18,7 @@ from module.ui.page import page_island_manage
 
 BUSINESS_DETECT_AREA = (210, 72, 1203, 685)
 BUSINESS_ENTRANCE_AREA = (794, 84, 950, 120)
-BUSINESS_NAME_AREA = (210, 72, 480, 685)
+BUSINESS_NAME_AREA = (210, 72, 610, 685)
 # The title centre is 23-24 pixels below the card's top in the CN/JP captures.
 BUSINESS_TITLE_CENTER_Y = 24
 BUSINESS_TOP_Y = 88
