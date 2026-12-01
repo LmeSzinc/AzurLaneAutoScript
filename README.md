@@ -47,6 +47,8 @@ GUI development, thanks **[@18870](https://github.com/18870)** , say HURRAY.
 
 [中文安装教程](https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/Installation_cn)，包含自动安装教程，使用教程，手动安装教程，远程控制教程。
 
+远程使用 WebUI 时，请在受信任的浏览器中登录。登录成功后，Alas 会将 WebUI 密码保存在该站点的浏览器本地存储中，关闭标签页后仍会保留。在共享设备上使用完毕后，请清除该站点的数据；如果其他人可能已经读取密码，请更换 WebUI 密码。
+
 [设备支持文档](https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/Emulator_cn)，包含模拟器运行、云手机运行以及解锁各种骚方式运行。
 
 
