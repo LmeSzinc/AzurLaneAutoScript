@@ -21,6 +21,11 @@ def menu_endpoint_frames(original):
         if at_bottom:
             frame[203:411, 583:1023] = (243, 243, 246)
             frame[227:411, 583:1023] = original[203:387, 583:1023]
+        frame[197:417, 1036:1047] = (243, 243, 246)
+        frame[207:407, 1040:1043] = (95, 95, 95)
+        other = ISLAND_RESTAURANT_SCROLL_TOP if at_bottom else ISLAND_RESTAURANT_SCROLL_BOTTOM
+        left, top, right, bottom = other.area
+        frame[top:bottom, left:right] = (210, 210, 210)
         marker.ensure_template()
         left, top, right, bottom = marker.area
         frame[top:bottom, left:right] = marker.image
@@ -29,6 +34,24 @@ def menu_endpoint_frames(original):
 
 
 class TestMenuJP:
+    @pytest.mark.parametrize('dx', [0, 150])
+    @pytest.mark.parametrize('background,track,expected', [
+        (220, 95, True),
+        (220, 145, True),
+        (220, 220, False),
+        (145, 145, False),
+    ])
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_scrollable_track_is_darker_than_its_surrounding_panel(
+            self, main: IslandRestaurant, dx, background, track, expected):
+        frame = main.device.image.copy()
+        frame[207:407, 1036:1047] = background
+        frame[207:407, 1040:1043] = track
+        main.device.image = np.roll(frame, dx, axis=1)
+        main._restaurant_offset_x = dx
+
+        assert main.restaurant_menu_scrollable() is expected
+
     @image('island/restaurant/a6e35620', server='jp')
     def test_single_page_menu_is_scanned_once(self, main: IslandRestaurant):
         scans = []

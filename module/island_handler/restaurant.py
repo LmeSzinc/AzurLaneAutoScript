@@ -41,7 +41,8 @@ from module.statistics.item import Item, ItemGrid
 RESTAURANT_MENU_AREA = (583, 203, 1024, 411)
 # Drag between the last dish and the scrollbar so the ADB stop tap misses both.
 RESTAURANT_MENU_DRAG_AREA = (1028, 222, 1033, 392)
-RESTAURANT_SCROLL_AREA = (1040, 207, 1043, 407)
+# The track darkens after input. Compare its centre column with the panel on both sides.
+RESTAURANT_SCROLL_AREA = (1037, 207, 1046, 407)
 RESTAURANT_EVENT_OFFSET = 150
 _RESTAURANT_ITEM_IDS = {
     item_id
@@ -253,7 +254,10 @@ class IslandRestaurant(IslandDock):
 
     def restaurant_menu_scrollable(self):
         area = area_offset(RESTAURANT_SCROLL_AREA, (self._restaurant_offset_x, 0))
-        return self.image_color_count(area, color=(145, 146, 146), threshold=30, count=20)
+        strip = self.image_crop(area, copy=False).astype(np.int16)
+        background = np.minimum(strip[:, 0], strip[:, -1])
+        contrast = background - strip[:, strip.shape[1] // 2]
+        return np.count_nonzero(np.all(contrast > 20, axis=1)) > len(strip) // 2
 
     def _restaurant_menu_grid_aligned(self, bottom, scrollable):
         grid = self.restaurant_grid.move((0, 24)) if bottom else self.restaurant_grid
