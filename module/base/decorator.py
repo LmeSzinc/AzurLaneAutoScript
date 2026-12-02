@@ -98,6 +98,30 @@ class cached_property(Generic[T]):
         return value
 
 
+class cached_on_screenshot(cached_property):
+    """Cache a page measurement for the screenshot on which it was calculated."""
+
+    def __init__(self, func):
+        super().__init__(func)
+        self.name = func.__name__
+        self.frame_key = f'_{self.name}_frame'
+
+    def __get__(self, obj, cls):
+        if obj is None:
+            return self
+        image = getattr(obj.device, 'image', None)
+        if self.name not in obj.__dict__ or obj.__dict__.get(self.frame_key) is not image:
+            if image is None:
+                obj.device.screenshot()
+            self.__set__(obj, self.func(obj))
+        return obj.__dict__[self.name]
+
+    def __set__(self, obj, value):
+        # A loading check inside the getter may have taken a newer screenshot.
+        obj.__dict__[self.frame_key] = getattr(obj.device, 'image', None)
+        obj.__dict__[self.name] = value
+
+
 def del_cached_property(obj, name):
     """
     Delete a cached property safely.

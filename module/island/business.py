@@ -1,11 +1,10 @@
 from datetime import datetime, timedelta
 
-from module.base.button import ButtonGrid
-from module.base.decorator import cached_property, del_cached_property
+from module.base.button import Button
+from module.base.decorator import cached_on_screenshot, cached_property, del_cached_property
 from module.config.utils import get_server_next_update
 from module.island.assets import *
 from module.island.utils import production_place_name_with_id
-from module.island_handler.assets import ISLAND_RESTAURANT_ANIMATION_CHECK
 from module.island_handler.restaurant import IslandRestaurant
 from module.island_handler.restaurant_config import (
     RESTAURANT_IDS,
@@ -19,6 +18,12 @@ from module.ui.page import page_island_manage
 
 BUSINESS_DETECT_AREA = (210, 72, 1203, 685)
 BUSINESS_ENTRANCE_AREA = (794, 84, 950, 120)
+BUSINESS_NAME_AREA = (210, 72, 610, 685)
+# The title centre is 23-24 pixels below the card's top in the CN/JP captures.
+BUSINESS_TITLE_CENTER_Y = 24
+BUSINESS_TOP_Y = 88
+BUSINESS_BOTTOM_Y = 683
+BUSINESS_END_TOLERANCE = 3
 
 
 class IslandBusiness(IslandRestaurant):
@@ -31,26 +36,6 @@ class IslandBusiness(IslandRestaurant):
             for restaurant_id in RESTAURANT_IDS
         }
 
-    @property
-    def business_grid(self):
-        return ButtonGrid(
-            origin=(210, 88),
-            delta=(0, 177),
-            button_shape=(993, 161),
-            grid_shape=(1, 3),
-            name="BUSINESS_GRID"
-        )
-
-    @property
-    def business_grid_shifted(self):
-        return ButtonGrid(
-            origin=(210, 168),
-            delta=(0, 177),
-            button_shape=(993, 161),
-            grid_shape=(1, 3),
-            name="BUSINESS_GRID_SHIFTED"
-        )
-
     def handle_restaurant_popup(self):
         for _ in self.loop(timeout=5):
             if self.appear(ISLAND_BUSINESS_EVENT_POPUP, offset=(50, 50), interval=1):
@@ -62,33 +47,67 @@ class IslandBusiness(IslandRestaurant):
             if self.match_template_color(page_island_manage.check_button, offset=(20, 20)):
                 return True
 
+    def _restaurant_swipe_to_end(self, bottom):
+        target_y = BUSINESS_BOTTOM_Y if bottom else BUSINESS_TOP_Y
+        for _ in range(3):
+            self.device.swipe_vector((0, -500 if bottom else 500), box=BUSINESS_DETECT_AREA, padding=-20)
+            previous = None
+            for _ in self.loop(timeout=2, skip_first=False):
+                buttons = self.restaurant_buttons
+                if not buttons:
+                    previous = None
+                    continue
+                restaurant_id, button = buttons[-1 if bottom else 0]
+                y = button.area[3 if bottom else 1]
+                if abs(y - target_y) > BUSINESS_END_TOLERANCE:
+                    previous = None
+                    continue
+                # Follow the same edge card through the release bounce.
+                if previous and previous[0] == restaurant_id and abs(y - previous[1]) <= 2:
+                    self.shifted = bottom
+                    self.index = 0
+                    return True
+                previous = restaurant_id, y
+        logger.warning('Failed to reach the restaurant list end')
+        return False
+
     def restaurant_swipe_to_top(self):
-        self.device.swipe_vector((0, 500), box=BUSINESS_DETECT_AREA, padding=-20)
-        for _ in self.loop(timeout=0.8):
-            pass
-        self.shifted = False
-        self.index = 0
+        return self._restaurant_swipe_to_end(bottom=False)
 
     def restaurant_swipe_to_bottom(self):
-        self.device.swipe_vector((0, -500), box=BUSINESS_DETECT_AREA, padding=-20)
-        for _ in self.loop(timeout=0.8):
-            pass
-        self.shifted = True
-        self.index = 1
+        return self._restaurant_swipe_to_end(bottom=True)
+
+    @cached_on_screenshot
+    def restaurant_buttons(self):
+        image = self.image_crop(BUSINESS_NAME_AREA, copy=False)
+        buttons = []
+        for template, restaurant_id in (
+            (TEMPLATE_ISLAND_BUSINESS_KOI, 601),
+            (TEMPLATE_ISLAND_BUSINESS_BEAR, 602),
+            (TEMPLATE_ISLAND_BUSINESS_EATERY, 603),
+            (TEMPLATE_ISLAND_BUSINESS_GRILL, 604),
+            (TEMPLATE_ISLAND_BUSINESS_CAFE, 901),
+        ):
+            similarity, title = template.match_result(image)
+            if similarity <= 0.85:
+                continue
+            y = round((title.area[1] + title.area[3]) / 2 + BUSINESS_NAME_AREA[1] - BUSINESS_TITLE_CENTER_Y)
+            area = (BUSINESS_DETECT_AREA[0], y, BUSINESS_DETECT_AREA[2], y + 161)
+            if area[1] < BUSINESS_DETECT_AREA[1] or area[3] > BUSINESS_DETECT_AREA[3]:
+                continue
+            buttons.append((restaurant_id, Button(area=area, color=(), button=area,
+                                                   name=f'ISLAND_BUSINESS_{restaurant_id}')))
+        return sorted(buttons, key=lambda entry: entry[1].area[1])
+
+    def get_restaurant_button(self, restaurant_id):
+        return next((button for identity, button in self.restaurant_buttons
+                     if identity == restaurant_id), None)
 
     def get_restaurant_id(self, button):
-        template_to_id = {
-            TEMPLATE_ISLAND_BUSINESS_KOI: 601,
-            TEMPLATE_ISLAND_BUSINESS_BEAR: 602,
-            TEMPLATE_ISLAND_BUSINESS_EATERY: 603,
-            TEMPLATE_ISLAND_BUSINESS_GRILL: 604,
-            TEMPLATE_ISLAND_BUSINESS_CAFE: 901
-        }
         for _ in self.loop(timeout=4):
-            image = self.image_crop(button, copy=True)
-            for template, id in template_to_id.items():
-                if template.match(image):
-                    return id
+            for restaurant_id, current in self.restaurant_buttons:
+                if button.area[1] <= current.area[1] + BUSINESS_TITLE_CENTER_Y < button.area[3]:
+                    return restaurant_id
         else:
             logger.warning("Failed to recognize restaurant")
         return None
@@ -99,11 +118,14 @@ class IslandBusiness(IslandRestaurant):
     def is_restaurant_resting(self, button):
         return TEMPLATE_ISLAND_BUSINESS_RESTING.match(self.image_crop(button, copy=True))
 
-    def get_remain_time(self, button):
-        time_button = button.crop((851, 11, 913, 38))
-        ocr = Duration(time_button, name="RESTAURANT_REMAIN_TIME")
-        for _ in self.loop(timeout=3):
-            remain_time = ocr.ocr(self.device.image)
+    def get_remain_time(self, restaurant_id):
+        ocr = Duration([], name="RESTAURANT_REMAIN_TIME")
+        for image in self.loop(timeout=3):
+            button = self.get_restaurant_button(restaurant_id)
+            if button is None:
+                continue
+            ocr.buttons = button.crop((851, 11, 913, 38))
+            remain_time = ocr.ocr(image)
             if isinstance(remain_time, timedelta) and remain_time.total_seconds() > 0:
                 return remain_time
         else:
@@ -114,26 +136,23 @@ class IslandBusiness(IslandRestaurant):
     shifted = False
 
     def current_restaurant_button(self):
-        if self.shifted:
-            buttons = self.business_grid_shifted.buttons
-        else:
-            buttons = self.business_grid.buttons
+        buttons = self.restaurant_buttons
         if self.index >= len(buttons):
             return None
-        return buttons[self.index]
+        return buttons[self.index][1]
 
     def next_restaurant(self):
         self.index += 1
-        if self.index >= len(self.business_grid.buttons) and not self.shifted:
+        if self.index >= len(self.restaurant_buttons) and not self.shifted:
             self.restaurant_swipe_to_bottom()
-        elif self.index >= len(self.business_grid_shifted.buttons) and self.shifted:
-            logger.info("No more restaurants")
 
     def run(self):
         self.ui_ensure(page_island_manage)
         self.island_manage_side_navbar_ensure(upper=2)
         self.handle_restaurant_popup()
-        self.restaurant_swipe_to_top()
+        if not self.restaurant_swipe_to_top():
+            self.config.task_delay(success=False)
+            return
         unchecked_restaurants = list(RESTAURANT_IDS)
         next_run_time = {
             601: get_server_next_update('00:00') if not self.skip_restaurant[601] else datetime.now() + timedelta(days=3),
@@ -156,15 +175,19 @@ class IslandBusiness(IslandRestaurant):
             if restaurant_id not in unchecked_restaurants:
                 self.next_restaurant()
                 continue
-            entrance_button = button.crop(BUSINESS_ENTRANCE_AREA)
             restaurant = production_place_name_with_id(restaurant_id)
             if self.skip_restaurant[restaurant_id]:
                 logger.info(f"Skip restaurant {restaurant}")
                 unchecked_restaurants.remove(restaurant_id)
                 self.next_restaurant()
                 continue
+            button = self.get_restaurant_button(restaurant_id)
+            if button is None:
+                self.next_restaurant()
+                continue
+            entrance_button = button.crop(BUSINESS_ENTRANCE_AREA)
             if self.is_restaurant_running(entrance_button):
-                remain_time = self.get_remain_time(button)
+                remain_time = self.get_remain_time(restaurant_id)
                 next_run_time[restaurant_id] = datetime.now() + remain_time
                 logger.info(f"Restaurant {restaurant} is running, remaining time: {remain_time}")
                 unchecked_restaurants.remove(restaurant_id)
@@ -176,13 +199,21 @@ class IslandBusiness(IslandRestaurant):
                 self.next_restaurant()
                 continue
             logger.info(f"Restaurant {restaurant} is ready")
-            for _ in self.loop():
+            for _ in self.loop(timeout=10):
                 if self.appear(page_island_manage.check_button, offset=(20, 20), interval=1):
-                    self.device.click(entrance_button)
+                    button = self.get_restaurant_button(restaurant_id)
+                    if button is not None:
+                        self.device.click(button.crop(BUSINESS_ENTRANCE_AREA))
                     continue
-                if self.appear(ISLAND_RESTAURANT_ANIMATION_CHECK, offset=(-170, -20, 20, 20)):  # 20261016, slow animation for loading restaurants
+                if self.restaurant_layout_ready():
                     break
+            else:
+                logger.warning(f'Failed to enter restaurant {restaurant}')
+                self.next_restaurant()
+                continue
             self.working_restaurant_id = restaurant_id
+            for name in ('_restaurant_offset_x', 'restaurant_grid', 'event_buff'):
+                del_cached_property(self, name)
             self.waitress_occupied = False
             success = super().run()
             if not success and self.waitress_occupied:
@@ -193,11 +224,6 @@ class IslandBusiness(IslandRestaurant):
             for _ in self.loop(timeout=0.8, skip_first=False):
                 if self.appear(page_island_manage.check_button, offset=(0, 20)):
                     break
-            del_cached_property(super(), 'restaurant_has_event')
-            del_cached_property(super(), '_restaurant_offset_x')
-            del_cached_property(super(), 'restaurant_grid')
-            del_cached_property(super(), 'event_buff')
-            del_cached_property(super(), '_restaurant_offset')
             if restaurant_id in unchecked_restaurants:
                 unchecked_restaurants.remove(restaurant_id)
             if success:

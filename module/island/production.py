@@ -2,9 +2,9 @@ from dataclasses import replace
 from datetime import datetime
 
 from module.base.button import ButtonGrid
-from module.base.decorator import cached_property, del_cached_property, has_cached_property
+from module.base.decorator import cached_on_screenshot, del_cached_property, has_cached_property
 from module.base.timer import Timer
-from module.base.utils import area_offset, area_pad, color_mask, random_rectangle_vector_opted
+from module.base.utils import area_offset, area_pad, color_mask
 from module.exception import RequestHumanTakeover
 from module.island.assets import *
 from module.island.data import DIC_ISLAND_PRODUCTION_PLACE, DIC_ISLAND_SLOT
@@ -26,6 +26,7 @@ from module.ui.page import page_island, page_island_manage
 
 ANCHOR_AREA = (452, 7, 481, 36)
 DETECT_AREA = (192, 69, 1221, 653)
+PRODUCTION_TOP_Y = 70
 NAME_AREA = (0, 0, 265, 39)
 TAB_SIZE = (490, 159)
 TAB_DELTA = (539, 183.5)
@@ -74,6 +75,7 @@ class IslandProduction(IslandRecipe, IslandDock):
     _first_run = True
     # Current place's roster in efficiency order; None until a complete scan.
     production_dock = None
+    _production_loaded = False
 
     # main menu related methods
     def _get_tabs(self):
@@ -84,38 +86,26 @@ class IslandProduction(IslandRecipe, IslandDock):
         rows = Points([(0., a.area[1]) for a in anchors]).group(threshold=5)
         return rows
 
-    @cached_property
+    @cached_on_screenshot
     def production_grid(self):
-        for _ in self.loop(timeout=6):
-            grid = self.get_production_grid()
-            if len(grid.buttons) >= 4:
-                return grid
-        return grid
+        return self.get_production_grid()
 
     def get_production_grid(self):
         rows = self._get_tabs()
         count = len(rows)
-        if count < 2:
-            logger.warning('Unable to find enough production tab anchors, assume tabs are at top')
-            origin_y = 70
-            delta_y = TAB_DELTA[1]
-        elif count < 4:
-            y_list = rows[:, 1]
-            y1, y2 = y_list[0], y_list[-1]
-            origin_y = min(y1, y2) + DETECT_AREA[1]
-            delta_y = TAB_DELTA[1]
+        if count in (2, 3):
+            origin_y = min(rows[:, 1]) + DETECT_AREA[1]
         else:
-            logger.warning(f'Unexpected production tab anchor match result: {[a for a in rows]}')
-            origin_y = 70
-            delta_y = TAB_DELTA[1]
+            logger.warning(f'Found {count} production rows, assume tabs are at top')
+            origin_y = PRODUCTION_TOP_Y
 
         production_grid = ButtonGrid(
-            origin=(192, origin_y), delta=(TAB_DELTA[0], delta_y), button_shape=TAB_SIZE,
+            origin=(192, origin_y), delta=TAB_DELTA, button_shape=TAB_SIZE,
             grid_shape=(2, count), name='PRODUCTION_GRID'
         )
         return production_grid
 
-    @cached_property
+    @cached_on_screenshot
     def production_names(self):
         return self.get_production_codename()
 
@@ -158,7 +148,7 @@ class IslandProduction(IslandRecipe, IslandDock):
         logger.attr('Production_places', places)
         return codenames
 
-    @cached_property
+    @cached_on_screenshot
     def slot_grids(self):
         return self.get_production_slot_grids()
 
@@ -187,38 +177,102 @@ class IslandProduction(IslandRecipe, IslandDock):
         image = self.image_crop(slot_button.area, copy=True)
         return TEMPLATE_ISLAND_PRODUCTION_SLOT_EMPTY.match(image)
 
-    def next_page(self):
-        if 901 in self.production_names:
-            logger.info('Already at last page, cannot swipe to next page')
+    def _production_popup_shown(self):
+        return self.is_enter_window_shown() or self.appear(ISLAND_PRODUCTION_RERUN, offset=(20, 20))
+
+    def _dismiss_production_popup(self):
+        retry_click = self.get_interval_timer(ISLAND_CLICK_SAFE_AREA, interval=2)
+        if not (self._production_popup_shown() or self.is_island_get_items() or self.is_island_level_up()):
+            retry_click.clear()
             return False
-        p1, p2 = random_rectangle_vector_opted((0, -450), box=(690, 70, 720, 650), padding=0)
-        self.device.drag(p1, p2, hold_duration=0.1, name='PRODUCTION_NEXT_PAGE_SWIPE')
-        del_cached_property(self, 'production_grid')
-        del_cached_property(self, 'production_names')
-        del_cached_property(self, 'slot_grids')
-        for _ in self.loop(timeout=1):
-            if self.handle_island_additional():
-                break
+        if retry_click.reached_and_reset():
+            self.device.click(ISLAND_CLICK_SAFE_AREA)
         return True
 
+    def handle_production_loading(self, skip_first=True, after_drag=False):
+        stable = Timer(0.3, count=1)
+        retry_tab = Timer(2)
+        previous_names = previous_y = None
+        recovering = not self._production_loaded
+        for _ in self.loop(timeout=12, skip_first=skip_first):
+            if self._dismiss_production_popup():
+                previous_names = None
+                recovering = True
+                continue
+            names = self.production_names
+            if len(names) < 4 or not any(names):
+                if retry_tab.reached() and self.ui_page_appear(page_island_manage, offset=(0, 20)):
+                    navbar = self._island_manage_side_navbar
+                    if navbar.get_active(main=self) in (1, 2):
+                        self.device.click(navbar.grids.buttons[0])
+                        retry_tab.reset()
+                previous_names = None
+                recovering = True
+                continue
+            y = self.production_grid.origin[1]
+            # The farm can pause below its top position before the list springs back.
+            if 101 in names and y > PRODUCTION_TOP_Y + 2:
+                previous_names = None
+                recovering = True
+                continue
+            if None in names:
+                recovering = True
+            if not after_drag and not recovering:
+                return True
+            if names == previous_names:
+                if not recovering and 101 not in names and 901 not in names and abs(y - previous_y) <= 2:
+                    return True
+                if y == previous_y:
+                    if stable.reached():
+                        self._production_loaded = True
+                        return True
+                    continue
+            previous_names, previous_y = names, y
+            stable.reset()
+        self._production_loaded = False
+        return False
+
+    def _ensure_production_loaded(self, after_drag=False):
+        if self.handle_production_loading(skip_first=not after_drag, after_drag=after_drag):
+            return
+        logger.warning('Production list is still unreadable, reschedule IslandProduction')
+        self.config.task_delay(success=False)
+        self.config.task_stop()
+
+    def next_page(self):
+        return self._swipe_production_page(reverse=False)
+
     def prev_page(self):
-        if 101 in self.production_names:
-            logger.info('Already at first page, cannot swipe to previous page')
+        return self._swipe_production_page(reverse=True)
+
+    def _swipe_production_page(self, reverse):
+        self._ensure_production_loaded()
+        if (101 if reverse else 901) in self.production_names:
+            logger.info('Already at production list boundary')
             return False
-        p1, p2 = random_rectangle_vector_opted((0, 450), box=(690, 70, 720, 650), padding=0)
-        self.device.drag(p1, p2, name='PRODUCTION_PREV_PAGE_SWIPE')
-        del_cached_property(self, 'production_grid')
-        del_cached_property(self, 'production_names')
-        del_cached_property(self, 'slot_grids')
-        for _ in self.loop(timeout=1):
-            if self.handle_island_additional():
-                break
+        previous = {place_id: button.area[1]
+                    for place_id, button in zip(self.production_names, self.production_grid.buttons)
+                    if place_id is not None}
+        complete = len(previous) == len(self.production_grid.buttons)
+        name = 'PRODUCTION_PREV_PAGE_SWIPE' if reverse else 'PRODUCTION_NEXT_PAGE_SWIPE'
+        self.island_list_drag(self.production_grid, DETECT_AREA, (690, 70, 720, 650),
+                              490 if reverse else -490, name, adb_distance=465)
+        self._ensure_production_loaded(after_drag=True)
+        current = {place_id: button.area[1]
+                   for place_id, button in zip(self.production_names, self.production_grid.buttons)
+                   if place_id is not None}
+        shared = previous.keys() & current.keys()
+        direction = 1 if reverse else -1
+        moved = any((current[place_id] - previous[place_id]) * direction > 2 for place_id in shared)
+        if not shared and complete and len(current) == len(self.production_grid.buttons):
+            # Building IDs follow the production list order, including pages with no shared row.
+            moved = max(current) < min(previous) if reverse else min(current) > max(previous)
+        if moved:
+            self.device.click_record_remove(name)
         return True
 
     def ensure_top_page(self):
         for _ in self.loop():
-            if 101 in self.production_names:
-                break
             if not self.prev_page():
                 break
         self.device.click_record_clear()
@@ -226,7 +280,15 @@ class IslandProduction(IslandRecipe, IslandDock):
     def is_enter_window_shown(self):
         return self.image_color_count(CHARACTER_SELECT_TITLE_AREA, (62, 193, 255), threshold=30, count=6000)
 
-    def claim_slot_reward(self, slot_button: Button):
+    def _get_production_slot_button(self, slot_id):
+        place_id = DIC_ISLAND_SLOT[slot_id]['place']
+        grid = self.slot_grids.get(place_id)
+        if grid is None:
+            return None
+        index = DIC_ISLAND_PRODUCTION_PLACE[place_id]['slot'].index(slot_id)
+        return grid.buttons[index]
+
+    def claim_slot_reward(self, slot_button: Button, slot_id):
         if not self.is_slot_finished(slot_button):
             logger.warning(f'Slot {slot_button} is not finished, cannot receive reward')
             return False
@@ -236,24 +298,29 @@ class IslandProduction(IslandRecipe, IslandDock):
             if self.appear_then_click(ISLAND_PRODUCTION_RECEIVE, offset=(120, 20), interval=2):
                 continue
             if self.ui_page_appear(page_island_manage, interval=2) and not self.is_enter_window_shown():
-                self.device.click(slot_button)
+                current = self._get_production_slot_button(slot_id)
+                if current is not None:
+                    self.device.click(current)
                 continue
             if self.is_enter_window_shown() and self.appear(ISLAND_PRODUCTION_SELECT_CHARACTER, offset=(60, 20)):
                 break
         for _ in self.loop():
             if self.handle_island_additional():
                 continue
-            if self.is_enter_window_shown() or self.appear(ISLAND_PRODUCTION_RERUN, offset=(20, 20)):
+            if self._production_popup_shown():
                 self.device.click(ISLAND_CLICK_SAFE_AREA)
                 continue
             if self.match_template_color(page_island_manage.check_button) and not self.is_enter_window_shown() and not self.appear(ISLAND_PRODUCTION_SELECT_CHARACTER, offset=(60, 20)):
                 return True
 
-    def claim_reward_in_page(self, finished_slots=[]):
-        for place_id, slot_grid in self.slot_grids.items():
-            for slot_id, slot_button in zip(DIC_ISLAND_PRODUCTION_PLACE[place_id]['slot'], slot_grid.buttons):
+    def claim_reward_in_page(self):
+        for place_id in self.slot_grids:
+            for slot_id in DIC_ISLAND_PRODUCTION_PLACE[place_id]['slot']:
+                slot_button = self._get_production_slot_button(slot_id)
+                if slot_button is None:
+                    continue
                 if self.is_slot_finished(slot_button) or self.slot_finish_time.get(slot_id, datetime.max) <= datetime.now():
-                    if self.claim_slot_reward(slot_button):
+                    if self.claim_slot_reward(slot_button, slot_id):
                         self.claimed_slots.add(slot_id)
                     if slot_id in self.slot_finish_time:
                         del self.slot_finish_time[slot_id]
@@ -347,18 +414,23 @@ class IslandProduction(IslandRecipe, IslandDock):
         self.production_dock = None
         return None
 
-    def dispatch_slot(self, slot_id, slot_button):
+    def _clear_recipe_cache(self):
+        del_cached_property(self, 'recipe_id_sequence')
+        del_cached_property(self, 'all_recipe_stocks')
+
+    def dispatch_slot(self, slot_id):
         place_id = DIC_ISLAND_SLOT[slot_id]['place']
         if slot_id in DIC_ISLAND_PRODUCTION_PLACE[102]['slot']:
-            del_cached_property(super(), 'recipe_id_sequence')
-            del_cached_property(super(), 'all_recipe_stocks')
+            self._clear_recipe_cache()
         for _ in self.loop():
             if self.is_in_island_dock():
                 break
             if self.appear_then_click(ISLAND_PRODUCTION_SELECT_CHARACTER, offset=(60, 20), interval=1):
                 continue
             if self.match_template_color(page_island_manage.check_button, interval=1) and not self.is_enter_window_shown():
-                self.device.click(slot_button)
+                current = self._get_production_slot_button(slot_id)
+                if current is not None:
+                    self.device.click(current)
                 continue
         if self.config.IslandProduction_UseWorkerjuuByDefault:
             worker = self.island_dock_select_workerjuu()
@@ -388,13 +460,8 @@ class IslandProduction(IslandRecipe, IslandDock):
         else:
             logger.warning(f'Failed to start production for {production_slot_name_with_id(slot_id)}')
             if slot_id in [9031, 9032, 9033, 9034]:
-                del_cached_property(super(), 'recipe_id_sequence')
-                del_cached_property(super(), 'all_recipe_stocks')
+                self._clear_recipe_cache()
             self.ui_back(check_button=page_island_manage.check_button)
-            for _ in self.loop():
-                if not self.is_enter_window_shown():
-                    break
-                self.device.click(ISLAND_CLICK_SAFE_AREA)
             self.ensure_island_production_page()
             return False
 
@@ -413,9 +480,8 @@ class IslandProduction(IslandRecipe, IslandDock):
             return
         logger.info(f'Dispatch production place: {place}')
         self.production_dock = None
-        slot_grid = self.slot_grids[place_id]
         is_first = True
-        for slot_id, slot_button in zip(DIC_ISLAND_PRODUCTION_PLACE[place_id]['slot'], slot_grid.buttons):
+        for slot_id in DIC_ISLAND_PRODUCTION_PLACE[place_id]['slot']:
             if slots_to_check is not None and slot_id not in slots_to_check:
                 continue
             # Ranch slots each have a different recipe.
@@ -423,12 +489,12 @@ class IslandProduction(IslandRecipe, IslandDock):
                     and has_cached_property(super(), 'recipe_id_sequence') and not self.recipe_id_sequence):
                 logger.info(f'No more recipe for {place}, skip remaining slots')
                 break
-            if self.is_slot_empty(slot_button):
-                self.dispatch_slot(slot_id=slot_id, slot_button=slot_button)
+            slot_button = self._get_production_slot_button(slot_id)
+            if slot_button is not None and self.is_slot_empty(slot_button):
+                self.dispatch_slot(slot_id)
             if is_first:
                 is_first = False
-        del_cached_property(super(), 'recipe_id_sequence')
-        del_cached_property(super(), 'all_recipe_stocks')
+        self._clear_recipe_cache()
 
     def dispatch_all(self, check_all_empty_slots=False):
         logger.hr("Dispatch Production", level=2)
@@ -456,6 +522,7 @@ class IslandProduction(IslandRecipe, IslandDock):
                 if not self.next_page():
                     break
             except IslandProductionRestart as e:
+                self._clear_recipe_cache()
                 if not e.success:
                     self.failed_buy_items.add(e.item_id)
                     logger.warning(
@@ -467,24 +534,20 @@ class IslandProduction(IslandRecipe, IslandDock):
                         f'Acquired ingredient {item_name_with_id(e.item_id)}; '
                         'restart production from current page'
                     )
-                del_cached_property(self, 'production_grid')
-                del_cached_property(self, 'production_names')
-                del_cached_property(self, 'slot_grids')
-                continue
+                # The management header appears before the place list is ready after a shop visit.
+                self._production_loaded = False
+                self.ensure_island_production_page()
 
     def ensure_island_production_page(self):
-        self.ui_ensure(page_island_manage)
-        for _ in self.loop(timeout=10):
-            if self.handle_island_additional():
+        for _ in self.loop(timeout=6):
+            if self._production_popup_shown() or self.ui_page_appear(page_island_manage, offset=(0, 20)):
+                break
+            if self._dismiss_production_popup():
                 continue
-            if self.ui_page_appear(page_island_manage, offset=(0, 20)):
-                break
-        self.island_manage_side_navbar_ensure(upper=1, skip_first_screenshot=False)
-        for _ in self.loop():
-            rows = self._get_tabs()
-            count = len(rows)
-            if count >= 2:
-                break
+            self.ui_ensure(page_island_manage)
+            self._production_loaded = False
+            break
+        self._ensure_production_loaded()
 
     def exchange_surplus_fish(self):
         """

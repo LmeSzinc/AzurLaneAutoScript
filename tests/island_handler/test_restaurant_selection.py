@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import module.island_handler.dock as dock
 import module.island_handler.restaurant as restaurant
+from module.island_handler.dock import DockPage
 from module.island_handler.dock_scanner import Character
 
 
@@ -16,55 +16,55 @@ def character(identity, status='free', grade='B'):
 def restaurant_dialog(monkeypatch, requests, pages, blacklist=(), preselected=(), fail_select=None, grid_size=None):
     main = object.__new__(restaurant.IslandRestaurant)
     state = SimpleNamespace(page=0, frame=0, selected=list(preselected), events=[], buttons=[],
-                            unchanged=False, committed=None)
+                            committed=None)
     main.config = object()
     main.working_restaurant_id = 601
-    main._restaurant_offset = (0, 0)
+    main._restaurant_offset_x = 0
     main.loop = lambda **kwargs: range(len(pages) + 5)
     main.is_in_island_dock = lambda: True
-    main.is_in_island_restaurant = lambda: True
     main.appear_then_click = lambda *args, **kwargs: False
     main.unavailable_waitress_list = lambda: list(blacklist)
     main.device = SimpleNamespace(image=object(), click_record_remove=lambda name: None)
     monkeypatch.setattr(restaurant, 'get_waitress_slots', lambda *args: requests)
-    monkeypatch.setattr(dock, 'ISLAND_DOCK_DETECT', SimpleNamespace(load_color=lambda image: None))
 
     def sort(enable=True, **kwargs):
         state.events.append(('sort', enable))
 
-    def scan(disabled=()):
+    def scan(**kwargs):
         state.frame += 1
+        main.device.image = object()
         state.events.append(('scan', state.page))
         # Every rescan changes coordinates. Keeping a button from a previous
         # scan, including a scan on the same page, is an error in this adapter.
         candidates = []
         for index, source in enumerate(pages[state.page]):
-            button = SimpleNamespace(identity=source.identity, frame=state.frame,
+            button = SimpleNamespace(identity=source.identity,
                                      area=(index, state.frame, index + 1, state.frame + 1))
             candidates.append(Character(
                 identity=source.identity, emotion=source.emotion, emotion_limit=source.emotion_limit,
                 grade=source.grade, status=source.status, button=button))
         state.buttons = [candidate.button for candidate in candidates]
-        buttons = state.buttons if grid_size is None else [None] * grid_size
-        main.dock_grid = SimpleNamespace(buttons=buttons, origin=(56, 139),
-                                         grid_shape=(6, (len(buttons) + 5) // 6))
+        main.dock_page = DockPage(get_grid(), tuple(candidate.identity for candidate in candidates), ())
         return candidates
+
+    def get_grid():
+        buttons = state.buttons if grid_size is None else [None] * grid_size
+        return SimpleNamespace(buttons=buttons, origin=(56, 139),
+                               grid_shape=(6, (len(buttons) + 5) // 6),
+                               card_count=len(state.buttons), has_third_row=False)
 
     def next_page(**kwargs):
         state.events.append(('down', state.page))
-        state.unchanged = state.page == len(pages) - 1
         state.page = min(state.page + 1, len(pages) - 1)
         state.buttons = []
 
     def prev_page(**kwargs):
         state.events.append(('up', state.page))
-        state.unchanged = state.page == 0
         state.page = max(state.page - 1, 0)
         state.buttons = []
 
     def select(button):
         assert any(current is button for current in state.buttons), 'stale dock button'
-        assert button.frame == state.frame
         state.events.append(('select', button.identity, state.page))
         if button.identity == fail_select:
             return False
@@ -83,10 +83,10 @@ def restaurant_dialog(monkeypatch, requests, pages, blacklist=(), preselected=()
 
     main.island_dock_sort_method_dsc_set = sort
     main.island_dock_scan_page = scan
+    main.get_dock_grid = get_grid
     main.island_dock_has_third_row = lambda: False
     main.next_dock_page = next_page
     main.prev_dock_page = prev_page
-    main.appear = lambda *args, **kwargs: state.unchanged
     main.is_button_selected = lambda button, **kwargs: button.identity in state.selected
     main.island_dock_select_one = select
     main.island_dock_quit = cancel
@@ -232,7 +232,6 @@ def test_two_characters_on_same_page_use_fresh_buttons_after_first_click(monkeyp
 
     assert main.choose_waitress() is True
     assert state.committed == ['B', 'A']
-    assert state.frame >= 2
     assert not any(event[0] == 'down' for event in state.events)
 
 
