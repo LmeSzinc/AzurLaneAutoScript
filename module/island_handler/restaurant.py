@@ -3,7 +3,7 @@ import numpy as np
 from yaml import safe_load
 
 import module.config.server as server
-from module.base.button import ButtonGrid
+from module.base.button import Button, ButtonGrid
 from module.base.decorator import cached_property
 from module.base.timer import Timer
 from module.base.utils import area_offset, color_mask, color_similar
@@ -38,10 +38,8 @@ from module.logger import logger
 from module.ocr.ocr import Digit
 from module.statistics.item import Item, ItemGrid
 
-RESTAURANT_MENU_AREA = (583, 203, 1024, 411)
-# Drag between the last dish and the scrollbar so the ADB stop tap misses both.
-RESTAURANT_MENU_DRAG_AREA = (1028, 222, 1033, 392)
-RESTAURANT_SCROLL_AREA = (1040, 207, 1043, 407)
+# The track darkens after input. Compare its centre column with the panel on both sides.
+RESTAURANT_SCROLL_AREA = (1037, 207, 1046, 407)
 RESTAURANT_EVENT_OFFSET = 150
 _RESTAURANT_ITEM_IDS = {
     item_id
@@ -253,7 +251,10 @@ class IslandRestaurant(IslandDock):
 
     def restaurant_menu_scrollable(self):
         area = area_offset(RESTAURANT_SCROLL_AREA, (self._restaurant_offset_x, 0))
-        return self.image_color_count(area, color=(145, 146, 146), threshold=30, count=20)
+        strip = self.image_crop(area, copy=False).astype(np.int16)
+        background = np.minimum(strip[:, 0], strip[:, -1])
+        contrast = background - strip[:, strip.shape[1] // 2]
+        return np.count_nonzero(np.all(contrast > 20, axis=1)) > len(strip) // 2
 
     def _restaurant_menu_grid_aligned(self, bottom, scrollable):
         grid = self.restaurant_grid.move((0, 24)) if bottom else self.restaurant_grid
@@ -280,6 +281,12 @@ class IslandRestaurant(IslandDock):
     def _restaurant_menu_to_end(self, bottom):
         marker = ISLAND_RESTAURANT_SCROLL_BOTTOM if bottom else ISLAND_RESTAURANT_SCROLL_TOP
         dx = self._restaurant_offset_x
+        # Tap the centre of the 3 px track. Its upper end reveals the last row of dishes.
+        x1, y1, x2, y2 = marker.area
+        x = (x1 + x2) // 2 + dx
+        y = (y1 + y2) // 2
+        target = Button(area=(), color=(), button=(x, y - 1, x, y + 1), name=marker.name)
+        offset = (dx - 20, 0, dx + 20, 0)
         interval = Timer(1)
         for _ in self.loop(timeout=6):
             scrollable = self.restaurant_menu_scrollable()
@@ -287,18 +294,12 @@ class IslandRestaurant(IslandDock):
                 if self._restaurant_menu_grid_aligned(bottom=False, scrollable=False):
                     return not bottom
                 continue
-            offset = (dx - 20, 0, dx + 20, 0)
             if self.match_template_color(marker, offset=offset):
                 if self._restaurant_menu_grid_aligned(bottom, scrollable):
                     return True
                 continue
-            if interval.reached():
-                grid = self.restaurant_grid if bottom else self.restaurant_grid.move((0, 24))
-                viewport = area_offset(RESTAURANT_MENU_AREA, (dx, 0))
-                box = area_offset(RESTAURANT_MENU_DRAG_AREA, (dx, 0))
-                self.island_list_drag(grid, viewport, box, -160 if bottom else 160,
-                                      name=f'{marker.name}_DRAG', adb_distance=150)
-                interval.reset()
+            if interval.reached_and_reset():
+                self.device.click(target)
         logger.warning('Failed to reach the restaurant menu end')
         return False
 

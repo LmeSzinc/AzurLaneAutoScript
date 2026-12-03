@@ -334,5 +334,7 @@ logger.rule = rule
 logger.print = print
 logger.log_file: str
 
-logger.set_file_logger()
-logger.hr('Start', level=0)
+# A test run must not append to the log files in the checkout.
+if 'pytest' not in sys.modules:
+    logger.set_file_logger()
+    logger.hr('Start', level=0)

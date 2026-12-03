@@ -27,6 +27,8 @@ def make_business(monkeypatch, states, outcomes, midnight_offsets):
     states = {restaurant_id: states.get(restaurant_id, 'skip')
               for restaurant_id in restaurant_ids}
     monkeypatch.setattr(business, 'datetime', FixedDateTime)
+    monkeypatch.setattr(business.IslandBusiness, 'restaurant_buttons',
+                        [(restaurant_id, FakeButton()) for restaurant_id in restaurant_ids])
     offsets = iter(midnight_offsets)
     monkeypatch.setattr(
         business,
@@ -49,6 +51,7 @@ def make_business(monkeypatch, states, outcomes, midnight_offsets):
     main.restaurant_swipe_to_top = lambda: True
     main.restaurant_swipe_to_bottom = lambda: True
     main.ui_back = lambda *args, **kwargs: None
+    main._wait_for_restaurant_list = lambda visible_count: True
     main.current_restaurant_button = lambda: (
         FakeButton() if state.index < len(restaurant_ids) else None
     )
@@ -195,6 +198,48 @@ def restaurant_cards(frame):
     identity, y = frame
     area = (210, y, 1203, y + 161)
     return [(identity, Button(area=area, color=(), button=area, name=f'RESTAURANT_{identity}'))]
+
+
+@pytest.mark.parametrize('cards_load', [True, False], ids=['reordered', 'timeout'])
+def test_return_waits_for_cards_after_the_manage_page_appears(monkeypatch, cards_load):
+    main, state = make_business(
+        monkeypatch, {601: 'ready', 602: 'running'}, {601: 'success'}, [timedelta(hours=12)] * 2,
+    )
+    monkeypatch.setattr(business, 'RESTAURANT_IDS', (601, 602))
+    del main.current_restaurant_button, main.get_restaurant_id, main.get_restaurant_button
+    del main.next_restaurant, main._wait_for_restaurant_list
+    original = restaurant_cards((601, 88)) + restaurant_cards((602, 265))
+    reordered = restaurant_cards((602, 88)) + restaurant_cards((601, 265))
+    moving = [(identity, button.move((0, 10))) for identity, button in reordered]
+    frames = [[], original[:1], original[:1], original, reordered, moving, reordered, reordered]
+    screenshots = iter(frames if cards_load else [[], [], []])
+    main.restaurant_buttons = original
+    main.is_restaurant_running = lambda button: button.name == 'RESTAURANT_602'
+    main.get_remain_time = {602: timedelta(hours=1)}.__getitem__
+    main.config.task_delay = lambda **kwargs: state.delays.append(kwargs)
+
+    def ui_back(check_button):
+        assert check_button is business.page_island_manage.check_button
+        main.restaurant_buttons = []
+        main.appear = lambda *args, **kwargs: True
+
+    def loop(skip_first=True, **kwargs):
+        if skip_first:
+            yield
+        for cards in screenshots:
+            main.restaurant_buttons = cards
+            yield
+
+    main.ui_back = ui_back
+    main.loop = loop
+    main.run()
+
+    assert state.flags == [(601, False)]
+    if cards_load:
+        assert state.delays == [dict(target=NOW + timedelta(hours=1))]
+    else:
+        assert state.delays == [dict(success=False, target=NOW + timedelta(hours=8))]
+    assert list(screenshots) == []
 
 
 @pytest.mark.parametrize('bottom,frames,expected', [

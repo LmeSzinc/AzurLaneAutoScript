@@ -149,22 +149,31 @@ def test_crop_to_feed_retries_each_ranch_recipe_independently():
     assert dispatched(events) == [9031, 9032, 9033, 9034]
 
 
-@pytest.mark.parametrize('buy_success', [True, False])
-def test_ingredient_restart_waits_for_the_page_and_refreshes_place_recipes(buy_success):
-    main, _ = make_production(places=(602, 603, 901))
-    eatery_page = {place: main.slot_grids[place] for place in (602, 603)}
+@pytest.mark.parametrize('acquired', [True, False])
+@pytest.mark.parametrize(('place_id', 'recipe_id', 'item_id'), [(603, 603006, 3004), (601, 601006, 2522)])
+def test_ingredient_restart_waits_and_resumes_the_original_slot(acquired, place_id, recipe_id, item_id):
+    main, events = make_production(places=(place_id, 901))
+    first_slot, second_slot = DIC_ISLAND_PRODUCTION_PLACE[place_id]['slot']
+    production_page = {place_id: main.slot_grids[place_id]}
     cafe_page = {901: main.slot_grids[901]}
-    main.slot_grids = eatery_page
-    recipes = {9071: 602001, 9081: 603006, 9041: 901001}
-    attempted_slots = []
+    main.slot_grids = production_page
+    recipes = {first_slot: recipe_id, second_slot: recipe_id, 9041: 901001}
+    empty_checks = []
+    scanned_slots = []
+    planned_slots = []
     plans = []
-    main.is_slot_empty = lambda slot_id: slot_id in recipes
-    # Each visit reads a different stock count so both cached stocks and cached plans are observable.
-    main.scan_all_recipe_stocks = lambda: {recipes[main.working_slot_id]: len(attempted_slots)}
-    main.get_recipe_id_sequence_to_run = lambda: list(main.all_recipe_stocks.items())
+
+    def scan():
+        scanned_slots.append(main.working_slot_id)
+        return {recipes[main.working_slot_id]: 3}
+
+    def plan():
+        planned_slots.append(main.working_slot_id)
+        return list(main.all_recipe_stocks.items())
 
     def wait_for_page():
-        main.slot_grids = eatery_page
+        events.append('production')
+        main.slot_grids = production_page
 
     def next_page():
         if 901 in main.slot_grids:
@@ -174,21 +183,31 @@ def test_ingredient_restart_waits_for_the_page_and_refreshes_place_recipes(buy_s
 
     def dispatch(slot_id):
         main.working_slot_id = slot_id
-        attempted_slots.append(slot_id)
-        plans.append(main.recipe_id_sequence)
-        if slot_id == 9081 and attempted_slots.count(slot_id) == 1:
+        events.append(('dispatch', slot_id))
+        plans.append(list(main.recipe_id_sequence))
+        if slot_id == first_slot:
+            # Preserve the first slot's expected output while the second slot visits the shop.
+            main.all_recipe_stocks[recipe_id] += 12
+            main.recipe_id_sequence[:] = list(main.all_recipe_stocks.items())
+        if slot_id == second_slot and events.count(('dispatch', slot_id)) == 1:
             main.slot_grids = {}
-            raise IslandProductionRestart(item_id=3004, success=buy_success)
+            raise IslandProductionRestart(item_id=item_id, success=acquired)
 
+    main.is_slot_empty = lambda slot_id: empty_checks.append(slot_id) or slot_id in recipes
+    main.scan_all_recipe_stocks = scan
+    main.get_recipe_id_sequence_to_run = plan
     main.ensure_island_production_page = wait_for_page
     main.next_page = next_page
     main.dispatch_slot = dispatch
 
     main.dispatch_all(check_all_empty_slots=True)
 
-    assert attempted_slots == [9071, 9081, 9081, 9041]
-    assert plans == [[(602001, 1)], [(603006, 2)], [(603006, 3)], [(901001, 4)]]
-    assert main.failed_buy_items == (set() if buy_success else {3004})
+    assert events == ['top', ('dispatch', first_slot), ('dispatch', second_slot),
+                      'production', ('dispatch', second_slot), ('dispatch', 9041)]
+    assert empty_checks == [first_slot, second_slot, 9041, 9042]
+    assert scanned_slots == planned_slots == [first_slot, 9041]
+    assert plans == [[(recipe_id, 3)], [(recipe_id, 15)], [(recipe_id, 15)], [(901001, 3)]]
+    assert main.failed_buy_items == (set() if acquired else {item_id})
 
 
 @pytest.mark.parametrize('place', [101, 201, 401, 402, 501, 502])

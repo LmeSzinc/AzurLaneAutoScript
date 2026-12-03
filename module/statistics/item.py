@@ -107,6 +107,17 @@ class Item:
     def predict_valid(self):
         return np.mean(rgb2gray(self.image) > 127) > 0.1
 
+    def postprocess(self):
+        """
+        Postprocess the item after all predictions are done,
+        such as fixing wrong predictions caused by UI elements covering the item.
+        This is an empty function, replace this method to predict something else.
+
+        Returns:
+            Item: The postprocessed item. Return None to drop this item.
+        """
+        return self
+
     @property
     def button(self):
         return self._button.button
@@ -372,6 +383,10 @@ class ItemGrid:
             tag_list = [self.predict_tag(item.crop(self.tag_area)) for item in self.items]
             for item, t in zip(self.items, tag_list):
                 item.tag = t
+
+        # Postprocess
+        postprocessed = [item.postprocess() for item in self.items]
+        self.items = [item for item in postprocessed if item is not None]
 
         # Delete wrong results
         items = [item for item in self.items if not (price and item.price <= 0)]

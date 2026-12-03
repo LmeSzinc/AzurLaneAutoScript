@@ -420,7 +420,7 @@ class IslandProduction(IslandRecipe, IslandDock):
 
     def dispatch_slot(self, slot_id):
         place_id = DIC_ISLAND_SLOT[slot_id]['place']
-        if slot_id in DIC_ISLAND_PRODUCTION_PLACE[102]['slot']:
+        if place_id == 102 and slot_id != self.working_slot_id:
             self._clear_recipe_cache()
         for _ in self.loop():
             if self.is_in_island_dock():
@@ -489,11 +489,23 @@ class IslandProduction(IslandRecipe, IslandDock):
                     and has_cached_property(super(), 'recipe_id_sequence') and not self.recipe_id_sequence):
                 logger.info(f'No more recipe for {place}, skip remaining slots')
                 break
+            is_first = False
             slot_button = self._get_production_slot_button(slot_id)
-            if slot_button is not None and self.is_slot_empty(slot_button):
-                self.dispatch_slot(slot_id)
-            if is_first:
-                is_first = False
+            if slot_button is None or not self.is_slot_empty(slot_button):
+                continue
+            while 1:
+                try:
+                    self.dispatch_slot(slot_id)
+                    break
+                except IslandProductionRestart as e:
+                    item = item_name_with_id(e.item_id)
+                    if e.success:
+                        logger.info(f'Acquired ingredient {item}, retry {place} slot {slot_id}')
+                    else:
+                        self.failed_buy_items = getattr(self, 'failed_buy_items', set()) | {e.item_id}
+                        logger.warning(f'Failed to acquire {item}, retry {place} slot {slot_id} with available stock')
+                    self.production_dock = None
+                    self.ensure_island_production_page()
         self._clear_recipe_cache()
 
     def dispatch_all(self, check_all_empty_slots=False):
@@ -514,29 +526,12 @@ class IslandProduction(IslandRecipe, IslandDock):
         self.failed_buy_items = set()
         dispatched_places = set()
         while 1:
-            try:
-                for place_id in self.slot_grids.keys():
-                    if place_id not in dispatched_places:
-                        self.dispatch_place(place_id, slots_to_check=slots_to_check)
-                        dispatched_places.add(place_id)
-                if not self.next_page():
-                    break
-            except IslandProductionRestart as e:
-                self._clear_recipe_cache()
-                if not e.success:
-                    self.failed_buy_items.add(e.item_id)
-                    logger.warning(
-                        f'Failed to acquire ingredient {item_name_with_id(e.item_id)}; '
-                        'restart production and skip further attempts for this item'
-                    )
-                else:
-                    logger.info(
-                        f'Acquired ingredient {item_name_with_id(e.item_id)}; '
-                        'restart production from current page'
-                    )
-                # The management header appears before the place list is ready after a shop visit.
-                self._production_loaded = False
-                self.ensure_island_production_page()
+            for place_id in self.slot_grids:
+                if place_id not in dispatched_places:
+                    self.dispatch_place(place_id, slots_to_check=slots_to_check)
+                    dispatched_places.add(place_id)
+            if not self.next_page():
+                break
 
     def ensure_island_production_page(self):
         for _ in self.loop(timeout=6):
