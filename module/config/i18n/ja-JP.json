@@ -1453,8 +1453,8 @@
       "help": "Commission.CustomFilter.help"
     },
     "DoMajorCommission": {
-      "name": "Commission.DoMajorCommission.name",
-      "help": "Commission.DoMajorCommission.help"
+      "name": "主要委託を行う（石油1200/石油1000委託）",
+      "help": "石油1200の委託は現在では時代遅れで収益が非常に低いため、無効にすることをおすすめします"
     }
   },
   "Tactical": {
