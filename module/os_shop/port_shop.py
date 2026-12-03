@@ -7,7 +7,7 @@ from module.logger import logger
 from module.map_detection.utils import Points
 from module.os_handler.map_event import MapEventHandler
 from module.os_handler.os_status import OSStatus
-from module.os_shop.item import OSShopItem as Item, OSShopItemGrid as ItemGrid
+from module.os_shop.item import PortShopItem as Item, PortShopItemGrid as ItemGrid
 from module.os_shop.selector import Selector
 from module.os_shop.ui import OSShopUI, OS_SHOP_SCROLL
 from module.statistics.utils import load_folder
