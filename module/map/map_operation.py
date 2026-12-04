@@ -100,23 +100,28 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
 
         return count > 0
 
-    def enter_map(self, button, mode='normal', skip_first_screenshot=True):
+    def enter_map(self, button, mode='normal', skip_first_screenshot=True, refresh_entrance=None):
         """Enter a campaign.
 
         Args:
-            button: Campaign to enter.
-            mode (str): 'normal' or 'hard'
-            skip_first_screenshot (bool):
+            button (Button): Stage entrance to use on the first visit.
+            mode (str): Campaign mode, such as 'normal' or 'hard'.
+            skip_first_screenshot (bool): Use the current screenshot on the first iteration.
+            refresh_entrance (Optional[Callable[[str], Optional[Button]]]): Resolve the stage by name
+                on returning to stage selection. Returns None while the entrance is unavailable.
+
+        Returns:
+            bool: True after entering the map, or False if already in the map.
         """
         logger.hr('Enter map')
         campaign_timer = Timer(5)
         map_timer = Timer(5)
         fleet_timer = Timer(5)
         campaign_click = 0
-        map_click = 0
         fleet_click = 0
         checked_in_map = False
-        self.stage_entrance = button
+        entrance = button
+        on_stage_page = True
         self.map_clear_percentage_prev = -1
         self.map_clear_percentage_timer.reset()
 
@@ -150,6 +155,12 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                 else:
                     checked_in_map = True
 
+                if refresh_entrance is not None and not on_stage_page:
+                    entrance = None
+                # A preparation or popup handler can consume the frame before the
+                # stage check below, even when the stage header is still visible.
+                on_stage_page = False
+
                 # Accidental clicks
                 if self.appear(DAILY_CHECK, offset=(20, 20), interval=3):
                     logger.info(f'{DAILY_CHECK} -> {BACK_ARROW}')
@@ -171,7 +182,6 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                         self.handle_map_stop()
                         raise ScriptEnd(f'Reach condition: {self.config.StopCondition_MapAchievement}')
                     self.device.click(prep_button)
-                    map_click += 1
                     map_timer.reset()
                     campaign_timer.reset()
                     # always clear self.map_fleet_checked after MAP_PREPARATION
@@ -234,10 +244,16 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                     continue
 
                 # Enter campaign
-                if campaign_timer.reached() and self.appear_then_click(button):
-                    campaign_click += 1
-                    campaign_timer.reset()
-                    continue
+                on_stage_page = refresh_entrance is None or self.is_in_stage_page()
+                if on_stage_page and campaign_timer.reached():
+                    if refresh_entrance is not None and entrance is None:
+                        entrance = refresh_entrance(button.name)
+                    if entrance is None:
+                        campaign_timer.reset()
+                    elif self.appear_then_click(entrance):
+                        campaign_click += 1
+                        campaign_timer.reset()
+                        continue
 
                 # End
                 if self.map_is_auto_search:
