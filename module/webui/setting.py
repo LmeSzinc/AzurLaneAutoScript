@@ -58,6 +58,7 @@ class State:
     restart_event: threading.Event = None
     manager: SyncManager = None
     electron: bool = False
+    windows_tray: bool = False
     theme: str = "default"
 
     @classmethod

@@ -3025,6 +3025,7 @@
       "AddAlas": "追加"
     },
     "Button": {
+      "TrayStatusBadge": "トレイに状態バッジを表示",
       "Start": "実行",
       "Stop": "中止",
       "ScrollON": "自動スクロール ON",

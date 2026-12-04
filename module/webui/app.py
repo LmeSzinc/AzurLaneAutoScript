@@ -61,10 +61,11 @@ from module.webui.discord_presence import close_discord_rpc, init_discord_rpc
 from module.webui.fastapi import asgi_app
 from module.webui.lang import _t, t
 from module.webui.patch import fix_py37_subprocess_communicate, patch_executor, patch_mimetype
-from module.webui.pin import put_input, put_select
+from module.webui.pin import put_checkbox, put_input, put_select
 from module.webui.process_manager import ProcessManager
 from module.webui.remote_access import RemoteAccess
 from module.webui.setting import State
+from module.webui.tray_status import TrayStatus
 from module.webui.updater import updater
 from module.webui.utils import (
     Icon,
@@ -95,6 +96,7 @@ patch_executor()
 patch_mimetype()
 fix_py37_subprocess_communicate()
 task_handler = TaskHandler()
+tray_status = TrayStatus()
 
 
 class AlasGUI(Frame):
@@ -114,6 +116,7 @@ class AlasGUI(Frame):
         # alas config name
         self.alas_name = ""
         self.alas_mod = "alas"
+        self.windows_tray = False
         self.alas_config = AzurLaneConfig("template")
         self.initial()
         # rendered state cache
@@ -121,6 +124,11 @@ class AlasGUI(Frame):
         self.inst_cache = []
         self.load_home = False
         self.af_flag = False
+
+    def stop(self) -> None:
+        super().stop()
+        if self.windows_tray:
+            tray_status.reset()
 
     @use_scope("aside", clear=True)
     def set_aside(self) -> None:
@@ -188,6 +196,8 @@ class AlasGUI(Frame):
             for index, inst in enumerate(self.inst_cache):
                 self.rendered_cache.append(update(inst, index))
             self.load_home = False
+        if self.windows_tray:
+            tray_status.update_from_desktop(zip(self.inst_cache, self.rendered_cache))
         if not flag:
             # Redraw lost focus, now focus on aside button
             aside_name = get_localstorage("aside")
@@ -1051,6 +1061,8 @@ class AlasGUI(Frame):
         self.alas_name = config_name
         self.alas_mod = get_config_mod(config_name)
         self.alas = ProcessManager.get_manager(config_name)
+        if self.windows_tray:
+            tray_status.select(config_name)
         self.alas_config = load_config(config_name)
         self.state_switch.switch()
         self.initial()
@@ -1172,6 +1184,22 @@ class AlasGUI(Frame):
                 onclick=lambda t: set_theme(t),
             ).style("text-align: center")
 
+            if self.windows_tray:
+                def set_tray_status_badge(value):
+                    State.deploy_config.TrayStatusBadge = bool(value)
+                    tray_status.update_from_desktop(zip(self.inst_cache, self.rendered_cache))
+
+                put_checkbox(
+                    "tray_status_badge",
+                    options=[{"label": t("Gui.Button.TrayStatusBadge"), "value": "enabled"}],
+                    value=["enabled"] if State.deploy_config.TrayStatusBadge else [],
+                ).style("width: fit-content; margin-left: auto; margin-right: auto;")
+                pin_on_change(
+                    "tray_status_badge",
+                    onchange=set_tray_status_badge,
+                    clear=True,
+                )
+
             # show something
             put_markdown(
                 """
@@ -1197,6 +1225,7 @@ class AlasGUI(Frame):
 
     def run(self) -> None:
         # setup gui
+        self.windows_tray = State.windows_tray and " Electron/" in info.request.headers.get("user-agent", "")
         set_env(title="Alas", output_animation=False)
         add_css(filepath_css("alas"))
         if self.is_mobile:
