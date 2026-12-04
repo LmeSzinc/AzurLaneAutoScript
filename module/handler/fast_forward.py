@@ -37,9 +37,11 @@ CLEAR_MODE.add_state('off', check_button=CLEAR_MODE_TITLE, click_button=CLEAR_MO
 class SwitchAutoSearch(Switch):
     def get(self, main):
         title = None
+        # JP main stages (normal and hard) and some event stages use LevelStageInfoView.
         if main.appear(AUTO_SEARCH_TITLE, offset=(20, 20)):
             title = AUTO_SEARCH_TITLE
         if not title:
+            # Grouped JP event stages (e.g. A1/C1) use LevelInfoSPUI.
             if main.appear(AUTO_SEARCH_TITLE2, offset=(20, 20)):
                 title = AUTO_SEARCH_TITLE2
         if not title:
