@@ -2071,7 +2071,6 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "coalition_20260723",
           "coalition_20261124"
         ],
         "option_cn": [
@@ -2084,10 +2083,9 @@
           "coalition_20261124"
         ],
         "option_tw": [
-          "coalition_20260723"
+          "coalition_20261124"
         ],
         "option_bold": [
-          "coalition_20260723",
           "coalition_20261124"
         ]
       },
@@ -4238,7 +4236,6 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "coalition_20260723",
           "coalition_20261124"
         ],
         "option_cn": [
@@ -4251,10 +4248,9 @@
           "coalition_20261124"
         ],
         "option_tw": [
-          "coalition_20260723"
+          "coalition_20261124"
         ],
         "option_bold": [
-          "coalition_20260723",
           "coalition_20261124"
         ]
       },

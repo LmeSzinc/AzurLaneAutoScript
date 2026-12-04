@@ -70,9 +70,11 @@ class MissionHandler(GlobeOperation, ZoneManager):
                 confirm_timer.reset()
 
             # Click
-            if self.appear_then_click(MISSION_ENTER, offset=(200, 5), interval=5):
-                confirm_timer.reset()
-                continue
+            if self.is_in_map():
+                self.wait_os_map_buttons()
+                if self.appear_then_click(MISSION_ENTER, offset=(200, 5), interval=5):
+                    confirm_timer.reset()
+                    continue
             if self.appear_then_click(MISSION_FINISH, offset=(20, 20), interval=2):
                 confirm_timer.reset()
                 continue

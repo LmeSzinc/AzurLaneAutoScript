@@ -7,6 +7,7 @@ import module.base.timer as timer_module
 from module.config.config import AzurLaneConfig, TaskEnd
 from module.island.data import DIC_ISLAND_PRODUCTION_PLACE
 from module.island.production import IslandProduction
+from module.ui.page import page_island_manage
 
 
 def frame(y=120, names=(201, 401, 402, 501), popup=None, tab=0):
@@ -115,6 +116,26 @@ def test_page_entry_dismisses_the_window_before_switching_tabs(monkeypatch):
 
     assert state.clicks == ['ISLAND_CLICK_SAFE_AREA', 'PRODUCTION_TAB']
     assert main.production_names == [201, 401, 402, 501]
+
+
+def test_island_home_entry_waits_for_the_production_list_to_settle(monkeypatch):
+    main, state = production_list(monkeypatch, [frame(names=()), frame(145), frame(130)])
+    main._production_loaded = True
+    entries = []
+
+    def enter(page):
+        entries.append(page)
+        main.device.screenshot()
+
+    main.ui_page_appear = lambda *args, **kwargs: state.index > 0
+    main.ui_ensure = enter
+
+    main.ensure_island_production_page()
+
+    assert entries == [page_island_manage]
+    assert main._production_loaded
+    assert main.production_grid.origin[1] == 130
+    assert state.drags == []
 
 
 @pytest.mark.parametrize('reverse, control, dy, hold', [(False, 'MaaTouch', -372, 0.55), (True, 'ADB', 465, 0)])

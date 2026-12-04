@@ -77,6 +77,58 @@ if server.server in ['jp']:
 else:
     PRICE_OCR = PriceOcr([], letter=(255, 223, 57), threshold=32, name='Price_ocr')
 
+# Prices of the items sold in the port shops of Operation Siren, key: item name, value: price.
+# Used to restore the items covered by a button at the bottom right corner of the shop,
+# only the items from the 4th one in the last row are covered, see `PortShopItem.postprocess()`.
+OS_SHOP_ITEMS = {
+    # NY City
+    'LoggerObscureT2': 1000,
+    'LoggerObscureT3': 3000,
+    'LoggerObscureT4': 9000,
+    'LoggerObscureT5': 15000,
+    'LoggerObscureT6': 30000,
+    'LoggerAbyssalT4': 36000,
+    'LoggerAbyssalT5': 60000,
+    'LoggerAbyssalT6': 100000,
+    'TuningSampleOffence': 10,
+    'TuningSampleSurvival': 10,
+    'TuningSampleCombat': 10,
+    'TuningOffenseT2': 20,
+    'TuningSurvivalT2': 20,
+    'TuningCombatT2': 20,
+    'EnergyStorageDevice': 500,
+    # Liverpool
+    'ActionPoint20': 1000,
+    'ActionPoint50': 2500,
+    'ActionPoint100': 5000,
+    'DevelopmentMaterialT1': 1,
+    'DevelopmentMaterialT2': 5,
+    'DevelopmentMaterialT3': 20,
+    'PurpleCoins': 100,
+    # Gibraltar
+    'CrystallizedHeatResistantSteel': 5,
+    'NanoceramicAlloy': 5,
+    'NeuroplasticProstheticArm': 5,
+    'SupercavitationGenerator': 5,
+    'METARedBookT1': 1,
+    'METARedBookT2': 5,
+    # St. Petersburg
+    'RepairPack': 150,
+    'RepairPack2': 500,
+    'RepairPackTriple': 250,
+    'RepairPackTriple2': 750,
+    'RepairPackFull': 1000,
+    'RepairPackFull2': 2500,
+    'GearDesignPlanT2': 50,
+    'GearDesignPlanT3': 300,
+    'OrdnanceTestingReportT1': 20,
+    'OrdnanceTestingReportT2': 100,
+    'OrdnanceTestingReportT3': 500,
+    'PlateRandomT4': 20,
+    'GearPartPrototype': 100,
+    'GearPartSpecialized': 300,
+}
+
 
 class OSShopItem(Item):
     def __init__(self, *args, **kwargs):
@@ -129,6 +181,42 @@ class OSShopItem(Item):
         return id(self) == id(other)
 
 
+class PortShopItem(OSShopItem):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.grid_row = -1
+        self.grid_col = -1
+        self.grid_rows = -1
+
+    def postprocess(self):
+        """
+        Fix wrong OCR results of the port shop, where the item is partially covered by
+        the button added in game update. The button is at the bottom right corner,
+        so only the 4th and 5th items in the last row are covered.
+        Price is either read as 0 or truncated to its leading digits, such as 500 read as 5.
+        Restore it by the price of the item name.
+
+        Returns:
+            PortShopItem:
+        """
+        if self.grid_row != self.grid_rows - 1 or self.grid_col < 3:
+            return self
+
+        price = OS_SHOP_ITEMS.get(self.name)
+        if price is None:
+            if self.price <= 0:
+                logger.warning(f'Item {self.name} price {self.price}, no reference data')
+            return self
+
+        # A covered price is read as 0, or as the leading digits of the real price
+        if self.price != price and (self.price <= 0 or (
+                price > 100 and str(price).startswith(str(self.price)))):
+            logger.info(f'Item {self.name} price {self.price} is revised to {price}, by item name')
+            self.price = price
+
+        return self
+
+
 class OSShopItemGrid(ItemGrid):
     item_class = OSShopItem
 
@@ -164,3 +252,25 @@ class OSShopItemGrid(ItemGrid):
                 i.scroll_pos = scroll_pos
 
         return self.items
+
+
+class PortShopItemGrid(OSShopItemGrid):
+    item_class = PortShopItem
+
+    def _load_image(self, image):
+        """
+        Same as `ItemGrid._load_image()`, but records the position in grid,
+        which is used by `PortShopItem.postprocess()`.
+
+        Args:
+            image (np.ndarray):
+        """
+        self.items = []
+        column = self.grids.grid_shape[0]
+        for index, button in enumerate(self.grids.buttons):
+            item = self.item_class(image, button)
+            if item.is_valid:
+                item.grid_row = index // column
+                item.grid_col = index % column
+                item.grid_rows = self.grids.grid_shape[1]
+                self.items.append(item)

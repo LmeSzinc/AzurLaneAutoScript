@@ -370,12 +370,13 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
 
         return False
 
-    def combat_execute(self, auto='combat_auto', submarine='do_not_use', drop=None):
+    def combat_execute(self, auto='combat_auto', submarine='do_not_use', drop=None, expected_end=None):
         """
         Args:
             auto (str): ['combat_auto', 'combat_manual', 'stand_still_in_the_middle', 'hide_in_bottom_left']
             submarine (str): ['do_not_use', 'hunt_only', 'every_combat']
             drop (DropImage):
+            expected_end (callable):
         """
         logger.info('Combat execute')
         self.submarine_call_reset()
@@ -416,6 +417,9 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
                 continue
 
             # End
+            if expected_end is not None:
+                if expected_end():
+                    break
             if self.handle_battle_status(drop=drop) \
                     or self.handle_get_items(drop=drop):
                 break

@@ -21,6 +21,11 @@ def menu_endpoint_frames(original):
         if at_bottom:
             frame[203:411, 583:1023] = (243, 243, 246)
             frame[227:411, 583:1023] = original[203:387, 583:1023]
+        frame[197:417, 1036:1047] = (243, 243, 246)
+        frame[207:407, 1040:1043] = (95, 95, 95)
+        other = ISLAND_RESTAURANT_SCROLL_TOP if at_bottom else ISLAND_RESTAURANT_SCROLL_BOTTOM
+        left, top, right, bottom = other.area
+        frame[top:bottom, left:right] = (210, 210, 210)
         marker.ensure_template()
         left, top, right, bottom = marker.area
         frame[top:bottom, left:right] = marker.image
@@ -29,6 +34,24 @@ def menu_endpoint_frames(original):
 
 
 class TestMenuJP:
+    @pytest.mark.parametrize('dx', [0, 150])
+    @pytest.mark.parametrize('background,track,expected', [
+        (220, 95, True),
+        (220, 145, True),
+        (220, 220, False),
+        (145, 145, False),
+    ])
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_scrollable_track_is_darker_than_its_surrounding_panel(
+            self, main: IslandRestaurant, dx, background, track, expected):
+        frame = main.device.image.copy()
+        frame[207:407, 1036:1047] = background
+        frame[207:407, 1040:1043] = track
+        main.device.image = np.roll(frame, dx, axis=1)
+        main._restaurant_offset_x = dx
+
+        assert main.restaurant_menu_scrollable() is expected
+
     @image('island/restaurant/a6e35620', server='jp')
     def test_single_page_menu_is_scanned_once(self, main: IslandRestaurant):
         scans = []
@@ -43,6 +66,7 @@ class TestMenuJP:
         assert not main.restaurant_menu_scrollable()
         assert main.scan_all_items() == [item]
         assert scans == [(583, 208)]
+        assert not main.device.clicks
         assert not main.device.drags
 
     @image('island/restaurant/a6e35620', server='jp')
@@ -55,6 +79,7 @@ class TestMenuJP:
         assert main.swipe_bottom_to_top()
         assert not main.swipe_top_to_bottom()
         assert len(main.scan_all_items()) == 5
+        assert not main.device.clicks
         assert not main.device.drags
 
     @image('island/restaurant/4ea8bdac', server='jp')
@@ -73,12 +98,11 @@ class TestMenuJP:
     def test_menu_scan_requires_the_observed_bottom(self, main: IslandRestaurant, reaches_bottom):
         top, bottom = menu_endpoint_frames(main.device.image)
         main.device.image = top
-        main.device.config = main.config
-        frames = [top, top, bottom if reaches_bottom else top, bottom if reaches_bottom else top]
         scans = []
 
         def loop(**kwargs):
-            for frame in frames:
+            for _ in range(4):
+                frame = bottom if reaches_bottom and main.device.clicks else top
                 main.device.image = frame
                 yield frame
 
@@ -90,7 +114,8 @@ class TestMenuJP:
         main.scan_item_grid = scan
         result = main.scan_all_items()
 
-        assert main.device.drags
+        assert main.device.clicks
+        assert not main.device.drags
         if reaches_bottom:
             assert scans == [((583, 208), False), ((583, 232), True)]
             assert len(result) == 2
@@ -98,35 +123,40 @@ class TestMenuJP:
             assert scans == [((583, 208), False)]
             assert result == []
 
-    @pytest.mark.parametrize('dy, dx, control', [(-150, 0, 'ADB'), (160, 150, 'MaaTouch')])
+    @pytest.mark.parametrize('bottom', [False, True])
+    @pytest.mark.parametrize('dx', [0, 150])
     @image('island/restaurant/a6e35620', server='jp')
-    def test_menu_drag_stays_in_the_gutter_and_waits_for_the_cards(self, main: IslandRestaurant, dy, dx, control):
-        top, bottom = menu_endpoint_frames(main.device.image)
-        start, end = (top, bottom) if dy < 0 else (bottom, top)
+    def test_menu_clicks_the_scrollbar_end_and_waits_for_the_cards(self, main: IslandRestaurant, bottom, dx):
+        top_frame, bottom_frame = menu_endpoint_frames(main.device.image)
+        start, end = (top_frame, bottom_frame) if bottom else (bottom_frame, top_frame)
         bouncing = end.copy()
         bouncing[229:400, 583:1023] = end[208:379, 583:1023]
-        frames = [np.roll(frame, dx, axis=1) for frame in (start, bouncing, end)]
-        main.device.image = frames[0]
+        start, bouncing, end = [np.roll(frame, dx, axis=1) for frame in (start, bouncing, end)]
+        main.device.image = start
         main._restaurant_offset_x = dx
-        main.device.config = SimpleNamespace(Emulator_ControlMethod=control)
+        arrivals = iter((bouncing, end))
         visited = []
 
         def loop(**kwargs):
-            for frame in frames:
+            for _ in range(4):
+                frame = start
+                if main.device.clicks:
+                    left, upper, right, lower = main.device.clicks[-1].button
+                    assert 1040 + dx <= left <= right <= 1043 + dx
+                    y1, y2 = (207, 217) if bottom else (397, 407)
+                    assert y1 <= upper <= lower <= y2
+                    frame = next(arrivals, end)
                 main.device.image = frame
                 visited.append(frame)
                 yield frame
 
         main.loop = loop
 
-        move = main.swipe_top_to_bottom if dy < 0 else main.swipe_bottom_to_top
+        move = main.swipe_top_to_bottom if bottom else main.swipe_bottom_to_top
         assert move()
-        assert len(visited) == len(frames)
-        assert main.device.image is frames[-1]
-        (p1, p2), = main.device.drags
-        assert 1028 + dx <= p1[0] == p2[0] <= 1033 + dx
-        assert p2[1] - p1[1] == dy
-        assert all(222 <= y <= 392 for _, y in (p1, p2))
+        assert len(visited) == 3 and main.device.image is end
+        assert len(main.device.clicks) == 1
+        assert not main.device.drags
 
     @image('island/restaurant/a6e35620', server='jp')
     def test_repeated_unaligned_cards_do_not_confirm_the_bottom_marker(self, main: IslandRestaurant):
@@ -137,6 +167,7 @@ class TestMenuJP:
         main.loop = lambda **kwargs: [bouncing, bouncing, bouncing]
 
         assert not main.swipe_top_to_bottom()
+        assert not main.device.clicks
         assert not main.device.drags
 
     @image('island/restaurant/a6e35620', server='jp')
@@ -156,6 +187,7 @@ class TestMenuJP:
         assert main.swipe_bottom_to_top()
         assert len(visited) == 2
         assert main.device.image is ready
+        assert not main.device.clicks
         assert not main.device.drags
 
     @image('island/restaurant/66ef9055', server='jp')
