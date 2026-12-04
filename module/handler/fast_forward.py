@@ -39,13 +39,9 @@ class SwitchAutoSearch(Switch):
         title = None
         if main.appear(AUTO_SEARCH_TITLE, offset=(20, 20)):
             title = AUTO_SEARCH_TITLE
-        # [JP] has different character spacing in hard mode and normal mode
         if not title:
             if main.appear(AUTO_SEARCH_TITLE2, offset=(20, 20)):
                 title = AUTO_SEARCH_TITLE2
-        if not title:
-            if main.appear(AUTO_SEARCH_TITLE3, offset=(20, 20)):
-                title = AUTO_SEARCH_TITLE3
         if not title:
             return 'unknown'
         # find check area to the right of title
