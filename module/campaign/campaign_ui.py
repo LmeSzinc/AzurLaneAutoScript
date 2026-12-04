@@ -244,6 +244,21 @@ class CampaignUI(MapOperation, CampaignEvent, CampaignOcr):
         entrance.name = entrance_name
         return entrance
 
+    def campaign_refresh_entrance(self, name):
+        """Scan the current stage selection screen for the requested entrance.
+
+        Args:
+            name (str): Requested stage name, such as 'a2'.
+
+        Returns:
+            Optional[Button]: Current entrance for the stage, or None if it cannot be read yet.
+        """
+        try:
+            self._get_stage_name(self.device.image)
+            return self.campaign_get_entrance(name)
+        except (IndexError, CampaignNameError):
+            return None
+
     def campaign_set_chapter_main(self, chapter, mode='normal'):
         if chapter.isdigit():
             self.ui_goto_campaign()

@@ -122,7 +122,8 @@ class CampaignBase(CampaignUI, Map, AutoSearchCombat):
         # Enter map
         self.emotion.check_reduce(self._map_battle)
         self.ENTRANCE.area = self.ENTRANCE.button
-        self.enter_map(self.ENTRANCE, mode=self.config.Campaign_Mode)
+        refresh_entrance = self.campaign_refresh_entrance if self.config.MAP_HAS_MODE_SWITCH else None
+        self.enter_map(self.ENTRANCE, mode=self.config.Campaign_Mode, refresh_entrance=refresh_entrance)
 
         # Map init
         if not self.map_is_auto_search:
