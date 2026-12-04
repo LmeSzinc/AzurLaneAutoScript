@@ -10,21 +10,22 @@ from module.ui.page import page_event, page_sp
 
 
 class EventStoryBase(CampaignUI, Combat, LoginHandler):
+    @cached_property
+    def story_page(self):
+        event = self.config.cross_get('Event.Campaign.Event', '')
+        capsule = self.get_capsule_event(event)
+        if capsule:
+            return capsule.selected_event[1]
+        if event in ['event_20251023_cn', 'event_20261022_cn']:
+            return page_sp
+        return page_event
+
     def ui_goto_event_story(self):
         """
         Returns:
             str: 'finish', 'story', 'unknown'
         """
-        event = self.config.cross_get('Event.Campaign.Event', '')
-        if event in [
-            'event_20251023_cn',
-            'event_20261022_cn',
-        ]:
-            # SP event
-            self.ui_ensure(page_sp)
-        else:
-            # most events show as page_event
-            self.ui_ensure(page_event)
+        self.ui_ensure(self.story_page)
         self.campaign_ensure_mode_20241219('story')
 
         state = 'unknown'
