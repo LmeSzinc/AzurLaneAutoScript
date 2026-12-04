@@ -12,7 +12,7 @@ from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
 class CampaignEvent(CampaignStatus):
     def get_capsule_event(self, folder):
-        if folder != 'event_20261008_cn':
+        if folder not in ('event_20261008_cn', 'event_20261203_cn'):
             return None
         from importlib import import_module
         from module.event.capsule_rerun import CapsuleEvent
