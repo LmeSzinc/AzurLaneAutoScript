@@ -1453,8 +1453,8 @@
       "help": "Commission.CustomFilter.help"
     },
     "DoMajorCommission": {
-      "name": "Commission.DoMajorCommission.name",
-      "help": "Commission.DoMajorCommission.help"
+      "name": "主要委託を行う（石油1200/石油1000委託）",
+      "help": "石油1200の委託は現在では時代遅れで収益が非常に低いため、無効にすることをおすすめします"
     }
   },
   "Tactical": {
@@ -1478,38 +1478,38 @@
   },
   "ControlExpOverflow": {
     "_info": {
-      "name": "ControlExpOverflow._info.name",
-      "help": "ControlExpOverflow._info.help"
+      "name": "経験値溢出の制御",
+      "help": ""
     },
     "Enable": {
-      "name": "ControlExpOverflow.Enable.name",
-      "help": "ControlExpOverflow.Enable.help"
+      "name": "経験値溢出を防ぐ",
+      "help": "スキルがもうすぐ最大レベルになるとき、上位の教材で経験値が大量に無駄になるのを防ぎます\n例えばT3教材の溢出許容を100、T4教材の溢出許容を100に設定すると、残り経験値が1100のときはT4教材を使わず、T3教材を使用します"
     },
     "T4Allow": {
-      "name": "ControlExpOverflow.T4Allow.name",
-      "help": "ControlExpOverflow.T4Allow.help"
+      "name": "T4教材の経験値溢出を X ポイントまで許容",
+      "help": ""
     },
     "T3Allow": {
-      "name": "ControlExpOverflow.T3Allow.name",
-      "help": "ControlExpOverflow.T3Allow.help"
+      "name": "T3教材の経験値溢出を X ポイントまで許容",
+      "help": ""
     },
     "T2Allow": {
-      "name": "ControlExpOverflow.T2Allow.name",
-      "help": "ControlExpOverflow.T2Allow.help"
+      "name": "T2教材の経験値溢出を X ポイントまで許容",
+      "help": ""
     },
     "T1Allow": {
-      "name": "ControlExpOverflow.T1Allow.name",
-      "help": "ControlExpOverflow.T1Allow.help"
+      "name": "T1教材の経験値溢出を X ポイントまで許容",
+      "help": ""
     }
   },
   "AddNewStudent": {
     "_info": {
       "name": "新しいスキルを学ぶ",
-      "help": "戦術学院に空席があると自動的に艦娘が配属され、初の下級スキルが習得される"
+      "help": ""
     },
     "Enable": {
-      "name": "この機能を有効にする",
-      "help": ""
+      "name": "新しいスキルを学ぶ",
+      "help": "戦術学院に空席があると自動的に艦娘が配属され、初の下級スキルが習得される"
     },
     "Favorite": {
       "name": "お気に入りのみ選択",

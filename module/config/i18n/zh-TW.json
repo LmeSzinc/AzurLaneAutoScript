@@ -730,7 +730,7 @@
       "coalition_20251120": "DATE A LANE",
       "coalition_20260122": "光影風尚-拍攝進行時",
       "coalition_20260723": "怪談紀實",
-      "coalition_20261124": "The Transfer Student of Veritas Academy",
+      "coalition_20261124": "真理學院的轉校生",
       "event_20200227_cn": "Northern Overture",
       "event_20200312_cn": "斯圖爾特的硝煙",
       "event_20200326_cn": "Microlayer Medley",
@@ -1479,11 +1479,11 @@
   "ControlExpOverflow": {
     "_info": {
       "name": "溢出經驗控制",
-      "help": "防止技能快滿級的時候，使用高級技能書溢出大量經驗\n例如設定T3書溢出100點，T4書溢出100點，在剩餘1100點經驗時，將不使用T4書，轉而使用T3書"
+      "help": ""
     },
     "Enable": {
-      "name": "啟用溢出經驗控制",
-      "help": ""
+      "name": "防止經驗溢出",
+      "help": "防止技能快滿級的時候，使用高級技能書溢出大量經驗\n例如設定T3書溢出100點，T4書溢出100點，在剩餘1100點經驗時，將不使用T4書，轉而使用T3書"
     },
     "T4Allow": {
       "name": "允許 T4 技能書溢出 X 點經驗",
@@ -1505,11 +1505,11 @@
   "AddNewStudent": {
     "_info": {
       "name": "學習新技能",
-      "help": "當戰術學院有空餘的位置時，將自動指派一個艦娘，並學習第一個未滿級的技能"
+      "help": ""
     },
     "Enable": {
-      "name": "啟用該功能",
-      "help": ""
+      "name": "學習新技能",
+      "help": "當戰術學院有空餘的位置時，將自動指派一個艦娘，並學習第一個未滿級的技能"
     },
     "Favorite": {
       "name": "僅選擇常用角色",

@@ -1479,37 +1479,37 @@
   "ControlExpOverflow": {
     "_info": {
       "name": "Control EXP Overflow Settings",
-      "help": "Control waste amount of EXP on a specific book tier to save on time\nFor example, if remain = 1100, use ColorT3_Exp despite losing out on 100 EXP"
+      "help": ""
     },
     "Enable": {
-      "name": "Enable",
-      "help": "Disable for no overflow across all tiers\nOtherwise enable then set specific tier's overflow for customization"
+      "name": "Prevent EXP Overflow",
+      "help": "Control waste amount of EXP on a specific book tier to save on time\nFor example, if remain = 1100, use ColorT3_Exp despite losing out on 100 EXP\nDisable for no overflow across all tiers, otherwise enable then set specific tier's overflow for customization"
     },
     "T4Allow": {
       "name": "T4 Overflow Allow",
-      "help": "0 ~ any positive integer"
+      "help": ""
     },
     "T3Allow": {
       "name": "T3 Overflow Allow",
-      "help": "0 ~ any positive integer"
+      "help": ""
     },
     "T2Allow": {
       "name": "T2 Overflow Allow",
-      "help": "0 ~ any positive integer"
+      "help": ""
     },
     "T1Allow": {
       "name": "T1 Overflow Allow",
-      "help": "0 ~ any positive integer"
+      "help": ""
     }
   },
   "AddNewStudent": {
     "_info": {
       "name": "Level Skills",
-      "help": "When there is a vacant position in the Tactical Academy, the 1st slot ship girl in dock will be assigned as a student and improve any non-max level skill"
+      "help": ""
     },
     "Enable": {
-      "name": "Enable",
-      "help": ""
+      "name": "Level Skills",
+      "help": "When there is a vacant position in the Tactical Academy, the 1st slot ship girl in dock will be assigned as a student and improve any non-max level skill"
     },
     "Favorite": {
       "name": "Only Favorite Ships",
