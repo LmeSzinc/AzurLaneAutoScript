@@ -4,7 +4,7 @@ The `/campaign` directory is used to place map files.
 
 To add a new event, add a new row in here, and run `python -m module.config.config_updater`. Some date in directory not equal to Aired date, because they use the map files in old events. Use `Ctrl+F` to search what you want.
 
-For a Capsule Rerun, register the directory in `CampaignEvent.get_capsule_event`. In that edition's `campaign_base.py`, map each selectable campaign directory to its localized rerun titles. Prefix the CN title with `复刻` and the TW title with `復刻`. Append ` Rerun` to the EN title and `（復刻）` to the JP title.
+For a Capsule Rerun, register the directory in `CampaignEvent.get_capsule_event`. In that edition's `campaign_base.py`, map each selectable campaign directory to its localized rerun titles. Prefix the CN title with `复刻` and the TW title with `復刻`. Append ` Rerun` to the EN title and `（復刻）` to the JP title. See [the December 2026 edition](event_20261203_cn/campaign_base.py).
 
 **Aired Date** The date that the event aired for the first time.
 
@@ -324,3 +324,4 @@ For a Capsule Rerun, register the directory in `CampaignEvent.get_capsule_event`
 | 20261029   | event 20261022 cn        | Tempesta and the Corridor of Fog             | -                          | -                                                  | -                                    | 飓风与雾霭回廊             |
 | 20261124   | coalition 20261124       | The Transfer Student of Veritas Academy      | 真理学院的转校生           | The Transfer Student of Veritas Academy            | 真理学園の転校生                     | -                          |
 | 20261203   | coalition 20261124       | The Transfer Student of Veritas Academy      | -                          | -                                                  | -                                    | 真理學院的轉校生           |
+| 20261203   | event 20261203 cn        | Capsule Rerun                                | 自选轻量复刻               | Capsule Rerun                                      | 選べる軽量化海域復刻                 | -                          |
