@@ -100,6 +100,9 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
 
         return count > 0
 
+    def _click_stage_entrance(self, button):
+        return self.appear_then_click(button)
+
     def enter_map(self, button, mode='normal', skip_first_screenshot=True):
         """Enter a campaign.
 
@@ -116,7 +119,6 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
         map_click = 0
         fleet_click = 0
         checked_in_map = False
-        self.stage_entrance = button
         self.map_clear_percentage_prev = -1
         self.map_clear_percentage_timer.reset()
 
@@ -234,7 +236,7 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                     continue
 
                 # Enter campaign
-                if campaign_timer.reached() and self.appear_then_click(button):
+                if campaign_timer.reached() and self._click_stage_entrance(button):
                     campaign_click += 1
                     campaign_timer.reset()
                     continue

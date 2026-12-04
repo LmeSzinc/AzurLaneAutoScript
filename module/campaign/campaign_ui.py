@@ -244,6 +244,18 @@ class CampaignUI(MapOperation, CampaignEvent, CampaignOcr):
         entrance.name = entrance_name
         return entrance
 
+    def _click_stage_entrance(self, button):
+        if self.config.MAP_HAS_MODE_SWITCH:
+            if not self.is_in_stage_page():
+                return False
+            # Switching difficulty can change the stage icon, e.g. C2 to A2.
+            try:
+                self._get_stage_name(self.device.image)
+                button = self.campaign_get_entrance(button.name)
+            except (IndexError, CampaignNameError):
+                return False
+        return super()._click_stage_entrance(button)
+
     def campaign_set_chapter_main(self, chapter, mode='normal'):
         if chapter.isdigit():
             self.ui_goto_campaign()
