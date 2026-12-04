@@ -3025,6 +3025,7 @@
       "AddAlas": "新增"
     },
     "Button": {
+      "TrayStatusBadge": "顯示系統匣狀態角標",
       "Start": "啟動",
       "Stop": "停止",
       "ScrollON": "自動滾動 開",

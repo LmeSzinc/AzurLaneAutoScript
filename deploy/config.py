@@ -58,6 +58,7 @@ class ConfigModel:
     Language: str = "en-US"
     Theme: str = "default"
     DpiScaling: bool = True
+    TrayStatusBadge: bool = False
     Password: Optional[str] = None
     CDN: Union[str, bool] = False
     Run: Optional[str] = None
