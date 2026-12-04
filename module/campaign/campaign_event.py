@@ -11,6 +11,15 @@ from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
 
 class CampaignEvent(CampaignStatus):
+    def get_capsule_event(self, folder):
+        if folder not in ('event_20261008_cn', 'event_20261203_cn'):
+            return None
+        from importlib import import_module
+        from module.event.capsule_rerun import CapsuleEvent
+
+        campaign_base = import_module(f'campaign.{folder}.campaign_base')
+        return CapsuleEvent(self.config, self.device, campaign_base.CAPSULE_RERUN_EVENTS)
+
     def _reset_gems_farming(self, tasks):
         """
         Reset GemsFarming to 2-4 when event is over
@@ -149,6 +158,8 @@ class CampaignEvent(CampaignStatus):
             return True
 
     def ui_goto_event(self):
+        if getattr(self.config, 'MAP_EVENT_USE_SP_ENTRANCE', False):
+            return self.ui_goto_sp()
         # Already in page_event, skip event_check.
         if self.ui_get_current_page() == page_event:
             if self.appear(WAR_ARCHIVES_CAMPAIGN_CHECK, offset=(20, 20)):
