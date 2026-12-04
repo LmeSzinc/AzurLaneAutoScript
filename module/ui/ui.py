@@ -14,7 +14,8 @@ from module.map.assets import (FLEET_PREPARATION, MAP_PREPARATION,
                                MAP_PREPARATION_HARD, MAP_PREPARATION_CANCEL, WITHDRAW)
 from module.meowfficer.assets import MEOWFFICER_BUY
 from module.ocr.ocr import Ocr
-from module.os_handler.assets import (AUTO_SEARCH_REWARD, EXCHANGE_CHECK, RESET_FLEET_PREPARATION, RESET_TICKET_POPUP)
+from module.os_handler.assets import (AUTO_SEARCH_REWARD, EXCHANGE_CHECK, RESET_FLEET_PREPARATION, RESET_TICKET_POPUP,
+                                      RESET_TICKET_POPUP_2)
 from module.raid.assets import *
 from module.ui.assets import *
 from module.ui.page import Page, page_academy, page_campaign, page_event, page_main, page_main_white, page_sp, \
@@ -450,10 +451,14 @@ class UI(InfoHandler):
             raise RequestHumanTakeover
         if self.appear_then_click(RESET_TICKET_POPUP, offset=(30, 30), interval=3):
             return True
+        # EN changed font, RESET_TICKET_POPUP no longer matches
+        if self.config.SERVER == 'en':
+            if self.appear_then_click(RESET_TICKET_POPUP_2, offset=(30, 30), interval=3):
+                return True
         if self.appear_then_click(RESET_FLEET_PREPARATION, offset=(30, 30), interval=3):
             self._opsi_reset_fleet_preparation_click += 1
             self.interval_reset(FLEET_PREPARATION)
-            self.interval_reset(RESET_TICKET_POPUP)
+            self.interval_reset([RESET_TICKET_POPUP, RESET_TICKET_POPUP_2])
             return True
         if self.appear(EXCHANGE_CHECK, offset=(30, 30), interval=3):
             logger.info(f'UI additional: {EXCHANGE_CHECK} -> {GOTO_MAIN}')
