@@ -3,7 +3,7 @@ from module.base.decorator import run_once
 from module.base.timer import Timer
 from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2, GET_SHIP
 from module.exception import (GameNotRunningError, GamePageUnknownError,
-                              RequestHumanTakeover)
+                              RequestHumanTakeover, ScriptError)
 from module.exercise.assets import EXERCISE_PREPARATION
 from module.handler.assets import (AUTO_SEARCH_MENU_EXIT, BATTLE_PASS_NEW_SEASON, BATTLE_PASS_NOTICE, GAME_TIPS,
                                    LOGIN_ANNOUNCE, LOGIN_ANNOUNCE_2, LOGIN_CHECK, LOGIN_RETURN_SIGN,
@@ -239,7 +239,9 @@ class UI(InfoHandler):
             skip_first_screenshot:
         """
         # Create connection
-        Page.init_connection(destination)
+        if not Page.init_connection(destination):
+            logger.critical(f'No page links to {destination}, check the links in module/ui/page.py')
+            raise ScriptError(f'No page links to {destination}')
         self.interval_clear(list(Page.iter_check_buttons()))
 
         logger.hr(f"UI goto {destination}")
