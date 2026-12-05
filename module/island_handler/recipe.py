@@ -668,6 +668,7 @@ class IslandRecipe(IslandExchange, IslandShop):
             return None
 
         counter_grids = ingredient_grids.crop((-10, 66, 92, 84), name='counter_grids')
+        counters = None
         for _ in self.loop(timeout=3):
             counter_images = [self.image_crop(button.area, copy=True) for button in counter_grids.buttons]
             counters = RECIPE_INGREDIENT_COUNTER_OCR.ocr(counter_images, direct_ocr=True)
@@ -889,10 +890,13 @@ class IslandRecipe(IslandExchange, IslandShop):
         if ISLAND_RECIPE_AMOUNT_OCR.ocr(self.device.image) < batch_count:
             # Check if already at max, if so, cannot set to desired amount
             counters = self.get_recipe_ingredient_counters()
-            for counter in counters:
-                if counter[2] < 0:
-                    logger.warning('Insufficient ingredient for next recipe amount, cannot set recipe amount to desired value')
-                    return False
+            if counters is None:
+                logger.warning('Unable to read ingredient counters, skip recipe amount shortfall check')
+            else:
+                for counter in counters:
+                    if counter[2] < 0:
+                        logger.warning('Insufficient ingredient for next recipe amount, cannot set recipe amount to desired value')
+                        return False
         try:
             self.ui_ensure_index(index=batch_count, letter=ISLAND_RECIPE_AMOUNT_OCR,
                                  next_button=ISLAND_RECIPE_AMOUNT_PLUS,
