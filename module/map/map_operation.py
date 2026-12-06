@@ -100,13 +100,15 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
 
         return count > 0
 
-    def enter_map(self, button, mode='normal', skip_first_screenshot=True):
+    def enter_map(self, button, mode='normal', skip_first_screenshot=True, campaign_get_entrance=None):
         """Enter a campaign.
 
         Args:
-            button: Campaign to enter.
+            button (Button): Campaign to enter.
             mode (str): 'normal' or 'hard'
             skip_first_screenshot (bool):
+            campaign_get_entrance (Optional[Callable[[str], Optional[Button]]]): Read the entrance on
+                returning to stage selection after switching difficulty.
         """
         logger.hr('Enter map')
         campaign_timer = Timer(5)
@@ -116,7 +118,8 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
         map_click = 0
         fleet_click = 0
         checked_in_map = False
-        self.stage_entrance = button
+        stage_name = button.name
+        self._map_mode_switched = False
         self.map_clear_percentage_prev = -1
         self.map_clear_percentage_timer.reset()
 
@@ -131,11 +134,11 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
 
                 # Check errors
                 if campaign_click > 5:
-                    logger.critical(f"Failed to enter {button}, too many click on {button}")
+                    logger.critical(f"Failed to enter {stage_name}, too many click on {stage_name}")
                     logger.critical("Possible reason #1: You haven't reached the commander level to unlock this stage.")
                     raise RequestHumanTakeover
                 if fleet_click > 5:
-                    logger.critical(f"Failed to enter {button}, too many click on FLEET_PREPARATION")
+                    logger.critical(f"Failed to enter {stage_name}, too many click on FLEET_PREPARATION")
                     logger.critical("Possible reason #1: "
                                     "Your fleets haven't satisfied the stat restrictions of this stage.")
                     logger.critical("Possible reason #2: "
@@ -161,6 +164,11 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                     prep_button = self.handle_map_preparation()
                 else:
                     prep_button = None
+                if self._map_mode_switched:
+                    self._map_mode_switched = False
+                    if campaign_get_entrance is not None:
+                        button = None
+
                 if prep_button:
                     self.map_get_info()
                     self.handle_map_walk_speedup()
@@ -234,10 +242,17 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                     continue
 
                 # Enter campaign
-                if campaign_timer.reached() and self.appear_then_click(button):
-                    campaign_click += 1
-                    campaign_timer.reset()
-                    continue
+                if campaign_timer.reached():
+                    if button is None and self.is_in_stage_page():
+                        button = campaign_get_entrance(stage_name)
+                        if button is None:
+                            campaign_timer.reset()
+                            continue
+
+                    if button is not None and self.appear_then_click(button):
+                        campaign_click += 1
+                        campaign_timer.reset()
+                        continue
 
                 # End
                 if self.map_is_auto_search:
@@ -299,6 +314,7 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                 logger.attr('MAP_MODE_SWITCH', 'hard')
                 MAP_MODE_SWITCH_NORMAL.clear_offset()
                 self.device.click(MAP_MODE_SWITCH_NORMAL)
+                self._map_mode_switched = True
                 self.interval_reset(MAP_MODE_SWITCH_HARD)
             return False
         elif mode == 'hard':
@@ -309,6 +325,7 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                 logger.attr('MAP_MODE_SWITCH', 'normal')
                 MAP_MODE_SWITCH_HARD.clear_offset()
                 self.device.click(MAP_MODE_SWITCH_HARD)
+                self._map_mode_switched = True
                 return False
             return False
         else:

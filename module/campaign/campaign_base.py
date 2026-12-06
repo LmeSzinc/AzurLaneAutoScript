@@ -1,7 +1,7 @@
 from module.base.decorator import Config, cached_property
 from module.campaign.campaign_ui import CampaignUI
 from module.combat.auto_search_combat import AutoSearchCombat
-from module.exception import CampaignEnd, MapEnemyMoved, ScriptError
+from module.exception import CampaignEnd, CampaignNameError, MapEnemyMoved, ScriptError
 from module.logger import logger
 from module.map.map import Map
 from module.map.map_base import CampaignMap
@@ -119,10 +119,26 @@ class CampaignBase(CampaignUI, Map, AutoSearchCombat):
     def run(self):
         logger.hr(self.ENTRANCE, level=2)
 
+        def campaign_get_entrance(name):
+            """Read the requested entrance from the current screenshot.
+
+            Args:
+                name (str): Requested stage name.
+
+            Returns:
+                Optional[Button]: Stage entrance, or None while it cannot be read.
+            """
+            try:
+                self._get_stage_name(self.device.image)
+                return self.campaign_get_entrance(name)
+            except (IndexError, CampaignNameError):
+                return None
+
         # Enter map
         self.emotion.check_reduce(self._map_battle)
         self.ENTRANCE.area = self.ENTRANCE.button
-        self.enter_map(self.ENTRANCE, mode=self.config.Campaign_Mode)
+        self.enter_map(self.ENTRANCE, mode=self.config.Campaign_Mode,
+                       campaign_get_entrance=campaign_get_entrance if self.config.MAP_HAS_MODE_SWITCH else None)
 
         # Map init
         if not self.map_is_auto_search:
