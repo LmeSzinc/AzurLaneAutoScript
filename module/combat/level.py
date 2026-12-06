@@ -105,6 +105,13 @@ class Level(ModuleBase):
 
 
 class LevelOcr(Digit):
+    def __init__(self, buttons, lang='azur_lane', letter=(255, 255, 255), threshold=128, alphabet='0123456789IDSB',
+                 name=None):
+        if server.server == 'jp':
+            # Read '.' in 'LV.' as '-', see after_process()
+            alphabet += '-'
+        super().__init__(buttons, lang=lang, letter=letter, threshold=threshold, alphabet=alphabet, name=name)
+
     def pre_process(self, image):
         # Check the max value of red channel to find out whether the image is masked.
         # It would be no larger than COLOR_MASKED[0]=107 iff masked.
@@ -134,21 +141,28 @@ class LevelOcr(Digit):
                 if first_digit + 3 < 46:  # LV_GRID_MAIN.button_shape[0] = 46
                     return image[:, first_digit:]
         else:
-            letter_l = np.nonzero(image[5:11, :].max(axis=0) < 63)[0]
-            if len(letter_l):
-                first_digit = letter_l[0] + 23  # maximal size in dock and minimal size in sea grid
-                if first_digit + 3 < 70:  # LV_GRID_MAIN.button_shape[0] = 46
-                    image = image[:, first_digit:]
-                    image = cv2.copyMakeBorder(image, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(255, 255, 255))
-                    return image
+            # 'L' can't be found on JP, lace on ship frames covers the top of 'L'
+            # and dark ship portraits on the left are taken as 'L'.
+            # OCR the whole 'LV.125' and strip it in after_process()
+            image = cv2.copyMakeBorder(image, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            return image
         return np.array([[255]], dtype=np.uint8)
 
     def after_process(self, result):
+        if server.server == 'jp':
+            # '.' is read as '-', 'LV' and ship portraits before it as extra chars,
+            # like 'I-125', '1-125', '-99'. Keep what's after the last '-'.
+            # '.' may be skipped, like '123'
+            result = result.rsplit('-', 1)[-1]
+
         result = result.replace('I', '1').replace('D', '0').replace('S', '5')
         result = result.replace('B', '8')
 
         # No correction log, cause levels are usually empty
         # Like: [23, 0, 0, 100, 0, 0]
         result = int(result) if result else 0
+        if server.server == 'jp' and result > 125:
+            # Max level is 125, a larger result has extra chars and no '-'
+            result = 0
 
         return result
