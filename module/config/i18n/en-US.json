@@ -306,6 +306,10 @@
       "name": "Island Production Planner",
       "help": "Use linear programming to optimize the island production plan from your settings and generate the configuration for Island Production."
     },
+    "DockScan": {
+      "name": "Dock Scan",
+      "help": ""
+    },
     "Benchmark": {
       "name": "Performance Test",
       "help": ""
@@ -2961,6 +2965,20 @@
       "0": "0",
       "0.04": "0.04",
       "0.12": "0.12"
+    }
+  },
+  "DockScan": {
+    "_info": {
+      "name": "Dock Scan",
+      "help": "Run this tool from the game main page. Do not interact with the game while it is running.\n\nThe tool enters the dock from the main page and automatically scans all ships to record collection and training progress.\nRepeated runs merge with existing records, keeping the highest level for each ship. Retiring ships does not erase existing records.\nUnidentified ships are not recorded.\n\nSince the game provides no reliable signal for recognizing star levels, the following inference rules are used:\nOrdinary ships above level 100 are considered fully Limit Broken; other cases require a second check.\nResearch, META and native UR ships require a second check."
+    },
+    "FastScan": {
+      "name": "Incremental Scan",
+      "help": "Incrementally scan ships missing from local records or not confirmed fully Limit Broken.\nDisable to scan the entire dock."
+    },
+    "Delay": {
+      "name": "Page Turn Interval",
+      "help": "If too short, the game may ignore operations; adjust it for your device.\nEach page turn should reliably scroll two rows."
     }
   },
   "Benchmark": {

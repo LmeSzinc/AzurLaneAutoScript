@@ -13,14 +13,26 @@ from module.logger import logger
 from module.map.assets import FLEET_PREPARATION, MAP_PREPARATION, MAP_PREPARATION_HARD
 from module.ocr.ocr import Digit
 from module.retire.assets import *
-from module.retire.dock import Dock
-from module.retire.scanner import ShipScanner
+from module.retire.dock import DOCK_SCROLL, Dock
+from module.ship_manager.query_filter import query_filter
+from module.ship_manager.scanner import ShipScanner
+from module.ship_manager.ship_filter import compile_ship_filter
 from module.ui.assets import BACK_ARROW
 from module.ui.page import page_fleet
 
 
 FLEET_INDEX = Digit(OCR_FLEET_INDEX, letter=(90, 154, 255), threshold=128, alphabet='123456')
-SIM_VALUE = 0.92
+COMMON_CV_IDS = {
+    'bogue': 10602,  # Bogue -> 10602
+    'hermes': 20601,  # Hermes -> 20601
+    'langley': 10701,  # Langley -> 10701
+    'ranger': 10704,  # Ranger -> 10704
+}
+COMMON_DD_IDS = {
+    'aulick_or_foote': [10113, 10114],  # Aulick -> 10113, Foote -> 10114
+    'cassin_or_downes': [10103, 10104],  # Cassin -> 10103, Downes -> 10104
+    'z20_or_z21': [40120, 40121],  # Z20 -> 40120, Z21 -> 40121
+}
 
 
 class GemsCampaignOverride(CampaignBase):
@@ -304,38 +316,32 @@ class GemsFarming(CampaignRun, Dock):
         else:
             self.ui_back(check_button=check_button)
 
-    def find_candidates(self, templates, scanner: ShipScanner, output=False):
-        """
-        Find candidates based on template matching using a scanner.
-        """
-        ships = scanner.scan(self.device.image, output=output)
-        if not templates:
-            return ships
-        candidates = []
-        for ship in ships:
-            for template in templates:
-                if template.match(self.image_crop(ship.button, copy=False), similarity=SIM_VALUE):
-                    candidates.append(ship)
-                    break
-        return candidates
+    def find_candidates(self, *predicates):
+        """Search from the top, returning candidates from the current page only.
 
-    def get_cv_templates(self):
+        Predicates are tried in priority order. Query priors are supplied by
+        the caller; business filtering never changes the scanner's cache.
         """
-        Get CV templates based on config.GemsFarming_CommonCV
+        scanner = ShipScanner(zone='fleet')
+        if DOCK_SCROLL.appear(main=self):
+            DOCK_SCROLL.set_top(main=self)
 
-        Returns:
-            list[Template]: CV templates
-        """
-        if self.config.GemsFarming_CommonCV == 'any':
-            return []
-        else:
-            templates = {
-                'bogue': TEMPLATE_BOGUE,
-                'hermes': TEMPLATE_HERMES,
-                'langley': TEMPLATE_LANGLEY,
-                'ranger': TEMPLATE_RANGER,
-            }
-            return [templates[self.config.GemsFarming_CommonCV]]
+        no_change = 0
+        while True:
+            self.device.screenshot()
+            ships = scanner.scan(self.device.image, cached=True)
+            for ship in ships:
+                logger.info(ship)
+            for matches in predicates:
+                candidates = list(filter(matches, ships))
+                if candidates:
+                    return candidates
+
+            no_change = 0 if ships else no_change + 1
+            if scanner.reach_end or no_change >= 2:
+                return []
+            scanner.next_page(self)
+            self.device.sleep(0.5)
 
     def get_common_rarity_cv(self, max_level=31, min_emotion=0):
         """
@@ -350,23 +356,16 @@ class GemsFarming(CampaignRun, Dock):
         self.dock_filter_set(index='cv', rarity='common', extra='enhanceable', sort='total')
 
         logger.hr('FINDING FLAGSHIP')
-        templates = self.get_cv_templates()
-        scanner = ShipScanner(level=(1, max_level), emotion=(min_emotion, 150), fleet=self.fleet_to_attack_index, status='free')
-        scanner.disable('rarity')
-
-        candidates = self.find_candidates(templates, scanner, output=True)
-        if candidates:
-            return candidates
-
-        scanner.set_limitation(fleet=0)
-        candidates = self.find_candidates(templates, scanner, output=False)
-        if candidates or templates == []:
-            return candidates
-
-        logger.info('No specific CV was found, try reversed order.')
-        self.dock_sort_method_dsc_set(False)
-        candidates = self.find_candidates(templates, scanner, output=True)
-        return candidates
+        cv = self.config.GemsFarming_CommonCV
+        ship_id = None if cv == 'any' else COMMON_CV_IDS[cv]
+        conditions = dict(
+            ship_id=ship_id, level=(1, max_level),
+            emotion=(min_emotion, 150), status='free',
+        )
+        in_fleet = compile_ship_filter(fleet=self.fleet_to_attack_index, **conditions)
+        available = compile_ship_filter(fleet=0, **conditions)
+        with query_filter(type='cv', rarity='common'):
+            return self.find_candidates(in_fleet, available)
 
     @Config.when(Campaign_Mode='normal')
     def flagship_change_execute(self):
@@ -470,26 +469,6 @@ class GemsFarming(CampaignRun, Dock):
             faction = ['eagle', 'iron']
         return faction
 
-    def get_dd_templates(self):
-        """
-        Get DD templates based on config.GemsFarming_CommonDD
-
-        Returns:
-            list[Template]: DD templates
-        """
-        if self.config.GemsFarming_CommonDD == 'aulick_or_foote':
-            return [
-                TEMPLATE_AULICK,
-                TEMPLATE_FOOTE
-            ]
-        elif self.config.GemsFarming_CommonDD == 'cassin_or_downes':
-            return [
-                TEMPLATE_CASSIN_1, TEMPLATE_CASSIN_2,
-                TEMPLATE_DOWNES_1, TEMPLATE_DOWNES_2
-            ]
-        else:
-            return []
-
     def get_common_rarity_dd(self, min_emotion=0):
         """
         Get a common rarity dd by config.GemsFarming_CommonDD
@@ -504,18 +483,14 @@ class GemsFarming(CampaignRun, Dock):
         self.dock_filter_set(index='dd', rarity='common', faction=faction, extra='can_limit_break')
 
         logger.hr('FINDING VANGUARD')
-        templates = self.get_dd_templates()
-        scanner = ShipScanner(level=(self.max_level, self.max_level), emotion=(min_emotion, 150), fleet=[0, self.fleet_to_attack_index], status='free')
-        scanner.disable('rarity')
-
-        candidates = self.find_candidates(templates, scanner, output=True)
-        if candidates or templates == []:
-            return candidates
-
-        logger.info('No specific DD was found, try reversed order.')
-        self.dock_sort_method_dsc_set(False)
-        candidates = self.find_candidates(templates, scanner, output=True)
-        return candidates
+        matches = compile_ship_filter(
+            ship_id=COMMON_DD_IDS.get(self.config.GemsFarming_CommonDD),
+            level=self.max_level, emotion=(min_emotion, 150),
+            fleet=[0, self.fleet_to_attack_index], status='free',
+        )
+        nationality = None if faction == 'all' else faction
+        with query_filter(type='dd', rarity='common', nationality=nationality):
+            return self.find_candidates(matches)
 
     @Config.when(Campaign_Mode='normal')
     def vanguard_change_execute(self):
