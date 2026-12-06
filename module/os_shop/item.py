@@ -1,3 +1,4 @@
+import re
 from typing import List
 import module.config.server as server
 from module.logger import logger
@@ -30,6 +31,24 @@ class CounterOcr(Ocr):
         result = result.replace('B', '8')
         return result
 
+    @staticmethod
+    def format_result(result):
+        """
+        Format one OCR result of a counter into [current, total].
+
+        Args:
+            result (str): OCR result such as `14/15`.
+
+        Returns:
+            list[int]: [current, total], or [0, 0] if the result is invalid.
+        """
+        match = re.search(r'(\d+)/(\d+)', result)
+        if not match:
+            logger.warning(f'Unexpected ocr result: {result}')
+            return [0, 0]
+
+        return [int(digit) for digit in match.groups()]
+
     def ocr(self, image, direct_ocr=False):
         """
         Do OCR on a counter, such as `14/15`, and returns 14, 15
@@ -43,32 +62,8 @@ class CounterOcr(Ocr):
         """
         result_list = super().ocr(image, direct_ocr=direct_ocr)
         if isinstance(result_list, list):
-            parsed = []
-            for i in result_list:
-                if not i or '/' not in i:
-                    logger.warning(f'Invalid OCR result format: {i}')
-                    parsed.append([0, 0])
-                    continue
-
-                parts = i.split('/')
-                if len(parts) != 2:
-                    logger.warning(f'Invalid counter format: {i}')
-                    parsed.append([0, 0])
-                    continue
-                parsed.append([int(j) for j in parts])
-
-            return parsed
-        else:
-            if not result_list or '/' not in result_list:
-                logger.warning(f'Invalid OCR result: {result_list}')
-                return [0, 0]
-
-            parts = result_list.split('/')
-            if len(parts) != 2:
-                logger.warning(f'Invalid counter format: {result_list}')
-                return [0, 0]
-
-            return [int(i) for i in parts]
+            return [self.format_result(result) for result in result_list]
+        return self.format_result(result_list)
 
 
 COUNTER_OCR = CounterOcr([], threshold=96, name='Counter_ocr')
