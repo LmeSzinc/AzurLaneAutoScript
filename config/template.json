@@ -2112,6 +2112,15 @@
       "Storage": {}
     }
   },
+  "DockScan": {
+    "DockScan": {
+      "FastScan": false,
+      "Delay": 0.15
+    },
+    "Storage": {
+      "Storage": {}
+    }
+  },
   "Benchmark": {
     "Benchmark": {
       "DeviceType": "emulator",
