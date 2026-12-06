@@ -459,6 +459,12 @@ class AzurLaneAutoScript:
         from module.daemon.uncensored import AzurLaneUncensored
         AzurLaneUncensored(config=self.config, device=self.device, task="AzurLaneUncensored").run()
 
+    def dock_scan(self):
+        # Device initialization selects the server before importing card grids.
+        device = self.device
+        from module.daemon.dock_scan import DockScanDaemon
+        DockScanDaemon(config=self.config, device=device, task="DockScan").run()
+
     def benchmark(self):
         from module.daemon.benchmark import run_benchmark
         run_benchmark(config=self.config)

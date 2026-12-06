@@ -369,6 +369,8 @@ Tool:
       - EventStory
     IslandProductionPlanner:
       - IslandProductionPlanner
+    DockScan:
+      - DockScan
     Benchmark:
       - Benchmark
     AzurLaneUncensored:
