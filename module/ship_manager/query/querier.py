@@ -34,12 +34,15 @@ class ShipQuerier:
         self,
         threshold: Union[int, Dict[str, int]] = pHash.EQ_THRES,
         split_retrofit: bool = True,
+        *,
+        ship_info: Optional[ShipInfo] = None,
     ) -> None:
-        self.ship_info = ShipInfo()
+        self.ship_info = ShipInfo() if ship_info is None else ship_info
         hash_info = self.ship_info.hash_info
         self.hash_method = pHash
         self.hash_size = hash_info["size"]
-        self.icon_types = tuple(hash_info["icon_types"])
+        available_types = set(self.ship_info.icon_types)
+        self.icon_types = tuple(kind for kind in hash_info["icon_types"] if kind in available_types)
 
         if isinstance(threshold, dict):
             self.threshold = {

@@ -17,6 +17,7 @@ from module.retire.assets import (DOCK_FIRST_NPC, TEMPLATE_FLEET_1, TEMPLATE_FLE
                                   TEMPLATE_IN_BATTLE, TEMPLATE_IN_COMMISSION,
                                   TEMPLATE_IN_EVENT_FLEET, TEMPLATE_LEVEL)
 from module.retire.dock import CARD_EMOTION_GRIDS, CARD_GRIDS, CARD_LEVEL_GRIDS
+from module.ship_manager.data import ShipInfo
 from module.ship_manager.image_hash import ImageHash
 from module.ship_manager.model import UNKNOWN, Ship
 from module.ship_manager.scan.order import (
@@ -339,6 +340,8 @@ class ShipScanner:
         zone: str = "dock",
         enable_scanners: Optional[Set[str]] = None,
         debug: bool = False,
+        *,
+        ship_info: Optional[ShipInfo] = None,
     ) -> None:
         self._grids = CARD_GRIDS
         self._results: List[Ship] = []
@@ -372,7 +375,7 @@ class ShipScanner:
         self.bound: float = -1
         self.reach_end: bool = False
 
-        self.querier = ShipQuerier()
+        self.querier = ShipQuerier(ship_info=ship_info)
         self.sub_scanners: Dict[str, GridScanner] = {
             name: scanner_cls()
             for name, scanner_cls in self.SCANNER_CLASSES.items()

@@ -2,6 +2,7 @@ import base64
 import binascii
 import json
 from pathlib import Path
+from typing import Optional
 
 from module.base.decorator import cached_property
 from module.exception import ScriptError
@@ -11,9 +12,17 @@ _DATA_DIR = Path(__file__).resolve().parent
 
 
 class ShipInfo:
+    def __init__(self, dataset: Optional[str] = None):
+        if dataset is None:
+            self._directory = _DATA_DIR
+        else:
+            if not dataset or dataset in ('.', '..') or Path(dataset).name != dataset:
+                raise ValueError(f'Invalid ship dataset: {dataset!r}')
+            self._directory = _DATA_DIR / dataset
+
     @cached_property
     def ship_data(self):
-        with (_DATA_DIR / 'index.json').open(encoding='utf-8') as file:
+        with (self._directory / 'index.json').open(encoding='utf-8') as file:
             return json.load(file)
 
     @cached_property
@@ -41,16 +50,22 @@ class ShipInfo:
         icon_types = set(columns) - {'skin_id'}
         if ('skin_id' not in columns or not icon_types
                 or len(set(columns)) != len(columns)
-                or icon_types != set(self.hash_info['icon_types'])):
+                or not icon_types.issubset(self.hash_info['icon_types'])):
             raise ScriptError('Unexpected ship hash CSV header')
         return columns
+
+    @cached_property
+    def icon_types(self):
+        with (self._directory / 'hash.csv').open('rb') as file:
+            columns = self._read_hash_columns(file)
+        return tuple(kind for kind in columns if kind != 'skin_id')
 
     def load_hashes(self, icon_type):
         # pHash packs any remaining bits into a final byte.
         hash_size = (self.hash_info['size'] ** 2 + 7) // 8
         hashes = {}
         # Generated CSV uses one unquoted record per line.
-        with (_DATA_DIR / 'hash.csv').open('rb') as file:
+        with (self._directory / 'hash.csv').open('rb') as file:
             columns = self._read_hash_columns(file)
             if icon_type == 'skin_id' or icon_type not in columns:
                 raise ValueError(f"Unknown icon type: {icon_type}")
