@@ -160,6 +160,7 @@ class LoginHandler(UI):
     def app_start(self):
         logger.hr('App start')
         self.device.app_start()
+        self.device.float_ball_clean_after_start()
         self.handle_app_login()
         # self.ensure_no_unfinished_campaign()
 
@@ -167,6 +168,7 @@ class LoginHandler(UI):
         logger.hr('App restart')
         self.device.app_stop()
         self.device.app_start()
+        self.device.float_ball_clean_after_start()
         self.handle_app_login()
         # self.ensure_no_unfinished_campaign()
         self.config.task_delay(server_update=True)

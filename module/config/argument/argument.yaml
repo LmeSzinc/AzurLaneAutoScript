@@ -909,3 +909,5 @@ AzurLaneUncensored:
     display: disabled
 GameManager:
   AutoRestart: true
+FloatBallClean:
+  Enable: true

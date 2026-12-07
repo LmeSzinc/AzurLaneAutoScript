@@ -516,5 +516,8 @@ class GeneratedConfig:
     # Group `GameManager`
     GameManager_AutoRestart = True
 
+    # Group `FloatBallClean`
+    FloatBallClean_Enable = True
+
     # Group `Storage`
     Storage_Storage = {}

@@ -317,6 +317,10 @@
     "GameManager": {
       "name": "遊戲管理器(未完成)",
       "help": ""
+    },
+    "FloatBallClean": {
+      "name": "關閉懸浮球",
+      "help": "Task.FloatBallClean.help"
     }
   },
   "Scheduler": {
@@ -3003,6 +3007,16 @@
     "AutoRestart": {
       "name": "自動登錄",
       "help": "遊戲被強制結束後自動登錄遊戲"
+    }
+  },
+  "FloatBallClean": {
+    "_info": {
+      "name": "關閉懸浮球",
+      "help": "開啟後，Alas 會在執行任務的第一時間偵測並關閉懸浮球/懸浮窗。\n本功能目前適用於應用寶等渠道端（騰訊 YSDK 懸浮球），如為官方端請直接關閉。\n每個任務開始前、以及「重啟設定」重啟遊戲後，都會自動拖走懸浮球並點擊「堅持關閉」。"
+    },
+    "Enable": {
+      "name": "啟用",
+      "help": "開啟時，Alas 執行任務前以及重啟遊戲後，自動偵測並關閉懸浮球。"
     }
   },
   "Storage": {

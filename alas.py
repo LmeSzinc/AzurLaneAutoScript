@@ -62,8 +62,20 @@ class AzurLaneAutoScript:
             logger.exception(e)
             exit(1)
 
+    def float_ball_clean(self):
+        """
+        Tool: close the float ball of channel clients, such as the Tencent YSDK ball
+        shipped with the 应用宝 co-operated client.
+
+        The ball is an APPLICATION_PANEL window created by the game process, it covers
+        screenshots and interferes with clicks. It is also closed automatically before
+        each task starts and right after the game restarts, see module/device/float_ball.py
+        """
+        self.device.float_ball_dismiss_if_enabled()
+
     def run(self, command, skip_first_screenshot=False):
         try:
+            self.device.float_ball_dismiss_if_enabled()
             if not skip_first_screenshot:
                 self.device.screenshot()
             self.__getattribute__(command)()

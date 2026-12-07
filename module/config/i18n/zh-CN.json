@@ -317,6 +317,10 @@
     "GameManager": {
       "name": "游戏管理器(未完成)",
       "help": ""
+    },
+    "FloatBallClean": {
+      "name": "关闭悬浮球",
+      "help": "Task.FloatBallClean.help"
     }
   },
   "Scheduler": {
@@ -3003,6 +3007,16 @@
     "AutoRestart": {
       "name": "自动登录",
       "help": "游戏被强制结束后自动登录游戏"
+    }
+  },
+  "FloatBallClean": {
+    "_info": {
+      "name": "关闭悬浮球",
+      "help": "开启后，Alas 会在运行任务的第一时间检测并关闭悬浮球/悬浮窗。\n本功能目前适用于应用宝等渠道端（腾讯 YSDK 悬浮球），如为官方端请直接关闭。\n每个任务开始前、以及\"重启设置\"重启游戏后，都会自动拖走悬浮球并点击\"坚持关闭\"。"
+    },
+    "Enable": {
+      "name": "启用",
+      "help": "开启时，Alas 运行任务前以及重启游戏后，自动检测并关闭悬浮球。"
     }
   },
   "Storage": {

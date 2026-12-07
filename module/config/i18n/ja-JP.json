@@ -317,6 +317,10 @@
     "GameManager": {
       "name": "Game Manager(WIP)",
       "help": ""
+    },
+    "FloatBallClean": {
+      "name": "フローティングボールを閉じる",
+      "help": "Task.FloatBallClean.help"
     }
   },
   "Scheduler": {
@@ -3003,6 +3007,16 @@
     "AutoRestart": {
       "name": "GameManager.AutoRestart.name",
       "help": "GameManager.AutoRestart.help"
+    }
+  },
+  "FloatBallClean": {
+    "_info": {
+      "name": "フローティングボールを閉じる",
+      "help": "タスク開始時にフローティングボール／フローティングウィンドウを検出して閉じます。\n現在は応用宝などのチャンネル版（Tencent YSDK のボール）向けです。公式版を使用している場合はオフにしてください。\n各タスクの開始前と、「再起動」タスクでゲームを再起動した後に、ボールを非表示領域へドラッグして「坚持关闭」をタップします。"
+    },
+    "Enable": {
+      "name": "有効",
+      "help": "タスク開始前とゲーム再起動後に、フローティングボールを検出して閉じます。"
     }
   },
   "Storage": {

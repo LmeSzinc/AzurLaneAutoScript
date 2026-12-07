@@ -375,3 +375,5 @@ Tool:
       - AzurLaneUncensored
     GameManager:
       - GameManager
+    FloatBallClean:
+      - FloatBallClean

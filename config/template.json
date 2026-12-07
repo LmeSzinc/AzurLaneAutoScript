@@ -2136,5 +2136,13 @@
     "Storage": {
       "Storage": {}
     }
+  },
+  "FloatBallClean": {
+    "FloatBallClean": {
+      "Enable": true
+    },
+    "Storage": {
+      "Storage": {}
+    }
   }
 }

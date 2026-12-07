@@ -10171,5 +10171,21 @@
         "display": "disabled"
       }
     }
+  },
+  "FloatBallClean": {
+    "FloatBallClean": {
+      "Enable": {
+        "type": "checkbox",
+        "value": true
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
   }
 }

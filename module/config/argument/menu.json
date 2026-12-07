@@ -120,7 +120,8 @@
       "IslandProductionPlanner",
       "Benchmark",
       "AzurLaneUncensored",
-      "GameManager"
+      "GameManager",
+      "FloatBallClean"
     ]
   }
 }

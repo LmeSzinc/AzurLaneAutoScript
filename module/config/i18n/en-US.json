@@ -317,6 +317,10 @@
     "GameManager": {
       "name": "Game Manager(WIP)",
       "help": ""
+    },
+    "FloatBallClean": {
+      "name": "Close Float Ball",
+      "help": "Task.FloatBallClean.help"
     }
   },
   "Scheduler": {
@@ -3003,6 +3007,16 @@
     "AutoRestart": {
       "name": "Automatic Login",
       "help": "Log back into the game when the game has been ended."
+    }
+  },
+  "FloatBallClean": {
+    "_info": {
+      "name": "Close Float Ball",
+      "help": "Close the float ball / float window of channel clients as soon as Alas starts a task.\nIt is made for channel clients such as the Tencent YSDK ball of 应用宝, disable it if you are using the official client.\nThe ball is dragged to the hide area and \"坚持关闭\" is clicked before every task and after the game restarts in the \"Restart\" task."
+    },
+    "Enable": {
+      "name": "Enable",
+      "help": "Detect and close the float ball before every task and after the game restarts."
     }
   },
   "Storage": {
