@@ -96,7 +96,7 @@ class LoginHandler(UI):
             if self.handle_urgent_commission():
                 continue
             # Popups appear at page_main
-            if self.ui_page_main_popups(get_ship=login_success):
+            if self.ui_page_main_popups():
                 return True
             # Always goto page_main
             if self.appear_then_click(GOTO_MAIN, offset=(30, 30), interval=5):

@@ -12,7 +12,7 @@ from module.ui.page import page_coalition
 
 class EventStory20261124(EventStoryBase, CoalitionUI):
     def ui_goto_event_story(self):
-        self.ui_ensure(page_coalition)
+        self.ui_goto_coalition()
         self.coalition_ensure_mode(event='coalition_20261124', mode='story')
 
         state = 'unknown'

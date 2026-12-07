@@ -3,11 +3,11 @@ from module.base.decorator import run_once
 from module.base.timer import Timer
 from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2, GET_SHIP
 from module.exception import (GameNotRunningError, GamePageUnknownError,
-                              RequestHumanTakeover)
+                              RequestHumanTakeover, ScriptError)
 from module.exercise.assets import EXERCISE_PREPARATION
 from module.handler.assets import (AUTO_SEARCH_MENU_EXIT, BATTLE_PASS_NEW_SEASON, BATTLE_PASS_NOTICE, GAME_TIPS,
                                    LOGIN_ANNOUNCE, LOGIN_ANNOUNCE_2, LOGIN_CHECK, LOGIN_RETURN_SIGN,
-                                   MAINTENANCE_ANNOUNCE, MONTHLY_PASS_NOTICE)
+                                   MAINTENANCE_ANNOUNCE, MONTHLY_PASS_NOTICE, OPENGL_WARNING_POPUP)
 from module.handler.info_handler import InfoHandler
 from module.logger import logger
 from module.map.assets import (FLEET_PREPARATION, MAP_PREPARATION,
@@ -231,20 +231,20 @@ class UI(InfoHandler):
         logger.critical("Please switch to a supported page before starting Alas")
         raise GamePageUnknownError
 
-    def ui_goto(self, destination, get_ship=True, offset=(30, 30), skip_first_screenshot=True):
+    def ui_goto(self, destination, offset=(30, 30), skip_first_screenshot=True):
         """
         Args:
             destination (Page):
-            get_ship:
             offset:
             skip_first_screenshot:
         """
         # Create connection
-        Page.init_connection(destination)
+        if not Page.init_connection(destination):
+            logger.critical(f'No page links to {destination}, check the links in module/ui/page.py')
+            raise ScriptError(f'No page links to {destination}')
         self.interval_clear(list(Page.iter_check_buttons()))
 
         logger.hr(f"UI goto {destination}")
-        island_page_detected = False
         while 1:
             GOTO_MAIN.clear_offset()
             if skip_first_screenshot:
@@ -265,7 +265,6 @@ class UI(InfoHandler):
                     continue
                 if self.appear(page.check_button, offset=offset, interval=5):
                     self.ui_current = page
-                    island_page_detected = page.is_island() or page.parent.is_island()
                     logger.info(f'Page switch: {page} -> {page.parent}')
                     button = page.links[page.parent]
                     self.device.click(button)
@@ -276,7 +275,7 @@ class UI(InfoHandler):
                 continue
 
             # Additional
-            if self.ui_additional(get_ship=get_ship and not island_page_detected):
+            if self.ui_additional():
                 continue
 
         # Reset connection
@@ -371,7 +370,7 @@ class UI(InfoHandler):
 
     _opsi_reset_fleet_preparation_click = 0
 
-    def ui_page_main_popups(self, get_ship=True):
+    def ui_page_main_popups(self):
         """
         Handle popups appear at page_main, page_reward
         """
@@ -388,9 +387,8 @@ class UI(InfoHandler):
             return True
         if self.appear_then_click(GET_ITEMS_2, offset=True, interval=3):
             return True
-        if get_ship:
-            if self.appear_then_click(GET_SHIP, offset=(20, 20), interval=5):
-                return True
+        if self.appear_then_click(GET_SHIP, offset=(20, 20), interval=5):
+            return True
         if self.appear_then_click(LOGIN_RETURN_SIGN, offset=(30, 30), interval=3):
             return True
         if self.appear(EVENT_LIST_CHECK, offset=(30, 30), interval=5):
@@ -418,6 +416,10 @@ class UI(InfoHandler):
         # Mail full popup
         if self.handle_popup_single_white():
             return True
+        # OpenGL render warning popup
+        if self.appear(OPENGL_WARNING_POPUP, offset=(20, 20), interval=3):
+            if self.handle_popup_cancel('OPENGL_WARING'):
+                return True
         # Routed from confirm click
         if self.appear(SHIPYARD_CHECK, offset=(30, 30), interval=5):
             logger.info(f'UI additional: {SHIPYARD_CHECK} -> {GOTO_MAIN}')
@@ -467,12 +469,9 @@ class UI(InfoHandler):
 
         return False
 
-    def ui_additional(self, get_ship=True):
+    def ui_additional(self):
         """
         Handle all annoying popups during UI switching.
-
-        Args:
-            get_ship:
         """
         # Popups appear at page_os
         # Has a popup_confirm variant
@@ -487,7 +486,7 @@ class UI(InfoHandler):
             return True
 
         # Popups appear at page_main, page_reward
-        if self.ui_page_main_popups(get_ship=get_ship):
+        if self.ui_page_main_popups():
             return True
 
         # Story
@@ -513,12 +512,10 @@ class UI(InfoHandler):
 
         # Meowfficer popup
         if self.appear_then_click(MEOWFFICER_INFO, offset=(30, 30), interval=3):
-            self.interval_reset(GET_SHIP)
             return True
         if self.appear(MEOWFFICER_BUY, offset=(30, 30), interval=3):
             logger.info(f'UI additional: {MEOWFFICER_BUY} -> {BACK_ARROW}')
             self.device.click(BACK_ARROW)
-            self.interval_reset(GET_SHIP)
             return True
 
         # Campaign preparation
@@ -629,26 +626,12 @@ class UI(InfoHandler):
         Args:
             button (Button):
         """
-        if button == MEOWFFICER_GOTO_DORMMENU:
-            self.interval_reset(GET_SHIP)
-        if button == DORMMENU_GOTO_DORM:
-            self.interval_reset(GET_SHIP)
-        if button == DORMMENU_GOTO_MEOWFFICER:
-            self.interval_reset(GET_SHIP)
-        for switch_button in page_main.links.values():
-            if button == switch_button:
-                self.interval_reset(GET_SHIP)
-        if button in [MAIN_GOTO_REWARD, MAIN_GOTO_REWARD_WHITE]:
-            self.interval_reset(GET_SHIP)
         if button == REWARD_GOTO_TACTICAL:
             self.interval_reset(REWARD_GOTO_TACTICAL_WHITE)
         if button == REWARD_GOTO_TACTICAL_WHITE:
             self.interval_reset(REWARD_GOTO_TACTICAL)
         if button in [MAIN_GOTO_CAMPAIGN, MAIN_GOTO_CAMPAIGN_WHITE]:
-            self.interval_reset(GET_SHIP)
             # Shinano event has the same title as raid
             self.interval_reset(RAID_CHECK)
         if button == SHOP_GOTO_SUPPLY_PACK:
             self.interval_reset(EXCHANGE_CHECK)
-        if button in [RPG_GOTO_STAGE, RPG_GOTO_STORY, RPG_LEAVE_CITY]:
-            self.interval_timer[GET_SHIP.name] = Timer(5).reset()

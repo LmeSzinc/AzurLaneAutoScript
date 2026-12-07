@@ -4,6 +4,8 @@ The `/campaign` directory is used to place map files.
 
 To add a new event, add a new row in here, and run `python -m module.config.config_updater`. Some date in directory not equal to Aired date, because they use the map files in old events. Use `Ctrl+F` to search what you want.
 
+For a Capsule Rerun, register the directory in `CampaignEvent.get_capsule_event`. In that edition's `campaign_base.py`, map each selectable campaign directory to its localized rerun titles. Prefix the CN title with `复刻` and the TW title with `復刻`. Append ` Rerun` to the EN title and `（復刻）` to the JP title. See [the December 2026 edition](event_20261203_cn/campaign_base.py).
+
 **Aired Date** The date that the event aired for the first time.
 
 **Directory** The directory where contains map files of an event are stored.
@@ -316,21 +318,10 @@ To add a new event, add a new row in here, and run `python -m module.config.conf
 | 20260908   | event 20260908 cn        | Tales of the Paranormal                      | 幽影迷城                   | Tales of the Paranormal                            | 妖異奇譚                             | -                          |
 | 20260910   | raid 20260827            | The Big Shot's Proclamation                  | -                          | -                                                  | -                                    | 大人物的預告信             |
 | 20260924   | event 20260908 cn        | Tales of the Paranormal                      | -                          | -                                                  | -                                    | 幽影迷城                   |
-| 20261008   | event 20240815 cn        | Windborne Steel Wings Rerun                  | 复刻铁翼擎风               | Windborne Steel Wings Rerun                        | 錬翼空翔（復刻）                     | -                          |
-| 20261008   | event 20240912 cn        | Ode of Everblooming Crimson Rerun            | 复刻唤醒苍红之炎           | Ode of Everblooming Crimson Rerun                  | 絳染む丹華の詠歌（復刻）             | -                          |
-| 20261008   | event 20241219 cn        | Substellar Crepuscule Rerun                  | 复刻星光下的余晖           | Substellar Crepuscule Rerun                        | 星降る夕影の残光（復刻）             | -                          |
-| 20261008   | event 20250227 cn        | Paradiso of Shackled Light Rerun             | 复刻樊笼内的神光           | Paradiso of Shackled Light Rerun                   | 籠檻に囚われし神光（復刻）           | -                          |
-| 20261008   | event 20250520 cn        | A Rose on the High Tower Rerun               | 复刻高塔上的蔷薇           | A Rose on the High Tower Rerun                     | 高い塔の薔薇（復刻）                 | -                          |
-| 20261008   | event 20250814 cn        | Secrets of the Abyss Rerun                   | 复刻奇渊下的秘密           | Secrets of the Abyss Rerun                         | 淵層界の秘密（復刻）                 | -                          |
-| 20261008   | event 20250912 cn        | A Dance for Amahara Above Rerun              | 复刻起舞于天原之上         | A Dance for Amahara Above Rerun                    | アマハラに舞い奉れ（復刻）           | -                          |
+| 20261008   | event 20261008 cn        | Capsule Rerun                                | 自选轻量复刻               | Capsule Rerun                                      | 選べる軽量化海域復刻                 | -                          |
 | 20261022   | event 20261022 cn        | Tempesta and the Corridor of Fog             | 飓风与雾霭回廊             | Tempesta and the Corridor of Fog                   | テンペスタと霧靄回廊                 | -                          |
-| 20261022   | event 20240815 cn        | Windborne Steel Wings Rerun                  | -                          | -                                                  | -                                    | 復刻鐵翼擎風               |
-| 20261022   | event 20240912 cn        | Ode of Everblooming Crimson Rerun            | -                          | -                                                  | -                                    | 復刻喚醒蒼紅之炎           |
-| 20261022   | event 20241219 cn        | Substellar Crepuscule Rerun                  | -                          | -                                                  | -                                    | 復刻星光下的餘暉           |
-| 20261022   | event 20250227 cn        | Paradiso of Shackled Light Rerun             | -                          | -                                                  | -                                    | 復刻樊籠內的神光           |
-| 20261022   | event 20250520 cn        | A Rose on the High Tower Rerun               | -                          | -                                                  | -                                    | 復刻高塔上的薔薇           |
-| 20261022   | event 20250814 cn        | Secrets of the Abyss Rerun                   | -                          | -                                                  | -                                    | 復刻奇淵下的秘密           |
-| 20261022   | event 20250912 cn        | A Dance for Amahara Above Rerun              | -                          | -                                                  | -                                    | 復刻起舞於天原之上         |
+| 20261022   | event 20261008 cn        | Capsule Rerun                                | -                          | -                                                  | -                                    | 自選輕量復刻               |
 | 20261029   | event 20261022 cn        | Tempesta and the Corridor of Fog             | -                          | -                                                  | -                                    | 飓风与雾霭回廊             |
 | 20261124   | coalition 20261124       | The Transfer Student of Veritas Academy      | 真理学院的转校生           | The Transfer Student of Veritas Academy            | 真理学園の転校生                     | -                          |
 | 20261203   | coalition 20261124       | The Transfer Student of Veritas Academy      | -                          | -                                                  | -                                    | 真理學院的轉校生           |
+| 20261203   | event 20261203 cn        | Capsule Rerun                                | 自选轻量复刻               | Capsule Rerun                                      | 選べる軽量化海域復刻                 | -                          |
