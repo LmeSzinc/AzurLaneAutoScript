@@ -7,8 +7,10 @@ from module.handler.assets import AUTO_SEARCH_MAP_OPTION_OFF, AUTO_SEARCH_MAP_OP
 from module.logger import logger
 from module.retire.assets import *
 from module.retire.enhancement import Enhancement
-from module.retire.scanner import ShipScanner
 from module.retire.setting import QuickRetireSettingHandler
+from module.ship_manager.data import ShipInfo
+from module.ship_manager.query import query_filter
+from module.ship_manager.scan import ShipScanner, compile_ship_filter
 from module.ui.scroll import Scroll
 
 CARD_GRIDS = ButtonGrid(
@@ -338,8 +340,11 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
         self.dock_filter_set(index='cv', rarity='common', extra='not_level_max', sort='level')
 
         scanner = ShipScanner(
+            enable_scanners={'level', 'fleet', 'status'},
+            ship_info=ShipInfo('gems_farming'),
+        )
+        matches = compile_ship_filter(
             rarity='common', fleet=0, status='free', level=(2, 100))
-        scanner.disable('emotion')
 
         total = 0
         _ = self._have_kept_cv
@@ -353,7 +358,9 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
                 self.device.screenshot()
 
             self.handle_info_bar()
-            ships = scanner.scan(self.device.image)
+            with query_filter(type='cv', rarity='common'):
+                ships = scanner.scan(self.device.image)
+            ships = list(filter(matches, ships))
             if not ships:
                 # exit if nothing can be retired
                 break

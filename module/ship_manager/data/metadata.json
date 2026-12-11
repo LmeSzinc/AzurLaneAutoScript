@@ -1,0 +1,11 @@
+{
+  "method": "pHash",
+  "size": 16,
+  "encoding": "base64",
+  "icon_types": [
+    "portrait",
+    "portrait_n",
+    "shipyardicon",
+    "squareicon"
+  ]
+}
