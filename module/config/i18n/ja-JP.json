@@ -13,7 +13,7 @@
       "help": ""
     },
     "EventDaily": {
-      "name": "Menu.EventDaily.name",
+      "name": "イベントデイリー",
       "help": "Menu.EventDaily.help"
     },
     "Reward": {
@@ -63,7 +63,7 @@
       "help": ""
     },
     "GemsFarming": {
-      "name": "Commission Farming",
+      "name": "緊急委託周回",
       "help": ""
     },
     "EventGeneral": {
@@ -83,7 +83,7 @@
       "help": ""
     },
     "Raid": {
-      "name": "Raid",
+      "name": "特別演習",
       "help": ""
     },
     "Hospital": {
@@ -123,7 +123,7 @@
       "help": ""
     },
     "RaidDaily": {
-      "name": "Raid Daily",
+      "name": "特別演習デイリー",
       "help": ""
     },
     "Commission": {
@@ -155,7 +155,7 @@
       "help": ""
     },
     "Awaken": {
-      "name": "Task.Awaken.name",
+      "name": "認識覚醒",
       "help": ""
     },
     "Daily": {
@@ -191,11 +191,11 @@
       "help": ""
     },
     "Minigame": {
-      "name": "Task.Minigame.name",
+      "name": "ミニゲーム",
       "help": ""
     },
     "PrivateQuarters": {
-      "name": "Task.PrivateQuarters.name",
+      "name": "交流宿舎",
       "help": "Task.PrivateQuarters.help"
     },
     "OpsiGeneral": {
@@ -203,60 +203,60 @@
       "help": ""
     },
     "OpsiAshBeacon": {
-      "name": "META Battles",
+      "name": "META戦",
       "help": ""
     },
     "OpsiAshAssist": {
-      "name": "META Assists",
+      "name": "META救援",
       "help": ""
     },
     "OpsiExplore": {
-      "name": "OpSi Explore",
+      "name": "月次探索",
       "help": ""
     },
     "OpsiShop": {
-      "name": "OpSi Shop",
+      "name": "港補給",
       "help": ""
     },
     "OpsiVoucher": {
-      "name": "OpSi Voucher",
+      "name": "セイレーン作戦ショップ",
       "help": ""
     },
     "OpsiDaily": {
-      "name": "OpSi Daily",
+      "name": "セイレーン作戦デイリー",
       "help": ""
     },
     "OpsiObscure": {
-      "name": "Obscure Zones",
+      "name": "秘密海域",
       "help": ""
     },
     "OpsiAbyssal": {
-      "name": "Abyssal Zones",
+      "name": "異常海域",
       "help": ""
     },
     "OpsiArchive": {
-      "name": "Archive Zones",
+      "name": "秘密情報座標",
       "help": "Clear archive zones. Archive zones are AP free.\nThe following must be satisfied:\n- OpSi story must be complete\n- Task OpSi Explore enabled or consuming 5000 oil for special radar in OpSi voucher shop"
     },
     "OpsiStronghold": {
-      "name": "Siren Strongholds",
+      "name": "セイレーン要塞",
       "help": ""
     },
     "OpsiMonthBoss": {
-      "name": "Monthly Boss",
-      "help": "To clear (easy/difficult) monthly bosses, the following conditions must be met to use this function:\n- Clear the main task of the big world\n- Enable the Great World Land Reclamation Mission or use the Battle Information Recorder (5000 oil props)\nIf the easy difficulty fails, the attack will be repeated according to the submarine settings; if the difficult difficulty fails, the mission will be terminated directly"
+      "name": "アビータ戦",
+      "help": "月次ボス（ノーマル/ハード）を攻略するには、この機能を使うための以下の条件を満たす必要がある:\n- セイレーン作戦のメイン任務をクリアする\n- セイレーン作戦の開拓任務を有効にするか、セイレーン海域情報（燃料5000を消費するアイテム）を使う\nノーマルで失敗した場合は潜水艦の設定に従って攻撃を繰り返し、ハードで失敗した場合は任務を直ちに終了する"
     },
     "OpsiMeowfficerFarming": {
-      "name": "Meowfficer Farming",
+      "name": "オフニャ周回",
       "help": ""
     },
     "OpsiHazard1Leveling": {
-      "name": "CL1 Leveling",
+      "name": "侵攻レベル1レベリング",
       "help": ""
     },
     "OpsiCrossMonth": {
-      "name": "Cross Month Daily",
-      "help": "ALAS will enter OpSi 10min before OpSi reset, wait until OpSi reset but not exit OpSi. Then do the daily, obscure, abyssal and meowfficer farming to get extra gold plates. When running dailies, settings in task \"OpSiDaily\" are used, the rest function are the same.\nIMPORTANT: Please do not touch the game while ALAS is waiting for OpSi reset."
+      "name": "月跨ぎデイリー",
+      "help": "ALASはセイレーン作戦のリセット10分前にセイレーン作戦へ入り、リセットまで待機するがセイレーン作戦からは出ない。その後、デイリー、秘密海域、異常海域、オフニャ周回を行い、金パーツを追加で獲得する。デイリーの実行時はタスク「セイレーン作戦デイリー」の設定が使われ、それ以外の機能もそれぞれ対応するタスクの設定が使われる。\n重要: ALASがセイレーン作戦のリセットを待機している間は、ゲームに触らないこと"
     },
     "IslandGeneral": {
       "name": "離島共通設定",
@@ -299,7 +299,7 @@
       "help": ""
     },
     "EventStory": {
-      "name": "Event Story",
+      "name": "イベントストーリー",
       "help": ""
     },
     "IslandProductionPlanner": {
@@ -315,40 +315,40 @@
       "help": ""
     },
     "GameManager": {
-      "name": "Game Manager(WIP)",
+      "name": "ゲームマネージャー（未完成）",
       "help": ""
     }
   },
   "Scheduler": {
     "_info": {
-      "name": "Scheduler._info.name",
+      "name": "スケジューラ",
       "help": "Scheduler._info.help"
     },
     "Enable": {
-      "name": "Scheduler.Enable.name",
-      "help": "Scheduler.Enable.help",
+      "name": "タスクを有効化",
+      "help": "このタスクをスケジューラに追加する。\n委託、科学研究、報酬のタスクは強制的に有効になる",
       "True": "True",
       "False": "False"
     },
     "NextRun": {
-      "name": "Scheduler.NextRun.name",
-      "help": "Scheduler.NextRun.help"
+      "name": "次回実行日時",
+      "help": "タスク完了後に自動で更新され、次回の実行予定を設定する。通常は手動で変更しない\nただし、テキスト欄を空にすると即時実行させることができる"
     },
     "Command": {
-      "name": "Scheduler.Command.name",
+      "name": "内部タスク名",
       "help": "Scheduler.Command.help"
     },
     "SuccessInterval": {
-      "name": "Scheduler.SuccessInterval.name",
-      "help": "Scheduler.SuccessInterval.help"
+      "name": "成功後の間隔",
+      "help": "成功後、次回の実行をX分遅らせる"
     },
     "FailureInterval": {
-      "name": "Scheduler.FailureInterval.name",
-      "help": "Scheduler.FailureInterval.help"
+      "name": "失敗後の間隔",
+      "help": "失敗後、次回の実行をX分遅らせる"
     },
     "ServerUpdate": {
-      "name": "Scheduler.ServerUpdate.name",
-      "help": "Scheduler.ServerUpdate.help"
+      "name": "サーバー更新時刻",
+      "help": "このタスクの次回実行の基準となるサーバー更新時刻の一覧。タイムゾーンは自動で変換されるため、通常は変更する必要はない"
     }
   },
   "Emulator": {
@@ -576,25 +576,25 @@
   },
   "DropRecord": {
     "_info": {
-      "name": "DropRecord._info.name",
+      "name": "ドロップ記録設定",
       "help": "DropRecord._info.help"
     },
     "SaveFolder": {
-      "name": "DropRecord.SaveFolder.name",
+      "name": "ドロップ保存フォルダ",
       "help": "DropRecord.SaveFolder.help"
     },
     "AzurStatsID": {
-      "name": "DropRecord.AzurStatsID.name",
-      "help": "DropRecord.AzurStatsID.help"
+      "name": "AzurStat ID",
+      "help": "<https://azur-stats.lyoko.io> へのアップロードの識別に使用する。IDはランダムな文字で構成され、いつでも変更できる"
     },
     "API": {
-      "name": "DropRecord.API.name",
-      "help": "DropRecord.API.help",
+      "name": "アップロードAPI",
+      "help": "CNサーバーのユーザーがAzurStatに接続できない場合は、「リバースプロキシ」の使用を推奨する",
       "default": "default",
       "cn_gz_reverse_proxy": "cn_gz_reverse_proxy"
     },
     "ResearchRecord": {
-      "name": "DropRecord.ResearchRecord.name",
+      "name": "科学研究記録",
       "help": "DropRecord.ResearchRecord.help",
       "do_not": "do_not",
       "save": "save",
@@ -602,7 +602,7 @@
       "save_and_upload": "save_and_upload"
     },
     "CommissionRecord": {
-      "name": "DropRecord.CommissionRecord.name",
+      "name": "委託記録",
       "help": "DropRecord.CommissionRecord.help",
       "do_not": "do_not",
       "save": "save",
@@ -610,13 +610,13 @@
       "save_and_upload": "save_and_upload"
     },
     "CombatRecord": {
-      "name": "DropRecord.CombatRecord.name",
+      "name": "戦闘記録",
       "help": "DropRecord.CombatRecord.help",
       "do_not": "do_not",
       "save": "save"
     },
     "OpsiRecord": {
-      "name": "DropRecord.OpsiRecord.name",
+      "name": "セイレーン作戦記録",
       "help": "DropRecord.OpsiRecord.help",
       "do_not": "do_not",
       "save": "save",
@@ -624,13 +624,13 @@
       "save_and_upload": "save_and_upload"
     },
     "MeowfficerBuy": {
-      "name": "DropRecord.MeowfficerBuy.name",
+      "name": "オフニャ購入",
       "help": "DropRecord.MeowfficerBuy.help",
       "do_not": "do_not",
       "save": "save"
     },
     "MeowfficerTalent": {
-      "name": "DropRecord.MeowfficerTalent.name",
+      "name": "オフニャのタレント",
       "help": "DropRecord.MeowfficerTalent.help",
       "do_not": "do_not",
       "save": "save",
@@ -640,12 +640,12 @@
   },
   "Retirement": {
     "_info": {
-      "name": "Retirement._info.name",
+      "name": "退役設定",
       "help": "Retirement._info.help"
     },
     "RetireMode": {
-      "name": "Retirement.RetireMode.name",
-      "help": "Retirement.RetireMode.help",
+      "name": "退役モード",
+      "help": "モードが一括退役の場合、ゲーム内の退役設定が適用される\nモードが強化で、強化できない場合はデフォルトで一括退役に切り替わる",
       "one_click_retire": "one_click_retire",
       "enhance": "enhance",
       "old_retire": "old_retire"
@@ -653,59 +653,59 @@
   },
   "OneClickRetire": {
     "_info": {
-      "name": "OneClickRetire._info.name",
-      "help": "OneClickRetire._info.help"
+      "name": "ワンクリック退役設定",
+      "help": "「ワンクリック退役」にのみ適用される"
     },
     "KeepLimitBreak": {
-      "name": "OneClickRetire.KeepLimitBreak.name",
-      "help": "OneClickRetire.KeepLimitBreak.help",
+      "name": "限界突破完了した同名艦を保持",
+      "help": "限界突破が完了していない同名艦を複数所持している場合、そのコピーをどう扱うかを決める\nワンクリック退役で艦を退役できない場合は、「保持しない」に設定すること",
       "keep_limit_break": "keep_limit_break",
       "do_not_keep": "do_not_keep"
     }
   },
   "Enhance": {
     "_info": {
-      "name": "Enhance._info.name",
-      "help": "Enhance._info.help"
+      "name": "強化設定",
+      "help": "「強化」の場合にのみ適用される"
     },
     "ShipToEnhance": {
-      "name": "Enhance.ShipToEnhance.name",
+      "name": "強化する艦",
       "help": "Enhance.ShipToEnhance.help",
       "all": "all",
       "favourite": "favourite"
     },
     "Filter": {
-      "name": "Enhance.Filter.name",
-      "help": "Enhance.Filter.help"
+      "name": "強化の艦種フィルター",
+      "help": "\"cv > bb > ...\" の形式。艦種を \"?\" に置き換えると、Alasがランダムに艦種を選ぶ\n艦種フィルターを無効にするには、空白文字を1つ以上入力すること"
     },
     "CheckPerCategory": {
-      "name": "Enhance.CheckPerCategory.name",
-      "help": "Enhance.CheckPerCategory.help"
+      "name": "強化でカテゴリごとに確認する数",
+      "help": "次のカテゴリへ進む前に、カテゴリごとに確認する艦の数を制限する\n適切な強化素材は、強化できない状態（出撃中またはステータス最大）に達するまで連続で確認され、その時点でこのセッションではこの数が1減る\n現役艦隊に最大レベル未満の艦がいる場合は3以上を推奨する。それ以外では2以下で十分なことが多い"
     }
   },
   "OldRetire": {
     "_info": {
-      "name": "OldRetire._info.name",
-      "help": "OldRetire._info.help"
+      "name": "旧式退役設定",
+      "help": "「旧式退役」にのみ適用される\n旧式退役はレアリティ基準のため、ブリも退役させる点に注意すること"
     },
     "N": {
-      "name": "OldRetire.N.name",
+      "name": "ノーマルを退役",
       "help": "OldRetire.N.help"
     },
     "R": {
-      "name": "OldRetire.R.name",
+      "name": "レアを退役",
       "help": "OldRetire.R.help"
     },
     "SR": {
-      "name": "OldRetire.SR.name",
+      "name": "エリートを退役",
       "help": "OldRetire.SR.help"
     },
     "SSR": {
-      "name": "OldRetire.SSR.name",
+      "name": "スーパーレアを退役",
       "help": "OldRetire.SSR.help"
     },
     "RetireAmount": {
-      "name": "OldRetire.RetireAmount.name",
+      "name": "退役数",
       "help": "OldRetire.RetireAmount.help",
       "retire_all": "retire_all",
       "retire_10": "retire_10"
@@ -713,17 +713,17 @@
   },
   "Campaign": {
     "_info": {
-      "name": "Campaign._info.name",
+      "name": "海域設定",
       "help": "Campaign._info.help"
     },
     "Name": {
-      "name": "Campaign.Name.name",
+      "name": "海域名",
       "help": ""
     },
     "Event": {
-      "name": "Campaign.Event.name",
-      "help": "Campaign.Event.help",
-      "campaign_main": "campaign_main",
+      "name": "イベント名",
+      "help": "最新のイベントを自動で選択する",
+      "campaign_main": "メイン海域",
       "coalition_20230323": "星霜海嵐",
       "coalition_20240627": "リトル学園へようこそ",
       "coalition_20250626": "ネオンシティの探索者",
@@ -886,48 +886,48 @@
       "war_archives_20251023_cn": "檔案 テンペスタと自由群島"
     },
     "Mode": {
-      "name": "Campaign.Mode.name",
-      "help": "Campaign.Mode.help",
-      "normal": "normal",
-      "hard": "hard"
+      "name": "海域モード",
+      "help": "メイン海域周回でのみ設定可能",
+      "normal": "ノーマル",
+      "hard": "ハード"
     },
     "UseClearMode": {
-      "name": "Campaign.UseClearMode.name",
+      "name": "周回モードを使用",
       "help": "Campaign.UseClearMode.help"
     },
     "UseFleetLock": {
-      "name": "Campaign.UseFleetLock.name",
+      "name": "編成ロックを使用",
       "help": "Campaign.UseFleetLock.help"
     },
     "UseAutoSearch": {
-      "name": "Campaign.UseAutoSearch.name",
+      "name": "自律捜索を使用",
       "help": "Campaign.UseAutoSearch.help"
     },
     "Use2xBook": {
-      "name": "Campaign.Use2xBook.name",
-      "help": "Campaign.Use2xBook.help"
+      "name": "高効率作戦計画書を使用",
+      "help": "燃料消費は2倍になるが、経験値とドロップも2倍になる"
     },
     "AmbushEvade": {
-      "name": "Campaign.AmbushEvade.name",
+      "name": "伏撃回避",
       "help": "Campaign.AmbushEvade.help"
     }
   },
   "StopCondition": {
     "_info": {
-      "name": "StopCondition._info.name",
-      "help": "StopCondition._info.help"
+      "name": "停止条件設定",
+      "help": "以下のいずれかの条件を満たすと、現在のタスクを停止する"
     },
     "OilLimit": {
-      "name": "StopCondition.OilLimit.name",
-      "help": "StopCondition.OilLimit.help"
+      "name": "燃料を X 以上に維持",
+      "help": "燃料がこの値を下回っている場合、現在のタスクを延期する"
     },
     "RunCount": {
-      "name": "StopCondition.RunCount.name",
-      "help": "StopCondition.RunCount.help"
+      "name": "海域の実行回数 X 回",
+      "help": "完了するたびに自動で1減り、0になると現在のタスクを停止する。0で保存すると、別の停止条件を満たすまで無制限に実行する"
     },
     "MapAchievement": {
-      "name": "StopCondition.MapAchievement.name",
-      "help": "StopCondition.MapAchievement.help",
+      "name": "ステージ達成度",
+      "help": "ステージが100%クリア、3つ星、安全海域、または3つ星未達成の安全海域に達したら現在のタスクを停止する。停止しない設定の場合は達成条件を問わず、別の停止条件を満たすまでループする",
       "non_stop": "non_stop",
       "100_percent_clear": "100_percent_clear",
       "map_3_stars": "map_3_stars",
@@ -935,25 +935,25 @@
       "threat_safe_without_3_stars": "threat_safe_without_3_stars"
     },
     "StageIncrease": {
-      "name": "StopCondition.StageIncrease.name",
-      "help": "StopCondition.StageIncrease.help"
+      "name": "連続攻略を有効化",
+      "help": "100%クリアに適している。関係する全ステージについて、十分な艦隊の強さとステージの属性制限を満たす必要がある\n1-1～15-4、A1～A3、B1～B3、C1～C3、D1～D3、T1～T6、SP1～SP4"
     },
     "GetNewShip": {
-      "name": "StopCondition.GetNewShip.name",
-      "help": "StopCondition.GetNewShip.help"
+      "name": "新規艦の入手",
+      "help": "新規艦を入手したことが検出されたら現在のタスクを停止する"
     },
     "ReachLevel": {
-      "name": "StopCondition.ReachLevel.name",
-      "help": "StopCondition.ReachLevel.help"
+      "name": "レベル X に到達",
+      "help": "レベルX未満の艦がレベルXに到達したら現在のタスクを停止する。0で保存するとレベルに制限なし"
     }
   },
   "Fleet": {
     "_info": {
-      "name": "Fleet._info.name",
-      "help": "Fleet._info.help"
+      "name": "艦隊設定",
+      "help": "第1艦隊＝道中艦隊、第2艦隊＝ボス艦隊"
     },
     "Fleet1": {
-      "name": "Fleet.Fleet1.name",
+      "name": "第1艦隊の番号",
       "help": "Fleet.Fleet1.help",
       "1": "1",
       "2": "2",
@@ -963,31 +963,31 @@
       "6": "6"
     },
     "Fleet1Formation": {
-      "name": "Fleet.Fleet1Formation.name",
+      "name": "第1艦隊の陣形",
       "help": "Fleet.Fleet1Formation.help",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond"
+      "line_ahead": "単縦陣",
+      "double_line": "複縦陣",
+      "diamond": "輪形陣"
     },
     "Fleet1Mode": {
-      "name": "Fleet.Fleet1Mode.name",
+      "name": "第1艦隊のモード",
       "help": "Fleet.Fleet1Mode.help",
-      "combat_auto": "combat_auto",
-      "combat_manual": "combat_manual",
-      "stand_still_in_the_middle": "stand_still_in_the_middle",
-      "hide_in_bottom_left": "hide_in_bottom_left",
-      "hide_in_upper_left": "hide_in_upper_left"
+      "combat_auto": "自律戦闘",
+      "combat_manual": "手動操作",
+      "stand_still_in_the_middle": "中央で静止",
+      "hide_in_bottom_left": "左下に隠れる",
+      "hide_in_upper_left": "左上に隠れる"
     },
     "Fleet1Step": {
-      "name": "Fleet.Fleet1Step.name",
-      "help": "Fleet.Fleet1Step.help",
+      "name": "第1艦隊のステップ数",
+      "help": "未攻略海域での移動マス数を設定値に制限する",
       "2": "2",
       "3": "3",
       "4": "4",
       "5": "5"
     },
     "Fleet2": {
-      "name": "Fleet.Fleet2.name",
+      "name": "第2艦隊の番号",
       "help": "Fleet.Fleet2.help",
       "0": "0",
       "1": "1",
@@ -998,53 +998,53 @@
       "6": "6"
     },
     "Fleet2Formation": {
-      "name": "Fleet.Fleet2Formation.name",
+      "name": "第2艦隊の陣形",
       "help": "Fleet.Fleet2Formation.help",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond"
+      "line_ahead": "単縦陣",
+      "double_line": "複縦陣",
+      "diamond": "輪形陣"
     },
     "Fleet2Mode": {
-      "name": "Fleet.Fleet2Mode.name",
+      "name": "第2艦隊のモード",
       "help": "Fleet.Fleet2Mode.help",
-      "combat_auto": "combat_auto",
-      "combat_manual": "combat_manual",
-      "stand_still_in_the_middle": "stand_still_in_the_middle",
-      "hide_in_bottom_left": "hide_in_bottom_left",
-      "hide_in_upper_left": "hide_in_upper_left"
+      "combat_auto": "自律戦闘",
+      "combat_manual": "手動操作",
+      "stand_still_in_the_middle": "中央で静止",
+      "hide_in_bottom_left": "左下に隠れる",
+      "hide_in_upper_left": "左上に隠れる"
     },
     "Fleet2Step": {
-      "name": "Fleet.Fleet2Step.name",
-      "help": "Fleet.Fleet2Step.help",
+      "name": "第2艦隊のステップ数",
+      "help": "未攻略海域での移動マス数を設定値に制限する",
       "2": "2",
       "3": "3",
       "4": "4",
       "5": "5"
     },
     "FleetOrder": {
-      "name": "Fleet.FleetOrder.name",
-      "help": "Fleet.FleetOrder.help",
-      "fleet1_mob_fleet2_boss": "fleet1_mob_fleet2_boss",
-      "fleet1_boss_fleet2_mob": "fleet1_boss_fleet2_mob",
-      "fleet1_all_fleet2_standby": "fleet1_all_fleet2_standby",
-      "fleet1_standby_fleet2_all": "fleet1_standby_fleet2_all"
+      "name": "艦隊の役割分担",
+      "help": "自律捜索オフ時、Alasは？マスと弾薬を回収する\n自律捜索オフ時かつ戦闘回数が4回以下の場合、「第1艦隊が全処理、第2艦隊が待機」を強制的に使用する",
+      "fleet1_mob_fleet2_boss": "第1艦隊が道中、第2艦隊がボス",
+      "fleet1_boss_fleet2_mob": "第1艦隊がボス、第2艦隊が道中",
+      "fleet1_all_fleet2_standby": "第1艦隊が全て担当、第2艦隊が待機",
+      "fleet1_standby_fleet2_all": "第1艦隊が待機、第2艦隊が全て担当"
     }
   },
   "Submarine": {
     "_info": {
-      "name": "Submarine._info.name",
+      "name": "潜水艦設定",
       "help": "Submarine._info.help"
     },
     "Fleet": {
-      "name": "Submarine.Fleet.name",
+      "name": "潜水艦隊番号",
       "help": "Submarine.Fleet.help",
       "0": "0",
       "1": "1",
       "2": "2"
     },
     "Mode": {
-      "name": "Submarine.Mode.name",
-      "help": "Submarine.Mode.help",
+      "name": "潜水艦モード",
+      "help": "自律捜索が無効な場合にのみ有効。注意: 「狩猟とボス」は「狩猟のみ」と「ボスのみ」の混合であり、道中では狩猟を行い、ボス戦では可能であれば潜水艦を呼び出す\n注意: ボスノードで潜水艦を呼び出すにはデフォルトの戦闘UIテーマが必要であり、そうでない場合は呼び出されない",
       "do_not_use": "do_not_use",
       "hunt_only": "hunt_only",
       "boss_only": "boss_only",
@@ -1052,14 +1052,14 @@
       "every_combat": "every_combat"
     },
     "AutoSearchMode": {
-      "name": "Submarine.AutoSearchMode.name",
-      "help": "Submarine.AutoSearchMode.help",
+      "name": "自律捜索時の潜水艦の役割",
+      "help": "自律探索の場合にのみ有効",
       "sub_standby": "sub_standby",
       "sub_auto_call": "sub_auto_call"
     },
     "DistanceToBoss": {
-      "name": "Submarine.DistanceToBoss.name",
-      "help": "Submarine.DistanceToBoss.help",
+      "name": "ボス戦前に潜水艦をボスの近くへ移動",
+      "help": "「潜水艦モード」が「ボスのみ」または「狩猟とボス」の場合にのみ有効\n「ボスまでXマス」を選択する場合は、潜水艦の狩猟範囲がボスをカバーできることを確認すること。距離はマンハッタン距離で計算される。「外洋支援を使う」を選択する場合は、そのスキルを持つ潜水艦（U-522、ダ・ヴィンチなど）が必要",
       "to_boss_position": "to_boss_position",
       "1_grid_to_boss": "1_grid_to_boss",
       "2_grid_to_boss": "2_grid_to_boss",
@@ -1068,117 +1068,117 @@
   },
   "Emotion": {
     "_info": {
-      "name": "Emotion._info.name",
-      "help": "Emotion._info.help"
+      "name": "コンディション設定",
+      "help": "これらの設定を有効にするには、「コンディション消費の計算」と「コンディション低下警告を無視」の少なくとも一方、または両方を使う必要がある"
     },
     "Mode": {
-      "name": "Emotion.Mode.name",
+      "name": "コンディション設定",
       "help": "Emotion.Mode.help",
       "calculate": "calculate",
       "ignore": "ignore",
       "calculate_ignore": "calculate_ignore"
     },
     "Fleet1Value": {
-      "name": "Emotion.Fleet1Value.name",
+      "name": "第1艦隊 コンディション値",
       "help": "Emotion.Fleet1Value.help"
     },
     "Fleet1Record": {
-      "name": "Emotion.Fleet1Record.name",
+      "name": "第1艦隊 コンディション記録時刻",
       "help": "Emotion.Fleet1Record.help"
     },
     "Fleet1Control": {
-      "name": "Emotion.Fleet1Control.name",
-      "help": "Emotion.Fleet1Control.help",
+      "name": "第1艦隊 コンディション管理",
+      "help": "管理を維持するための措置を取る。すなわち、海域で回復を待つ、または待機中に実行できる他のタスクがある場合は現在のタスクを停止する",
       "keep_exp_bonus": "keep_exp_bonus",
       "prevent_green_face": "prevent_green_face",
       "prevent_yellow_face": "prevent_yellow_face",
       "prevent_red_face": "prevent_red_face"
     },
     "Fleet1Recover": {
-      "name": "Emotion.Fleet1Recover.name",
-      "help": "Emotion.Fleet1Recover.help",
+      "name": "第1艦隊 コンディション回復場所",
+      "help": "コンディションを正確に計算できるよう、実態に合わせて設定すること",
       "not_in_dormitory": "not_in_dormitory",
       "dormitory_floor_1": "dormitory_floor_1",
       "dormitory_floor_2": "dormitory_floor_2"
     },
     "Fleet1Oath": {
-      "name": "Emotion.Fleet1Oath.name",
-      "help": "Emotion.Fleet1Oath.help"
+      "name": "第1艦隊 全員ケッコン済み (+10/h)",
+      "help": "ケッコンによるコンディション回復 +10/時 を計算に含める"
     },
     "Fleet2Value": {
-      "name": "Emotion.Fleet2Value.name",
+      "name": "第2艦隊 コンディション値",
       "help": "Emotion.Fleet2Value.help"
     },
     "Fleet2Record": {
-      "name": "Emotion.Fleet2Record.name",
+      "name": "第2艦隊 コンディション記録時刻",
       "help": "Emotion.Fleet2Record.help"
     },
     "Fleet2Control": {
-      "name": "Emotion.Fleet2Control.name",
-      "help": "Emotion.Fleet2Control.help",
+      "name": "第2艦隊 コンディション管理",
+      "help": "管理を維持するための措置を取る。すなわち、海域で回復を待つ、または待機中に実行できる他のタスクがある場合は現在のタスクを停止する",
       "keep_exp_bonus": "keep_exp_bonus",
       "prevent_green_face": "prevent_green_face",
       "prevent_yellow_face": "prevent_yellow_face",
       "prevent_red_face": "prevent_red_face"
     },
     "Fleet2Recover": {
-      "name": "Emotion.Fleet2Recover.name",
+      "name": "第2艦隊 コンディション回復場所",
       "help": "Emotion.Fleet2Recover.help",
       "not_in_dormitory": "not_in_dormitory",
       "dormitory_floor_1": "dormitory_floor_1",
       "dormitory_floor_2": "dormitory_floor_2"
     },
     "Fleet2Oath": {
-      "name": "Emotion.Fleet2Oath.name",
-      "help": "Emotion.Fleet2Oath.help"
+      "name": "第2艦隊 全員ケッコン済み (+10/h)",
+      "help": "ケッコンによるコンディション回復 +10/時 を計算に含める"
     }
   },
   "HpControl": {
     "_info": {
-      "name": "HpControl._info.name",
-      "help": "HpControl._info.help"
+      "name": "HP管理設定",
+      "help": "艦隊ロックが無効な場合にのみ有効"
     },
     "UseHpBalance": {
-      "name": "HpControl.UseHpBalance.name",
-      "help": "HpControl.UseHpBalance.help"
+      "name": "HPバランスを使う",
+      "help": "前衛艦全体のHPを監視し、必要に応じて配置を変更する"
     },
     "UseEmergencyRepair": {
-      "name": "HpControl.UseEmergencyRepair.name",
+      "name": "応急修理を使う",
       "help": "HpControl.UseEmergencyRepair.help"
     },
     "UseLowHpRetreat": {
-      "name": "HpControl.UseLowHpRetreat.name",
+      "name": "低HP撤退を使う",
       "help": "HpControl.UseLowHpRetreat.help"
     },
     "HpBalanceThreshold": {
-      "name": "HpControl.HpBalanceThreshold.name",
-      "help": "HpControl.HpBalanceThreshold.help"
+      "name": "HPバランスのしきい値",
+      "help": "HP量の差がこのしきい値より大きいことが判明したら、Alasは艦の配置を変更する"
     },
     "HpBalanceWeight": {
-      "name": "HpControl.HpBalanceWeight.name",
-      "help": "HpControl.HpBalanceWeight.help"
+      "name": "HPバランスの重み",
+      "help": "AlasがHP量を正確に監視するのに役立つ\n艦隊データを例示された順序「一番前、中央、一番後ろ」で入力すること --> \"6000, 3000, 4000\"（引用符なし）"
     },
     "RepairUseSingleThreshold": {
-      "name": "HpControl.RepairUseSingleThreshold.name",
-      "help": "HpControl.RepairUseSingleThreshold.help"
+      "name": "単体応急修理の使用しきい値",
+      "help": "いずれか1隻のHPがこのしきい値を下回ったら、応急修理を1個使う"
     },
     "RepairUseMultiThreshold": {
-      "name": "HpControl.RepairUseMultiThreshold.name",
-      "help": "HpControl.RepairUseMultiThreshold.help"
+      "name": "複数応急修理の使用しきい値",
+      "help": "前衛または主力の合計HP量がこのしきい値を下回ったら、応急修理をすべて使う"
     },
     "LowHpRetreatThreshold": {
-      "name": "HpControl.LowHpRetreatThreshold.name",
-      "help": "HpControl.LowHpRetreatThreshold.help"
+      "name": "低HP撤退のしきい値",
+      "help": "前衛または主力の合計HP量がこのしきい値を下回ったら撤退する"
     }
   },
   "EnemyPriority": {
     "_info": {
-      "name": "EnemyPriority._info.name",
-      "help": "EnemyPriority._info.help"
+      "name": "敵の優先度",
+      "help": "戦いたい敵の優先度をカスタマイズする"
     },
     "EnemyScaleBalanceWeight": {
-      "name": "EnemyPriority.EnemyScaleBalanceWeight.name",
-      "help": "EnemyPriority.EnemyScaleBalanceWeight.help",
+      "name": "敵の優先度",
+      "help": "まずボスへ通じる道の敵を片付け、その後、優先度に従って他の敵を片付ける",
       "default_mode": "default_mode",
       "S3_enemy_first": "S3_enemy_first",
       "S1_enemy_first": "S1_enemy_first"
@@ -1186,32 +1186,32 @@
   },
   "C11AffinityFarming": {
     "_info": {
-      "name": "C11AffinityFarming._info.name",
-      "help": "C11AffinityFarming._info.help"
+      "name": "1-1 好感度稼ぎ設定",
+      "help": "突入後、マス間を繰り返し移動して伏撃エンカウントを発生させる"
     },
     "RunCount": {
-      "name": "C11AffinityFarming.RunCount.name",
-      "help": "C11AffinityFarming.RunCount.help"
+      "name": "エンカウント回数",
+      "help": "撤退して繰り返すまでのエンカウント回数。32回以上を推奨"
     }
   },
   "C72MysteryFarming": {
     "_info": {
-      "name": "C72MysteryFarming._info.name",
-      "help": "C72MysteryFarming._info.help"
+      "name": "7-2 ？マス稼ぎ設定",
+      "help": "最小の戦闘回数で全ての？マスを取得して撤退し、繰り返す"
     },
     "StepOnA3": {
-      "name": "C72MysteryFarming.StepOnA3.name",
-      "help": "C72MysteryFarming.StepOnA3.help"
+      "name": "A3を踏む",
+      "help": "A2の？マスが塞がれるのを効果的に防ぐ"
     }
   },
   "C122MediumLeveling": {
     "_info": {
-      "name": "C122MediumLeveling._info.name",
-      "help": "C122MediumLeveling._info.help"
+      "name": "12-2 中型レベリング設定",
+      "help": "12-2で低戦力の艦隊でレベリングし、大型以外の敵を全て倒して撤退する\n艦隊の戦力を下げて経験値/燃料効率を上げる"
     },
     "LargeEnemyTolerance": {
-      "name": "C122MediumLeveling.LargeEnemyTolerance.name",
-      "help": "C122MediumLeveling.LargeEnemyTolerance.help",
+      "name": "大型敵との戦闘許容回数",
+      "help": "撤退するまでに許可される大型敵との戦闘回数",
       "0": "0",
       "1": "1",
       "2": "2",
@@ -1220,27 +1220,27 @@
   },
   "C124LargeLeveling": {
     "_info": {
-      "name": "C124LargeLeveling._info.name",
-      "help": "C124LargeLeveling._info.help"
+      "name": "12-4 大型レベリング設定",
+      "help": "12-4で高戦力の艦隊でレベリングし、敵を全て倒して撤退する\n大型敵を多く倒して経験値/燃料効率を上げる"
     },
     "NonLargeEnterTolerance": {
-      "name": "C124LargeLeveling.NonLargeEnterTolerance.name",
-      "help": "C124LargeLeveling.NonLargeEnterTolerance.help",
+      "name": "大型未出現時の撤退許容回数",
+      "help": "大型敵が検出されない場合、設定した戦闘回数に達したら撤退する",
       "0": "0",
       "1": "1",
       "2": "2"
     },
     "NonLargeRetreatTolerance": {
-      "name": "C124LargeLeveling.NonLargeRetreatTolerance.name",
-      "help": "C124LargeLeveling.NonLargeRetreatTolerance.help",
+      "name": "非大型敵との戦闘許容回数",
+      "help": "大型敵が残っていないことが検出された後、非大型敵との戦闘を許可する回数",
       "0": "0",
       "1": "1",
       "2": "2",
       "10": "10"
     },
     "PickupAmmo": {
-      "name": "C124LargeLeveling.PickupAmmo.name",
-      "help": "C124LargeLeveling.PickupAmmo.help",
+      "name": "弾薬補給",
+      "help": "弾薬を補給するまでの戦闘回数",
       "3": "3",
       "4": "4",
       "5": "5"
@@ -1248,115 +1248,115 @@
   },
   "GemsFarming": {
     "_info": {
-      "name": "GemsFarming._info.name",
-      "help": "GemsFarming._info.help"
+      "name": "緊急委託周回設定",
+      "help": "警告: このタスクでは少量のダイヤを入手できるが、効率的なダイヤの稼ぎ方ではない。\nアズールレーンを始めたばかりのプレイヤーは、無凸や低燃費を過信しがちで、キャラクターの育成を軽視しやすい。\nこの機能を動かしても充実感が得られるだけで、実際にはアカウントはほとんど進展しない。\nこのタスクの主な目的は、編成が整ったプレイヤーが追加のキューブを入手することにある。ダイヤは副産物として冷静に扱うこと。\n\n第1艦隊は無凸の正規空母/軽空母1隻と無凸の前衛1隻で構成し、第2艦隊はニュージャージーや信濃のような支援艦で構成して艦隊外からの戦闘支援を行う想定。\n緊急委託の出現メカニズム/確率については <https://bbs.nga.cn/read.php?tid=27134956> を参照（簡体字中国語）"
     },
     "ChangeFlagship": {
-      "name": "GemsFarming.ChangeFlagship.name",
-      "help": "GemsFarming.ChangeFlagship.help",
+      "name": "旗艦を変更",
+      "help": "旗艦のレベルが32以上、または旗艦か前衛のどちらかのコンディションが尽きた場合に旗艦を変更する。変更しない場合、艦隊はコンディション低下の警告を無視して戦闘を続行する。\n現在の旗艦がレベル32以上になったら、レベル1〜31の新しいコモン空母/軽空母に交代させる。なお、交代した旗艦は退役させる。レベル2以上のコモン空母/軽空母は全て対象とみなされる。対象でない自分の艦船は必ずロックしておくこと\n\n旗艦の交代時、現在の装備構成を記録して旗艦の装備を引き継ぐ\n装備が入っているスロットのみ引き継ぐ。空母/軽空母の指定が設定されている場合は全5スロットを引き継ぎ、そうでない場合は設備スロットのみ引き継ぐ",
       "ship": "ship",
       "ship_equip": "ship_equip"
     },
     "CommonCV": {
-      "name": "GemsFarming.CommonCV.name",
+      "name": "旗艦のコモン空母/軽空母の指定",
       "help": "GemsFarming.CommonCV.help",
-      "any": "any",
+      "any": "任意",
       "langley": "ラングレー",
       "bogue": "ボーグ",
       "ranger": "レンジャー",
       "hermes": "ハーミーズ"
     },
     "ChangeVanguard": {
-      "name": "GemsFarming.ChangeVanguard.name",
-      "help": "GemsFarming.ChangeVanguard.help",
+      "name": "前衛を変更",
+      "help": "旗艦か前衛のコンディションが尽きた場合に前衛を変更する。変更しない場合、艦隊はコンディション低下の警告を無視して戦闘を続行する。\n現在の旗艦がレベル32以上になったら、ユニオンまたは鉄血のレベル100（70）の新しいコモン前衛に交代させる（レベル100に到達できるのは中国版プレイヤーの無凸艦のみ）",
       "disabled": "disabled",
       "ship": "ship",
       "ship_equip": "ship_equip"
     },
     "CommonDD": {
-      "name": "GemsFarming.CommonDD.name",
+      "name": "前衛のコモン駆逐艦の指定",
       "help": "GemsFarming.CommonDD.help",
-      "any": "GemsFarming.CommonDD.any",
-      "favourite": "GemsFarming.CommonDD.favourite",
+      "any": "任意",
+      "favourite": "お気に入りのみ",
       "aulick_or_foote": "オーリックまたはフート",
       "cassin_or_downes": "カッシンまたはダウンズ",
       "z20_or_z21": "Z20またはZ21"
     },
     "CommissionLimit": {
-      "name": "GemsFarming.CommissionLimit.name",
-      "help": "GemsFarming.CommissionLimit.help"
+      "name": "緊急委託の過剰発生を防ぐ",
+      "help": "7x24で稼働させる際、緊急委託が大量に発生してデイリー委託を完了できなくなるのを防ぐ。委託フィルターでは短時間・高収益のみを選択することを推奨"
     }
   },
   "EquipmentCode": {
     "_info": {
-      "name": "EquipmentCode._info.name",
+      "name": "装備コード",
       "help": "EquipmentCode._info.help"
     },
     "ExportToConfig": {
-      "name": "EquipmentCode.ExportToConfig.name",
-      "help": "EquipmentCode.ExportToConfig.help"
+      "name": "設定にエクスポート",
+      "help": "対応するキーに値がない場合のみエクスポートする。後で更新を促すには、該当の行を削除すること"
     },
     "Config": {
-      "name": "EquipmentCode.Config.name",
-      "help": "EquipmentCode.Config.help"
+      "name": "装備コード設定",
+      "help": "形式はyaml"
     }
   },
   "EventGeneral": {
     "_info": {
-      "name": "EventGeneral._info.name",
+      "name": "イベント全般設定",
       "help": "EventGeneral._info.help"
     },
     "PtLimit": {
-      "name": "EventGeneral.PtLimit.name",
-      "help": "EventGeneral.PtLimit.help"
+      "name": "イベントPT上限",
+      "help": "累計PTが指定値に達すると、全てのイベントタスクを無効化する。0は無制限を意味する。自律探索使用時は即座に発動しない\nこれを有効にすれば、イベントタスクを全て有効にするだけでよく、実行回数を数える必要がなくなる"
     },
     "TimeLimit": {
-      "name": "EventGeneral.TimeLimit.name",
-      "help": "EventGeneral.TimeLimit.help"
+      "name": "イベント時間制限",
+      "help": "現地時刻が指定値を過ぎると、全てのイベントタスクを無効化する。'2020-01-01 00:00:00' は無制限を意味し、発動すると時刻はリセットされる\nイベント終了後にイベントタスクを無効化し忘れるのを防げる"
     }
   },
   "TaskBalancer": {
     "_info": {
-      "name": "TaskBalancer._info.name",
-      "help": "TaskBalancer._info.help"
+      "name": "タスクバランス設定",
+      "help": "イベント海域を周回する際の資金不足を防ぐ"
     },
     "Enable": {
-      "name": "TaskBalancer.Enable.name",
-      "help": "TaskBalancer.Enable.help"
+      "name": "タスクバランスを有効化",
+      "help": "有効にすると、出撃のたびに資金量をチェックする"
     },
     "CoinLimit": {
-      "name": "TaskBalancer.CoinLimit.name",
-      "help": "TaskBalancer.CoinLimit.help"
+      "name": "資金をX以上に維持",
+      "help": "資金がこの値を下回っていることが検出されたら、選択したタスクを開始する"
     },
     "TaskCall": {
-      "name": "TaskBalancer.TaskCall.name",
-      "help": "TaskBalancer.TaskCall.help",
-      "Main": "Main",
+      "name": "資金不足時にタスクXを呼び出す",
+      "help": "注意: 実行前にタスク設定を確認しておくこと。確認していないとTaskCallが機能しない場合がある",
+      "Main": "メイン海域",
       "Main2": "Main2",
       "Main3": "Main3"
     }
   },
   "EventDaily": {
     "_info": {
-      "name": "EventDaily._info.name",
+      "name": "イベントデイリー設定",
       "help": "EventDaily._info.help"
     },
     "StageFilter": {
-      "name": "EventDaily.StageFilter.name",
+      "name": "イベントデイリーステージフィルター",
       "help": "EventDaily.StageFilter.help"
     },
     "LastStage": {
-      "name": "EventDaily.LastStage.name",
-      "help": "EventDaily.LastStage.help"
+      "name": "前回のイベントデイリーステージ",
+      "help": "自動的に更新される。フィルター内の完了済みステージをスキップし、サーバーリセット時刻（00:00）にリセットされる"
     }
   },
   "Raid": {
     "_info": {
-      "name": "Raid._info.name",
+      "name": "特別演習設定",
       "help": "Raid._info.help"
     },
     "Mode": {
-      "name": "Raid.Mode.name",
+      "name": "特別演習の難易度",
       "help": "Raid.Mode.help",
       "easy": "easy",
       "normal": "normal",
@@ -1364,45 +1364,45 @@
       "ex": "ex"
     },
     "UseTicket": {
-      "name": "Raid.UseTicket.name",
+      "name": "特別戦闘券を使う",
       "help": "Raid.UseTicket.help"
     }
   },
   "RaidDaily": {
     "_info": {
-      "name": "RaidDaily._info.name",
-      "help": "RaidDaily._info.help"
+      "name": "特別演習デイリー設定",
+      "help": "特別演習のポイントは速度に比例して付与されるため、より速い貢献と報酬ラダーの上昇には手動プレイを推奨する\n貢献と上昇が遅くても問題ない場合はタスクを有効化すること\n各難易度ごとに艦隊編成を手動で行う必要がある"
     },
     "StageFilter": {
-      "name": "RaidDaily.StageFilter.name",
-      "help": "RaidDaily.StageFilter.help"
+      "name": "特別演習デイリーステージフィルター",
+      "help": "通常は変更や並べ替えの必要はないが、必要に応じて変更できる\n攻撃する回数が少ないほど燃料消費を節約できる\nEX難易度を指定すれば対応する。クリア率を上げるため潜水艦が強制的に呼び出される"
     }
   },
   "Hospital": {
     "_info": {
-      "name": "Hospital._info.name",
+      "name": "イベント設定",
       "help": "Hospital._info.help"
     },
     "UseRecommendFleet": {
-      "name": "Hospital.UseRecommendFleet.name",
-      "help": "Hospital.UseRecommendFleet.help"
+      "name": "おすすめ編成を使用",
+      "help": "オフにすると、全15ステージ分の艦隊を事前に手動で編成する必要がある"
     }
   },
   "Coalition": {
     "_info": {
-      "name": "Coalition._info.name",
-      "help": "Coalition._info.help"
+      "name": "イベント設定",
+      "help": "実行前にゲーム内で艦隊を手動で編成しておくこと"
     },
     "Mode": {
-      "name": "Coalition.Mode.name",
-      "help": "Coalition.Mode.help",
+      "name": "難易度",
+      "help": "SPはイベントデイリーSPで実行すること",
       "easy": "easy",
       "normal": "normal",
       "hard": "hard",
       "sp": "sp"
     },
     "Fleet": {
-      "name": "Coalition.Fleet.name",
+      "name": "出撃艦隊",
       "help": "Coalition.Fleet.help",
       "single": "single",
       "multi": "multi"
@@ -1410,39 +1410,39 @@
   },
   "EventShop": {
     "_info": {
-      "name": "EventShop._info.name",
+      "name": "イベントショップ設定",
       "help": "EventShop._info.help"
     },
     "UnlockSSRShip": {
-      "name": "EventShop.UnlockSSRShip.name",
+      "name": "SSR艦を解放",
       "help": "EventShop.UnlockSSRShip.help"
     },
     "BuyURShip": {
-      "name": "EventShop.BuyURShip.name",
+      "name": "UR艦をX隻購入",
       "help": "EventShop.BuyURShip.help",
       "0": "0",
       "1": "1",
       "2": "2"
     },
     "PresetFilter": {
-      "name": "EventShop.PresetFilter.name",
-      "help": "EventShop.PresetFilter.help",
+      "name": "イベントショップフィルター",
+      "help": "通常は変更する必要はない",
       "all": "all",
       "custom": "custom"
     },
     "CustomFilter": {
-      "name": "EventShop.CustomFilter.name",
-      "help": "EventShop.CustomFilter.help"
+      "name": "カスタムフィルター",
+      "help": "独自のフィルターを使うには、「イベントショップフィルター」を「カスタム」に設定すること。全てのオプションは <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_en> で定義されている"
     }
   },
   "Commission": {
     "_info": {
-      "name": "Commission._info.name",
+      "name": "委託設定",
       "help": "Commission._info.help"
     },
     "PresetFilter": {
-      "name": "Commission.PresetFilter.name",
-      "help": "Commission.PresetFilter.help",
+      "name": "プリセットフィルター選択",
+      "help": "委託のドロップ率や出現について基礎知識がない場合は、カスタムフィルターを書くより、最適化済みのプリセットを使うことを推奨\n委託周回を24時間稼働させる場合は「7x24 委託周回」フィルターを使うこと\n委託周回の実行中に燃料優先フィルターを使うことは推奨しない",
       "cube": "cube",
       "cube_24h": "cube_24h",
       "chip": "chip",
@@ -1451,8 +1451,8 @@
       "custom": "custom"
     },
     "CustomFilter": {
-      "name": "Commission.CustomFilter.name",
-      "help": "Commission.CustomFilter.help"
+      "name": "委託のカスタム優先度",
+      "help": "独自フィルターを使う場合は「プリセットフィルター選択」を「カスタム」に設定すること。全てのオプションは <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_en> で定義されている"
     },
     "DoMajorCommission": {
       "name": "主要委託を行う（石油1200/石油1000委託）",
@@ -1461,16 +1461,16 @@
   },
   "Tactical": {
     "_info": {
-      "name": "Tactical._info.name",
+      "name": "戦術教室設定",
       "help": "Tactical._info.help"
     },
     "TacticalFilter": {
-      "name": "Tactical.TacticalFilter.name",
-      "help": "Tactical.TacticalFilter.help"
+      "name": "教科書の優先度",
+      "help": "通常、変更や並べ替えは不要だが、必要に応じて変更できる"
     },
     "RapidTrainingSlot": {
-      "name": "Tactical.RapidTrainingSlot.name",
-      "help": "Tactical.RapidTrainingSlot.help",
+      "name": "迅速学習を使用",
+      "help": "イベント期間中、迅速学習を10回使用する",
       "do_not_use": "do_not_use",
       "slot_1": "slot_1",
       "slot_2": "slot_2",
@@ -1524,154 +1524,154 @@
   },
   "Research": {
     "_info": {
-      "name": "Research._info.name",
-      "help": "Research._info.help"
+      "name": "科学研究室設定",
+      "help": "利便性のため、いくつかのプリセットフィルターが用意されている\nただし、「カスタム」を使って独自の優先度を作成することを推奨する\nなお、他の設定と組み合わせた場合、Alasはすべての条件を満たす項目を選択する。例えば、「キューブを使用」が無効でも、リストがキューブを消費する項目で構成されている場合、Alasはそれらを選択しない"
     },
     "UseCube": {
-      "name": "Research.UseCube.name",
-      "help": "Research.UseCube.help",
+      "name": "キューブを使用",
+      "help": "キューブが必要な項目の実施を許可する",
       "always_use": "always_use",
       "only_05_hour": "only_05_hour",
       "only_no_project": "only_no_project",
       "do_not_use": "do_not_use"
     },
     "UseCoin": {
-      "name": "Research.UseCoin.name",
-      "help": "Research.UseCoin.help",
+      "name": "資金を使用",
+      "help": "資金が必要な項目の実施を許可する",
       "always_use": "always_use",
       "only_05_hour": "only_05_hour",
       "only_no_project": "only_no_project",
       "do_not_use": "do_not_use"
     },
     "UsePart": {
-      "name": "Research.UsePart.name",
-      "help": "Research.UsePart.help",
+      "name": "パーツを使用",
+      "help": "パーツが必要な項目の実施を許可する",
       "always_use": "always_use",
       "only_05_hour": "only_05_hour",
       "only_no_project": "only_no_project",
       "do_not_use": "do_not_use"
     },
     "AllowDelay": {
-      "name": "Research.AllowDelay.name",
-      "help": "Research.AllowDelay.help"
+      "name": "リソース不足時に研究を延期",
+      "help": "リソースが不足している場合、Alasは条件を満たすか研究キューが空になりそうになるまで研究を延期する。研究が止まることはない\nリソース不足が長く続く場合や、Alasの稼働時間が十分でない場合は、このオプションをオフにすると研究キューを満杯に保てる"
     },
     "PresetFilter": {
-      "name": "Research.PresetFilter.name",
-      "help": "Research.PresetFilter.help",
-      "custom": "custom",
-      "series_9_blueprint_ta152": "Series 9 Blueprints+Ta152",
-      "series_9_blueprint_only": "Series 9 Blueprints Only",
-      "series_9_ta152_only": "Series 9 Ta152 Only",
-      "series_8_blueprint_305": "Series 8 Blueprints+305",
-      "series_8_blueprint_only": "Series 8 Blueprints Only",
-      "series_8_305_only": "Series 8 305 Only",
-      "series_7_blueprint_la9": "Series 7 Blueprints+La9",
-      "series_7_blueprint_only": "Series 7 Blueprints Only",
-      "series_7_la9_only": "Series 7 La9 Only",
-      "series_6_blueprint_203": "Series 6 Blueprints+203",
-      "series_6_blueprint_only": "Series 6 Blueprints Only",
-      "series_6_203_only": "Series 6 203 Only",
-      "series_5_blueprint_152": "Series 5 Blueprints+152",
-      "series_5_blueprint_only": "Series 5 Blueprints Only",
-      "series_5_152_only": "Series 5 152 Only",
-      "series_4_blueprint_tenrai": "Series 4 Blueprints+Tenrai",
-      "series_4_blueprint_only": "Series 4 Blueprints Only",
-      "series_4_tenrai_only": "Series 4 Tenrai Only",
-      "series_3_blueprint_234": "Series 3 Blueprints+234",
-      "series_3_blueprint_only": "Series 3 Blueprints Only",
-      "series_3_234_only": "Series 3 234 Only",
-      "series_2_than_3_457_234": "Series 2+3 457+234",
-      "series_2_blueprint_457": "Series 2 Blueprints+457",
-      "series_2_blueprint_only": "Series 2 Blueprints Only",
-      "series_2_457_only": "Series 2 457 Only"
+      "name": "プリセットフィルター選択",
+      "help": "研究のドロップ率と出現率は https://azur-stats.lyoko.io/ を参照。これらについて基本的な知識がない人は、カスタムフィルターを書くより、最適化済みのプリセットを使うことを推奨する",
+      "custom": "カスタム",
+      "series_9_blueprint_ta152": "第9期 設計図+Ta152",
+      "series_9_blueprint_only": "第9期 設計図のみ",
+      "series_9_ta152_only": "第9期 Ta152のみ",
+      "series_8_blueprint_305": "第8期 設計図+305",
+      "series_8_blueprint_only": "第8期 設計図のみ",
+      "series_8_305_only": "第8期 305のみ",
+      "series_7_blueprint_la9": "第7期 設計図+La-9",
+      "series_7_blueprint_only": "第7期 設計図のみ",
+      "series_7_la9_only": "第7期 La-9のみ",
+      "series_6_blueprint_203": "第6期 設計図+203",
+      "series_6_blueprint_only": "第6期 設計図のみ",
+      "series_6_203_only": "第6期 203のみ",
+      "series_5_blueprint_152": "第5期 設計図+152",
+      "series_5_blueprint_only": "第5期 設計図のみ",
+      "series_5_152_only": "第5期 152のみ",
+      "series_4_blueprint_tenrai": "第4期 設計図+天雷",
+      "series_4_blueprint_only": "第4期 設計図のみ",
+      "series_4_tenrai_only": "第4期 天雷のみ",
+      "series_3_blueprint_234": "第3期 設計図+234",
+      "series_3_blueprint_only": "第3期 設計図のみ",
+      "series_3_234_only": "第3期 234のみ",
+      "series_2_than_3_457_234": "第2期+第3期 457+234",
+      "series_2_blueprint_457": "第2期 設計図+457",
+      "series_2_blueprint_only": "第2期 設計図のみ",
+      "series_2_457_only": "第2期 457のみ"
     },
     "CustomFilter": {
-      "name": "Research.CustomFilter.name",
-      "help": "Research.CustomFilter.help"
+      "name": "カスタム研究優先度",
+      "help": "独自のフィルターを使うには、「プリセットフィルター選択」を「カスタム」に設定する。全オプションの定義は <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_en> にある"
     }
   },
   "Dorm": {
     "_info": {
-      "name": "Dorm._info.name",
+      "name": "寮舎設定",
       "help": "Dorm._info.help"
     },
     "Collect": {
-      "name": "Dorm.Collect.name",
+      "name": "家具コインとハートを回収",
       "help": "Dorm.Collect.help"
     },
     "Feed": {
-      "name": "Dorm.Feed.name",
+      "name": "寮舎のおやつを補充",
       "help": "Dorm.Feed.help"
     },
     "FeedFilter": {
-      "name": "Dorm.FeedFilter.name",
-      "help": "Dorm.FeedFilter.help"
+      "name": "おやつフィルター",
+      "help": "通常、変更や並べ替えは不要だが、必要に応じて変更できる"
     }
   },
   "BuyFurniture": {
     "_info": {
-      "name": "BuyFurniture._info.name",
-      "help": "BuyFurniture._info.help"
+      "name": "イベント家具の設定",
+      "help": "イベント期間中、寮舎の家具ショップで期間限定家具を購入する"
     },
     "Enable": {
-      "name": "BuyFurniture.Enable.name",
+      "name": "イベント家具を購入",
       "help": "BuyFurniture.Enable.help"
     },
     "BuyOption": {
-      "name": "BuyFurniture.BuyOption.name",
-      "help": "BuyFurniture.BuyOption.help",
-      "set": "set",
-      "all": "all"
+      "name": "購入方法",
+      "help": "セット購入：各家具を1つずつ購入する。全部購入：各家具を購入上限まで購入する。どちらの購入方法でも、そのセットの家具はショップの先頭から取り除かれる。セット購入の場合、残りの家具は手動で購入する必要がある。2つの方法で家具の価格差は大きくないため、全部購入を推奨する。この操作ではダイヤ家具は購入しない",
+      "set": "セット購入",
+      "all": "全部購入"
     },
     "LastRun": {
-      "name": "BuyFurniture.LastRun.name",
-      "help": "BuyFurniture.LastRun.help"
+      "name": "最終チェック時刻",
+      "help": "タスクの繰り返し実行を防ぐため、最後にチェックした時刻をここに記録する。チェック間隔は6日。この値は自動で記録されるため、通常は変更する必要がない"
     }
   },
   "Meowfficer": {
     "_info": {
-      "name": "Meowfficer._info.name",
+      "name": "オフニャ設定",
       "help": "Meowfficer._info.help"
     },
     "BuyAmount": {
-      "name": "Meowfficer.BuyAmount.name",
-      "help": "Meowfficer.BuyAmount.help"
+      "name": "購入個数",
+      "help": "毎日のオフニャボックス購入1回目は無料"
     },
     "FortChoreMeowfficer": {
-      "name": "Meowfficer.FortChoreMeowfficer.name",
-      "help": "Meowfficer.FortChoreMeowfficer.help"
+      "name": "お世話をする",
+      "help": "清掃・餌やり・遊びの3つのお世話を全て行い、おうち経験値を得る"
     },
     "OverflowCoins": {
-      "name": "Meowfficer.OverflowCoins.name",
-      "help": "Meowfficer.OverflowCoins.help"
+      "name": "資金が溢れたらボックスを購入",
+      "help": "資金がこの値を上回っている間、資金がこの値まで下がるかボックスが売り切れるまでボックスを買い続ける。-1で無効化"
     }
   },
   "MeowfficerTrain": {
     "_info": {
-      "name": "MeowfficerTrain._info.name",
+      "name": "オフニャ訓練設定",
       "help": "MeowfficerTrain._info.help"
     },
     "Enable": {
-      "name": "MeowfficerTrain.Enable.name",
+      "name": "オフニャ訓練を有効化",
       "help": "MeowfficerTrain.Enable.help"
     },
     "Mode": {
-      "name": "MeowfficerTrain.Mode.name",
-      "help": "MeowfficerTrain.Mode.help",
+      "name": "オフニャ訓練モード",
+      "help": "「シームレス訓練」は、2.5〜3.5時間ごとに訓練済みのオフニャを受け取る方式\n「1日1回訓練」は、毎日訓練済みのオフニャを1匹受け取る方式。週次任務を完了するため、日曜日には訓練キューを空にして強化を行う",
       "seamlessly": "seamlessly",
       "once_a_day": "once_a_day"
     },
     "RetainTalentedGold": {
-      "name": "MeowfficerTrain.RetainTalentedGold.name",
-      "help": "MeowfficerTrain.RetainTalentedGold.help"
+      "name": "タレント持ちSRオフニャを保持",
+      "help": "受け取り時、SRのオフニャに特殊なタレント（ティアが無いものや虹色のもの）があるかを確認する\n検出されたオフニャは、強化素材として使われないようロックされる。SRオフニャの固有スキルは、プレイヤー自身が確認して強化する必要がある"
     },
     "RetainTalentedPurple": {
-      "name": "MeowfficerTrain.RetainTalentedPurple.name",
-      "help": "MeowfficerTrain.RetainTalentedPurple.help"
+      "name": "タレント持ちエリートオフニャを保持",
+      "help": "受け取り時、エリートのオフニャに特殊なタレント（ティアが無いものや虹色のもの）があるかを確認する\n検出されたオフニャは、強化素材として使われないようロックされる。エリートオフニャの固有スキルは、プレイヤー自身が確認して強化する必要がある"
     },
     "EnhanceIndex": {
-      "name": "MeowfficerTrain.EnhanceIndex.name",
-      "help": "MeowfficerTrain.EnhanceIndex.help"
+      "name": "強化対象の番号",
+      "help": "強化対象のオフニャの番号。1〜12に制限され、4×3グリッドの左から右への昇順で数える"
     },
     "MaxFeedLevel": {
       "name": "レベル X 以上の猫を強化材料にしない",
@@ -1680,208 +1680,208 @@
   },
   "GuildLogistics": {
     "_info": {
-      "name": "GuildLogistics._info.name",
-      "help": "GuildLogistics._info.help"
+      "name": "大艦隊後勤設定",
+      "help": "大艦隊の司令または副司令が、手動で大艦隊任務を選択する必要がある"
     },
     "Enable": {
-      "name": "GuildLogistics.Enable.name",
-      "help": "GuildLogistics.Enable.help"
+      "name": "大艦隊後勤を有効化",
+      "help": "以下を有効化する:\n- 大艦隊任務を受注・完了する\n- アイテムを提出して貢献Ptと交換する\n- その他の大艦隊報酬を受け取る"
     },
     "SelectNewMission": {
-      "name": "GuildLogistics.SelectNewMission.name",
-      "help": "GuildLogistics.SelectNewMission.help"
+      "name": "新しい大艦隊任務を選択",
+      "help": "このアカウントが大艦隊の司令または副司令である必要がある\n最も簡単な任務「セイレーン殲滅III」がデフォルトで選択され、目標は敵を300隻撃破すること\n（未対応。改善に協力できる場合はEN担当の開発者へ連絡すること）"
     },
     "ExchangeFilter": {
-      "name": "GuildLogistics.ExchangeFilter.name",
-      "help": "GuildLogistics.ExchangeFilter.help"
+      "name": "アイテム交換フィルター",
+      "help": "通常は変更や並べ替えの必要はないが、必要に応じて変更できる\n不足しているアイテムがある場合、そのアイテムの交換優先度は下げられる"
     }
   },
   "GuildOperation": {
     "_info": {
-      "name": "GuildOperation._info.name",
+      "name": "大艦隊作戦設定",
       "help": "GuildOperation._info.help"
     },
     "Enable": {
-      "name": "GuildOperation.Enable.name",
-      "help": "GuildOperation.Enable.help"
+      "name": "大艦隊作戦を有効化",
+      "help": "以下を有効化する:\n- 新しい大艦隊作戦を開始する／進行中の作戦に参加する\n- 目標を達成するために艦船を派遣する\n- 可能な場合は大艦隊ボスを攻撃する（任意）"
     },
     "SelectNewOperation": {
-      "name": "GuildOperation.SelectNewOperation.name",
-      "help": "GuildOperation.SelectNewOperation.help"
+      "name": "新しい大艦隊作戦を開始",
+      "help": "このアカウントが大艦隊の司令または副司令である必要がある\n最も報酬の多い作戦「ソロモン海空戦」がデフォルトで選択される"
     },
     "NewOperationMaxDate": {
-      "name": "GuildOperation.NewOperationMaxDate.name",
-      "help": "GuildOperation.NewOperationMaxDate.help"
+      "name": "毎月X日以降は大艦隊作戦を開始しない",
+      "help": "「新しい大艦隊作戦を開始」が有効な場合にのみ有効\n同じ月に3回目の作戦を開始することは推奨されない。メンバーが1か月に参加できる作戦は2回までであり、3回目の作戦は大半のメンバーが参加できず、翌月に持ち越される可能性が高い。これは派遣イベントの評価に影響し、最終報酬の減少につながる"
     },
     "JoinThreshold": {
-      "name": "GuildOperation.JoinThreshold.name",
-      "help": "GuildOperation.JoinThreshold.help"
+      "name": "参加しきい値",
+      "help": "0.0〜1.0\n0.5は、進捗が半分未満の場合にのみ参加することを意味する\n1は、ほぼ完了していても現在の進捗に関係なく参加することを意味する\n1か月に参加できるのは2回までである点に注意すること\n新しく開始された作戦に参加することで、報酬と参加効率を最大化できる"
     },
     "AttackBoss": {
-      "name": "GuildOperation.AttackBoss.name",
+      "name": "大艦隊ボスを攻撃",
       "help": "GuildOperation.AttackBoss.help"
     },
     "BossFleetRecommend": {
-      "name": "GuildOperation.BossFleetRecommend.name",
-      "help": "GuildOperation.BossFleetRecommend.help"
+      "name": "艦隊おすすめを有効化",
+      "help": "6つの艦船枠すべてに、自分の艦船が自動で選択される\n自分で艦隊を組み、仲間の支援ユニットと合わせるため、無効のままにすることを推奨する\nただし、メンバーが支援ユニットを頻繁に変更する場合は有効化する価値がある。有効化しないと4隻のみで攻撃することになる場合がある"
     }
   },
   "Reward": {
     "_info": {
-      "name": "Reward._info.name",
+      "name": "報酬設定",
       "help": "Reward._info.help"
     },
     "CollectOil": {
-      "name": "Reward.CollectOil.name",
+      "name": "燃料を受け取る",
       "help": "Reward.CollectOil.help"
     },
     "CollectCoin": {
-      "name": "Reward.CollectCoin.name",
+      "name": "物資を受け取る",
       "help": "Reward.CollectCoin.help"
     },
     "CollectExp": {
-      "name": "Reward.CollectExp.name",
+      "name": "経験値アイテムを受け取る",
       "help": "Reward.CollectExp.help"
     },
     "CollectMission": {
-      "name": "Reward.CollectMission.name",
+      "name": "任務報酬を受け取る",
       "help": "Reward.CollectMission.help"
     },
     "CollectWeeklyMission": {
-      "name": "Reward.CollectWeeklyMission.name",
+      "name": "週間任務報酬を受け取る",
       "help": "Reward.CollectWeeklyMission.help"
     }
   },
   "Awaken": {
     "_info": {
-      "name": "Awaken._info.name",
-      "help": "Awaken._info.help"
+      "name": "認知覚醒設定",
+      "help": "メンタルユニット/メンタルアレイが尽きるまで、ドック内の全艦船を覚醒させる"
     },
     "LevelCap": {
-      "name": "Awaken.LevelCap.name",
+      "name": "レベル上限まで",
       "help": "Awaken.LevelCap.help",
       "level120": "level120",
       "level125": "level125"
     },
     "Favourite": {
-      "name": "Awaken.Favourite.name",
+      "name": "お気に入りの艦船のみ覚醒",
       "help": "Awaken.Favourite.help"
     }
   },
   "GeneralShop": {
     "_info": {
-      "name": "GeneralShop._info.name",
+      "name": "購買部設定",
       "help": "GeneralShop._info.help"
     },
     "UseGems": {
-      "name": "GeneralShop.UseGems.name",
+      "name": "ダイヤを使う",
       "help": "GeneralShop.UseGems.help"
     },
     "Refresh": {
-      "name": "GeneralShop.Refresh.name",
-      "help": "GeneralShop.Refresh.help"
+      "name": "商店の更新を許可",
+      "help": "更新にはダイヤを50個消費する"
     },
     "BuySkinBox": {
-      "name": "GeneralShop.BuySkinBox.name",
-      "help": "GeneralShop.BuySkinBox.help"
+      "name": "装備外観箱を買う",
+      "help": "メンテナンスコストを削減するため、フィルター内の外観箱セレクターはゲームの更新に追従しない。ただしAlasは、数量が1で7000物資を消費する未知のアイテムを外観箱とみなして購入する"
     },
     "ConsumeCoins": {
-      "name": "GeneralShop.ConsumeCoins.name",
-      "help": "GeneralShop.ConsumeCoins.help"
+      "name": "余った物資を消費",
+      "help": "物資が550000を超えたら、物資を消費するアイテムを全て買う"
     },
     "Filter": {
-      "name": "GeneralShop.Filter.name",
-      "help": "GeneralShop.Filter.help"
+      "name": "アイテムフィルター",
+      "help": "全てのオプションは <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/reward_shop_filter_string> で定義されている"
     }
   },
   "GuildShop": {
     "_info": {
-      "name": "GuildShop._info.name",
+      "name": "大艦隊補給の設定",
       "help": "GuildShop._info.help"
     },
     "Refresh": {
-      "name": "GuildShop.Refresh.name",
-      "help": "GuildShop.Refresh.help"
+      "name": "ショップ更新を許可",
+      "help": "更新には貢献Ptを50消費する。貢献Ptは貴重なものではないため、有効化を推奨する"
     },
     "Filter": {
-      "name": "GuildShop.Filter.name",
-      "help": "GuildShop.Filter.help"
+      "name": "アイテムフィルター",
+      "help": "すべての選択肢は <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/reward_shop_filter_string> で定義されている\nただし他のショップと違い、正確な品目を指定することはできず、カテゴリとグレードのみに限られる\nこの制限を補うため、下の選択肢で代用する"
     },
     "BOX_T3": {
-      "name": "GuildShop.BOX_T3.name",
+      "name": "装備箱T3の陣営",
       "help": "GuildShop.BOX_T3.help",
-      "eagle": "eagle",
-      "royal": "royal",
-      "sakura": "sakura",
-      "ironblood": "ironblood"
+      "eagle": "ユニオン",
+      "royal": "ロイヤル",
+      "sakura": "重桜",
+      "ironblood": "鉄血"
     },
     "BOX_T4": {
-      "name": "GuildShop.BOX_T4.name",
+      "name": "装備箱T4の陣営",
       "help": "GuildShop.BOX_T4.help",
-      "eagle": "eagle",
-      "royal": "royal",
-      "sakura": "sakura",
-      "ironblood": "ironblood"
+      "eagle": "ユニオン",
+      "royal": "ロイヤル",
+      "sakura": "重桜",
+      "ironblood": "鉄血"
     },
     "BOOK_T2": {
-      "name": "GuildShop.BOOK_T2.name",
+      "name": "教科書T2の色",
       "help": "GuildShop.BOOK_T2.help",
-      "red": "red",
-      "blue": "blue",
-      "yellow": "yellow"
+      "red": "攻撃",
+      "blue": "防御",
+      "yellow": "支援"
     },
     "BOOK_T3": {
-      "name": "GuildShop.BOOK_T3.name",
+      "name": "教科書T3の色",
       "help": "GuildShop.BOOK_T3.help",
-      "red": "red",
-      "blue": "blue",
-      "yellow": "yellow"
+      "red": "攻撃",
+      "blue": "防御",
+      "yellow": "支援"
     },
     "RETROFIT_T2": {
-      "name": "GuildShop.RETROFIT_T2.name",
+      "name": "改造図T2の艦種",
       "help": "GuildShop.RETROFIT_T2.help",
-      "dd": "dd",
-      "cl": "cl",
-      "bb": "bb",
-      "cv": "cv"
+      "dd": "駆逐",
+      "cl": "巡洋",
+      "bb": "戦艦",
+      "cv": "空母"
     },
     "RETROFIT_T3": {
-      "name": "GuildShop.RETROFIT_T3.name",
+      "name": "改造図T3の艦種",
       "help": "GuildShop.RETROFIT_T3.help",
-      "dd": "dd",
-      "cl": "cl",
-      "bb": "bb",
-      "cv": "cv"
+      "dd": "駆逐",
+      "cl": "巡洋",
+      "bb": "戦艦",
+      "cv": "空母"
     },
     "PLATE_T2": {
-      "name": "GuildShop.PLATE_T2.name",
+      "name": "パーツT2の種別",
       "help": "GuildShop.PLATE_T2.help",
-      "general": "general",
-      "gun": "gun",
-      "torpedo": "torpedo",
-      "antiair": "antiair",
-      "plane": "plane"
+      "general": "汎用",
+      "gun": "艦砲",
+      "torpedo": "魚雷",
+      "antiair": "対空砲",
+      "plane": "艦載機"
     },
     "PLATE_T3": {
-      "name": "GuildShop.PLATE_T3.name",
+      "name": "パーツT3の種別",
       "help": "GuildShop.PLATE_T3.help",
-      "general": "general",
-      "gun": "gun",
-      "torpedo": "torpedo",
-      "antiair": "antiair",
-      "plane": "plane"
+      "general": "汎用",
+      "gun": "艦砲",
+      "torpedo": "魚雷",
+      "antiair": "対空砲",
+      "plane": "艦載機"
     },
     "PLATE_T4": {
-      "name": "GuildShop.PLATE_T4.name",
+      "name": "パーツT4の種別",
       "help": "GuildShop.PLATE_T4.help",
-      "general": "general",
-      "gun": "gun",
-      "torpedo": "torpedo",
-      "antiair": "antiair",
-      "plane": "plane"
+      "general": "汎用",
+      "gun": "艦砲",
+      "torpedo": "魚雷",
+      "antiair": "対空砲",
+      "plane": "艦載機"
     },
     "PR1": {
-      "name": "GuildShop.PR1.name",
+      "name": "第1期設計図の優先対象",
       "help": "GuildShop.PR1.help",
       "neptune": "ネプチューン",
       "monarch": "モナーク",
@@ -1891,7 +1891,7 @@
       "saintlouis": "サン・ルイ"
     },
     "PR2": {
-      "name": "GuildShop.PR2.name",
+      "name": "第2期設計図の優先対象",
       "help": "GuildShop.PR2.help",
       "seattle": "シアトル",
       "georgia": "ジョージア",
@@ -1899,7 +1899,7 @@
       "gascogne": "ガスコーニュ"
     },
     "PR3": {
-      "name": "GuildShop.PR3.name",
+      "name": "第3期設計図の優先対象",
       "help": "GuildShop.PR3.help",
       "cheshire": "チェシャー",
       "mainz": "マインツ",
@@ -1919,90 +1919,90 @@
     "RETROFIT_T1": {
       "name": "MedalShop.RETROFIT_T1.name",
       "help": "MedalShop.RETROFIT_T1.help",
-      "dd": "dd",
-      "cl": "cl",
-      "bb": "bb",
-      "cv": "cv"
+      "dd": "駆逐",
+      "cl": "巡洋",
+      "bb": "戦艦",
+      "cv": "空母"
     },
     "RETROFIT_T2": {
       "name": "MedalShop.RETROFIT_T2.name",
       "help": "MedalShop.RETROFIT_T2.help",
-      "dd": "dd",
-      "cl": "cl",
-      "bb": "bb",
-      "cv": "cv"
+      "dd": "駆逐",
+      "cl": "巡洋",
+      "bb": "戦艦",
+      "cv": "空母"
     },
     "RETROFIT_T3": {
       "name": "MedalShop.RETROFIT_T3.name",
       "help": "MedalShop.RETROFIT_T3.help",
-      "dd": "dd",
-      "cl": "cl",
-      "bb": "bb",
-      "cv": "cv"
+      "dd": "駆逐",
+      "cl": "巡洋",
+      "bb": "戦艦",
+      "cv": "空母"
     },
     "PLATE_T1": {
       "name": "MedalShop.PLATE_T1.name",
       "help": "MedalShop.PLATE_T1.help",
-      "general": "general",
-      "gun": "gun",
-      "torpedo": "torpedo",
-      "antiair": "antiair",
-      "plane": "plane"
+      "general": "汎用",
+      "gun": "艦砲",
+      "torpedo": "魚雷",
+      "antiair": "対空砲",
+      "plane": "艦載機"
     },
     "PLATE_T2": {
       "name": "MedalShop.PLATE_T2.name",
       "help": "MedalShop.PLATE_T2.help",
-      "general": "general",
-      "gun": "gun",
-      "torpedo": "torpedo",
-      "antiair": "antiair",
-      "plane": "plane"
+      "general": "汎用",
+      "gun": "艦砲",
+      "torpedo": "魚雷",
+      "antiair": "対空砲",
+      "plane": "艦載機"
     },
     "PLATE_T3": {
       "name": "MedalShop.PLATE_T3.name",
       "help": "MedalShop.PLATE_T3.help",
-      "general": "general",
-      "gun": "gun",
-      "torpedo": "torpedo",
-      "antiair": "antiair",
-      "plane": "plane"
+      "general": "汎用",
+      "gun": "艦砲",
+      "torpedo": "魚雷",
+      "antiair": "対空砲",
+      "plane": "艦載機"
     }
   },
   "MeritShop": {
     "_info": {
-      "name": "MeritShop._info.name",
+      "name": "勲章交換設定",
       "help": "MeritShop._info.help"
     },
     "Refresh": {
-      "name": "MeritShop.Refresh.name",
-      "help": "MeritShop.Refresh.help"
+      "name": "商店の更新を許可",
+      "help": "更新にはダイヤを20個消費する"
     },
     "BuyUnobtainedShip": {
       "name": "未入手艦船を購入",
       "help": "右上に「未入手」と表示された艦船を、通常のショップフィルターに関係なく優先して購入します"
     },
     "Filter": {
-      "name": "MeritShop.Filter.name",
-      "help": "MeritShop.Filter.help"
+      "name": "アイテムフィルター",
+      "help": "全てのオプションは <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/reward_shop_filter_string> で定義されている"
     }
   },
   "CoreShop": {
     "_info": {
-      "name": "CoreShop._info.name",
+      "name": "コアショップ設定",
       "help": "CoreShop._info.help"
     },
     "Filter": {
-      "name": "CoreShop.Filter.name",
-      "help": "CoreShop.Filter.help"
+      "name": "アイテムフィルター",
+      "help": "全てのオプションは <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/reward_shop_filter_string> で定義されている\nただし他のショップと異なり、対応するのはチップとアレイのみ\nALASはこの2つ以外のアイテムを表示・スクロール・認識しない"
     }
   },
   "ShipyardDr": {
     "_info": {
-      "name": "ShipyardDr._info.name",
-      "help": "ShipyardDr._info.help"
+      "name": "DR設計図購入設定",
+      "help": "毎日、科学研究の設計図を購入する。DRとPRの設計図の割引はそれぞれ独立にカウントされる"
     },
     "ResearchSeries": {
-      "name": "ShipyardDr.ResearchSeries.name",
+      "name": "科学研究の期数",
       "help": "ShipyardDr.ResearchSeries.help",
       "2": "2",
       "3": "3",
@@ -2010,8 +2010,8 @@
       "5": "5"
     },
     "ShipIndex": {
-      "name": "ShipyardDr.ShipIndex.name",
-      "help": "ShipyardDr.ShipIndex.help",
+      "name": "艦船番号",
+      "help": "位置は進捗によって変わるため、対象の艦の位置を自分で確認する必要がある\n左から右へ数えて1〜6",
       "0": "0",
       "1": "1",
       "2": "2",
@@ -2021,21 +2021,21 @@
       "6": "6"
     },
     "BuyAmount": {
-      "name": "ShipyardDr.BuyAmount.name",
-      "help": "ShipyardDr.BuyAmount.help"
+      "name": "購入数",
+      "help": "毎日、1枚目と2枚目の購入は無料\n3枚目以降は割引が適用され、徐々に小さくなっていき、最終的には定価になる\n正確な割引は <https://azurlane.koumakan.jp/wiki/Research#Enhancing> を参照すること"
     },
     "LastRun": {
-      "name": "ShipyardDr.LastRun.name",
-      "help": "ShipyardDr.LastRun.help"
+      "name": "前回の購入時刻",
+      "help": "アズールレーンでは今日すでに購入した設計図の枚数が表示されないため、タスクの重複実行を防ぐために前回の購入時刻をここに記録する。この値は自動で記録され、通常は変更する必要はない"
     }
   },
   "Shipyard": {
     "_info": {
-      "name": "Shipyard._info.name",
+      "name": "開発ドックの設計図購入設定",
       "help": "Shipyard._info.help"
     },
     "ResearchSeries": {
-      "name": "Shipyard.ResearchSeries.name",
+      "name": "開発期",
       "help": "Shipyard.ResearchSeries.help",
       "1": "1",
       "2": "2",
@@ -2045,8 +2045,8 @@
       "6": "6"
     },
     "ShipIndex": {
-      "name": "Shipyard.ShipIndex.name",
-      "help": "Shipyard.ShipIndex.help",
+      "name": "艦船番号",
+      "help": "位置は進行状況によって変わるため、対象艦の位置を自分で確認する必要がある\n左から右へ数えて 1 ~ 6",
       "0": "0",
       "1": "1",
       "2": "2",
@@ -2056,30 +2056,30 @@
       "6": "6"
     },
     "BuyAmount": {
-      "name": "Shipyard.BuyAmount.name",
-      "help": "Shipyard.BuyAmount.help"
+      "name": "購入数",
+      "help": "毎日の1回目と2回目の購入は無料\n3回目以降は割引が適用され、定価になるまで徐々に小さくなる\n正確な割引率は <https://azurlane.koumakan.jp/Research#Strengthening> を参照"
     },
     "LastRun": {
-      "name": "Shipyard.LastRun.name",
-      "help": "Shipyard.LastRun.help"
+      "name": "最終購入時刻",
+      "help": "アズールレーンでは今日すでに何枚の設計図を購入したか表示されないため、タスクの繰り返し実行を防ぐため、最後の購入時刻をここに記録する。この値は自動で記録されるため、通常は変更する必要がない"
     }
   },
   "Gacha": {
     "_info": {
-      "name": "Gacha._info.name",
-      "help": "Gacha._info.help"
+      "name": "建造設定",
+      "help": "デイリー実績のため、新しい建造注文を提出する\n注文数を最大にするため、提出前に以前の注文はキューから外される。まだ進行中の注文がある場合は、ドリルを使って短縮する\nドックが満杯の場合は退役設定が適用される"
     },
     "Pool": {
-      "name": "Gacha.Pool.name",
+      "name": "建造プール",
       "help": "Gacha.Pool.help",
-      "light": "light",
-      "heavy": "heavy",
-      "special": "special",
-      "event": "event",
-      "wishing_well": "wishing_well"
+      "light": "小型建造",
+      "heavy": "大型建造",
+      "special": "特型建造",
+      "event": "期間限定建造",
+      "wishing_well": "選べる特別建造"
     },
     "Amount": {
-      "name": "Gacha.Amount.name",
+      "name": "建造回数",
       "help": "Gacha.Amount.help",
       "1": "1",
       "2": "2",
@@ -2093,67 +2093,67 @@
       "10": "10"
     },
     "UseTicket": {
-      "name": "Gacha.UseTicket.name",
-      "help": "Gacha.UseTicket.help"
+      "name": "建造券を使う",
+      "help": "期間限定建造では建造券を優先して使う。建造券が尽きた場合や通常プールで建造する場合はキューブを使う"
     },
     "UseDrill": {
-      "name": "Gacha.UseDrill.name",
-      "help": "Gacha.UseDrill.help"
+      "name": "高速建造材を使う",
+      "help": "提出したばかりの注文を短縮する"
     }
   },
   "BattlePass": {
     "_info": {
-      "name": "BattlePass._info.name",
+      "name": "巡航作戦設定",
       "help": "BattlePass._info.help"
     },
     "Collect": {
-      "name": "BattlePass.Collect.name",
+      "name": "巡航作戦の報酬を受け取る",
       "help": "BattlePass.Collect.help"
     }
   },
   "DataKey": {
     "_info": {
-      "name": "DataKey._info.name",
+      "name": "データキー設定",
       "help": "DataKey._info.help"
     },
     "Collect": {
-      "name": "DataKey.Collect.name",
+      "name": "データキーを回収",
       "help": "DataKey.Collect.help"
     },
     "ForceCollect": {
-      "name": "DataKey.ForceCollect.name",
-      "help": "DataKey.ForceCollect.help"
+      "name": "データキーを強制回収",
+      "help": "データキーが満タンの時、赤い通知ドットを消すために強制的に回収する"
     }
   },
   "Mail": {
     "_info": {
-      "name": "Mail._info.name",
+      "name": "メール設定",
       "help": "Mail._info.help"
     },
     "ClaimMerit": {
-      "name": "Mail.ClaimMerit.name",
+      "name": "勲章メールを受け取る",
       "help": "Mail.ClaimMerit.help"
     },
     "ClaimMaintenance": {
-      "name": "Mail.ClaimMaintenance.name",
+      "name": "メンテナンスメールを受け取る",
       "help": "Mail.ClaimMaintenance.help"
     },
     "ClaimTradeLicense": {
-      "name": "Mail.ClaimTradeLicense.name",
+      "name": "貿易許可証メールを受け取る",
       "help": "Mail.ClaimTradeLicense.help"
     },
     "DeleteCollected": {
-      "name": "Mail.DeleteCollected.name",
-      "help": "Mail.DeleteCollected.help"
+      "name": "受取済みメールを削除",
+      "help": "受取済みのメールを削除する\n誤削除を避けるため、ゲーム内で対象のメールに「重要」マークを付けること"
     }
   },
   "SupplyPack": {
     "_info": {
-      "name": "SupplyPack._info.name",
+      "name": "お得パック設定",
       "help": "SupplyPack._info.help"
     },
     "Collect": {
-      "name": "SupplyPack.Collect.name",
+      "name": "毎週の無料補給パックを受け取る",
       "help": "SupplyPack.Collect.help"
     },
     "DayOfWeek": {
@@ -2174,30 +2174,30 @@
       "help": "Minigame._info.help"
     },
     "Collect": {
-      "name": "Minigame.Collect.name",
+      "name": "有効化",
       "help": "Minigame.Collect.help"
     }
   },
   "PrivateQuarters": {
     "_info": {
-      "name": "PrivateQuarters._info.name",
-      "help": "PrivateQuarters._info.help"
+      "name": "プライベートクォーター設定",
+      "help": "プライベートクォーター機能に関する自動タスクを実行する\n希望するサブタスクをオンにすること。1つだけでも両方でも有効化できる"
     },
     "BuyRoses": {
-      "name": "PrivateQuarters.BuyRoses.name",
-      "help": "PrivateQuarters.BuyRoses.help"
+      "name": "週替わりバラを購入",
+      "help": "週リセット時にバラが購入可能になる\n購入は一括でのみ行われ、買わないか全部買うかのどちらか\n最低24Kの資金が必要。不足する場合はサブタスクを翌日に延期し、その時に再試行する"
     },
     "BuyCake": {
-      "name": "PrivateQuarters.BuyCake.name",
-      "help": "PrivateQuarters.BuyCake.help"
+      "name": "週替わりケーキギフトボックスを購入",
+      "help": "同上。ただし最低210ダイヤが必要"
     },
     "TargetInteract": {
-      "name": "PrivateQuarters.TargetInteract.name",
-      "help": "PrivateQuarters.TargetInteract.help"
+      "name": "デイリー交流を有効化",
+      "help": "対象の艦船との交流シーケンスの実行を有効にする"
     },
     "TargetShip": {
-      "name": "PrivateQuarters.TargetShip.name",
-      "help": "PrivateQuarters.TargetShip.help",
+      "name": "艦船を選択",
+      "help": "交流シーケンスの対象艦船を選択する",
       "anchorage": "アンカレッジ",
       "noshiro": "能代",
       "sirius": "シリアス",
@@ -2210,23 +2210,23 @@
   },
   "Daily": {
     "_info": {
-      "name": "Daily._info.name",
+      "name": "デイリー設定",
       "help": "Daily._info.help"
     },
     "UseDailySkip": {
-      "name": "Daily.UseDailySkip.name",
-      "help": "Daily.UseDailySkip.help"
+      "name": "一括挑戦を使う",
+      "help": "対象の任務でSランクを取っていることが解放条件\n未解放の場合、Alasは自動的に通常の手順に切り替えて任務を完了する"
     },
     "EscortMission": {
-      "name": "Daily.EscortMission.name",
+      "name": "商船護衛の選択",
       "help": "Daily.EscortMission.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second",
-      "third": "third"
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目",
+      "third": "3番目"
     },
     "EscortMissionFleet": {
-      "name": "Daily.EscortMissionFleet.name",
+      "name": "商船護衛の出撃艦隊",
       "help": "Daily.EscortMissionFleet.help",
       "1": "1",
       "2": "2",
@@ -2236,15 +2236,15 @@
       "6": "6"
     },
     "AdvanceMission": {
-      "name": "Daily.AdvanceMission.name",
+      "name": "海域掃討の選択",
       "help": "Daily.AdvanceMission.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second",
-      "third": "third"
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目",
+      "third": "3番目"
     },
     "AdvanceMissionFleet": {
-      "name": "Daily.AdvanceMissionFleet.name",
+      "name": "海域掃討の出撃艦隊",
       "help": "Daily.AdvanceMissionFleet.help",
       "1": "1",
       "2": "2",
@@ -2254,15 +2254,15 @@
       "6": "6"
     },
     "FierceAssault": {
-      "name": "Daily.FierceAssault.name",
+      "name": "強襲作戦の選択",
       "help": "Daily.FierceAssault.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second",
-      "third": "third"
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目",
+      "third": "3番目"
     },
     "FierceAssaultFleet": {
-      "name": "Daily.FierceAssaultFleet.name",
+      "name": "強襲作戦の出撃艦隊",
       "help": "Daily.FierceAssaultFleet.help",
       "1": "1",
       "2": "2",
@@ -2272,15 +2272,15 @@
       "6": "6"
     },
     "TacticalTraining": {
-      "name": "Daily.TacticalTraining.name",
+      "name": "戦術研究の選択",
       "help": "Daily.TacticalTraining.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second",
-      "third": "third"
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目",
+      "third": "3番目"
     },
     "TacticalTrainingFleet": {
-      "name": "Daily.TacticalTrainingFleet.name",
+      "name": "戦術研究の出撃艦隊",
       "help": "Daily.TacticalTrainingFleet.help",
       "1": "1",
       "2": "2",
@@ -2290,22 +2290,22 @@
       "6": "6"
     },
     "SupplyLineDisruption": {
-      "name": "Daily.SupplyLineDisruption.name",
-      "help": "Daily.SupplyLineDisruption.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second",
-      "third": "third"
+      "name": "通商破壊の選択",
+      "help": "一括挑戦が未解放の場合、これはスキップされる",
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目",
+      "third": "3番目"
     },
     "ModuleDevelopment": {
-      "name": "Daily.ModuleDevelopment.name",
+      "name": "兵装開発の選択",
       "help": "Daily.ModuleDevelopment.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second"
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目"
     },
     "ModuleDevelopmentFleet": {
-      "name": "Daily.ModuleDevelopmentFleet.name",
+      "name": "兵装開発の出撃艦隊",
       "help": "Daily.ModuleDevelopmentFleet.help",
       "1": "1",
       "2": "2",
@@ -2315,14 +2315,14 @@
       "6": "6"
     },
     "EmergencyModuleDevelopment": {
-      "name": "Daily.EmergencyModuleDevelopment.name",
+      "name": "期間限定兵装開発の選択",
       "help": "Daily.EmergencyModuleDevelopment.help",
-      "skip": "skip",
-      "first": "first",
-      "second": "second"
+      "skip": "しない",
+      "first": "1番目",
+      "second": "2番目"
     },
     "EmergencyModuleDevelopmentFleet": {
-      "name": "Daily.EmergencyModuleDevelopmentFleet.name",
+      "name": "期間限定兵装開発の出撃艦隊",
       "help": "Daily.EmergencyModuleDevelopmentFleet.help",
       "1": "1",
       "2": "2",
@@ -2334,27 +2334,27 @@
   },
   "Hard": {
     "_info": {
-      "name": "Hard._info.name",
-      "help": "Hard._info.help"
+      "name": "ハード設定",
+      "help": "チャプターのハードモードが解放済みであり、ステージが100% CLEARの状態であることが必要。自律捜索が一時的に有効化される\n解放と100% CLEARの条件達成には、「メイン海域周回」タスクの利用が役立つ"
     },
     "HardStage": {
-      "name": "Hard.HardStage.name",
-      "help": "Hard.HardStage.help"
+      "name": "ハードステージ",
+      "help": "11-4、12-2、12-4 など"
     },
     "HardFleet": {
-      "name": "Hard.HardFleet.name",
-      "help": "Hard.HardFleet.help",
+      "name": "ハード艦隊",
+      "help": "ゲーム内で手動で艦隊を設定し、レベル・属性の制限条件を満たしていることを確認すること",
       "1": "1",
       "2": "2"
     }
   },
   "Exercise": {
     "_info": {
-      "name": "Exercise._info.name",
-      "help": "Exercise._info.help"
+      "name": "演習設定",
+      "help": "演習を実行し、合計HPが少なくなったときに自動で撤退する"
     },
     "OpponentChooseMode": {
-      "name": "Exercise.OpponentChooseMode.name",
+      "name": "相手の選択モード",
       "help": "Exercise.OpponentChooseMode.help",
       "max_exp": "max_exp",
       "easiest": "easiest",
@@ -2362,12 +2362,12 @@
       "easiest_else_exp": "easiest_else_exp"
     },
     "OpponentTrial": {
-      "name": "Exercise.OpponentTrial.name",
-      "help": "Exercise.OpponentTrial.help"
+      "name": "各相手への挑戦回数 X 回",
+      "help": "1 ～ 無限"
     },
     "ExerciseStrategy": {
-      "name": "Exercise.ExerciseStrategy.name",
-      "help": "Exercise.ExerciseStrategy.help",
+      "name": "演習戦略（残り回数を X 回保持）",
+      "help": "残り回数を5回に保持すると、設定した時刻に元帥を目指して挑戦し、最後の回復のタイミングで残り回数をすべて消費する",
       "aggressive": "aggressive",
       "fri18": "fri18",
       "sat0": "sat0",
@@ -2378,29 +2378,29 @@
       "sun18": "sun18"
     },
     "LowHpThreshold": {
-      "name": "Exercise.LowHpThreshold.name",
-      "help": "Exercise.LowHpThreshold.help"
+      "name": "低HPのしきい値",
+      "help": "0.0 ～ 1.0\n一番上のHPバーを確認する"
     },
     "LowHpConfirmWait": {
-      "name": "Exercise.LowHpConfirmWait.name",
-      "help": "Exercise.LowHpConfirmWait.help"
+      "name": "低HP確認の待機時間",
+      "help": "HPがしきい値を下回った後、Alasは設定した時間が経過してから撤退を確認する\n1.0 ～ 3.0 を推奨\n味方も相手も瀕死の場合、あと数秒待つことで勝敗が分かれるケースに対応するため"
     },
     "OpponentRefreshValue": {
-      "name": "Exercise.OpponentRefreshValue.name",
-      "help": "Exercise.OpponentRefreshValue.help"
+      "name": "相手の更新回数 X 回",
+      "help": "自動的に更新され、毎日0にリセットされる\n手動で更新した場合は、この回数も合わせて更新すること"
     },
     "OpponentRefreshRecord": {
-      "name": "Exercise.OpponentRefreshRecord.name",
+      "name": "相手更新の最終記録時刻",
       "help": "Exercise.OpponentRefreshRecord.help"
     }
   },
   "Sos": {
     "_info": {
-      "name": "Sos._info.name",
+      "name": "SOS設定",
       "help": "Sos._info.help"
     },
     "Chapter": {
-      "name": "Sos.Chapter.name",
+      "name": "SOS出撃章",
       "help": "Sos.Chapter.help",
       "3": "3",
       "4": "4",
@@ -2414,95 +2414,95 @@
   },
   "OpsiAshAssist": {
     "_info": {
-      "name": "OpsiAshAssist._info.name",
-      "help": "OpsiAshAssist._info.help"
+      "name": "META救援設定",
+      "help": "毎日3回まで"
     },
     "Tier": {
-      "name": "OpsiAshAssist.Tier.name",
-      "help": "OpsiAshAssist.Tier.help"
+      "name": "目標とするMETA座標情報のレベル >= X",
+      "help": "目標レベルのMETA座標情報が見つからない場合、Alasは条件にかかわらず次に利用できるレベルのMETA座標情報を選ぶ"
     }
   },
   "OpsiGeneral": {
     "_info": {
-      "name": "OpsiGeneral._info.name",
-      "help": "OpsiGeneral._info.help"
+      "name": "セイレーン作戦 共通設定",
+      "help": "すべてのセイレーン作戦の活動でこれらの設定を使う"
     },
     "UseLogger": {
-      "name": "OpsiGeneral.UseLogger.name",
-      "help": "OpsiGeneral.UseLogger.help"
+      "name": "座標記録装置を使う",
+      "help": "保管庫に入るたびに、すべての座標記録装置を使う"
     },
     "BuyActionPointLimit": {
-      "name": "Buy AP X time(s)",
-      "help": "Maximum number of buying AP.",
-      "0": "Don't buy",
-      "1": "1 (1000oil, 100AP)",
-      "2": "2 (2000oil, 200AP)",
-      "3": "3 (4000oil, 400AP)",
-      "4": "4 (6000oil, 600AP)",
-      "5": "5 (10000oil, 1000AP)"
+      "name": "行動力をX回買う",
+      "help": "行動力を買う最大回数",
+      "0": "買わない",
+      "1": "1回 (燃料1000, 行動力100)",
+      "2": "2回 (燃料2000, 行動力200)",
+      "3": "3回 (燃料4000, 行動力400)",
+      "4": "4回 (燃料6000, 行動力600)",
+      "5": "5回 (燃料10000, 行動力1000)"
     },
     "OilLimit": {
-      "name": "OpsiGeneral.OilLimit.name",
-      "help": "OpsiGeneral.OilLimit.help"
+      "name": "燃料をX以上に保つ",
+      "help": "燃料がこの値を下回る場合は行動力の購入を控える"
     },
     "RepairThreshold": {
-      "name": "OpsiGeneral.RepairThreshold.name",
-      "help": "OpsiGeneral.RepairThreshold.help"
+      "name": "修理のしきい値",
+      "help": "セイレーン作戦の海域を攻略後、いずれか1隻のHPがしきい値を下回っていたら、最寄りの港に戻って修理する\n0.0 ~ 1.0"
     },
     "DoRandomMapEvent": {
-      "name": "OpsiGeneral.DoRandomMapEvent.name",
-      "help": "OpsiGeneral.DoRandomMapEvent.help"
+      "name": "マップのランダムイベントを行う",
+      "help": "自動探査の後にマップ全体を再スキャンし、明石のショップで購入し、セイレーン情報収集装置を使い、セイレーン探査装置を使い、2艦隊が必要なギミックを解除する"
     },
     "AkashiShopFilter": {
-      "name": "OpsiGeneral.AkashiShopFilter.name",
-      "help": "OpsiGeneral.AkashiShopFilter.help"
+      "name": "明石ショップフィルター",
+      "help": "通常は変更や並べ替えの必要はないが、希望すれば変更できる\n行動力ボックスと紫コインを買う"
     }
   },
   "OpsiAshBeacon": {
     "_info": {
-      "name": "OpsiAshBeacon._info.name",
+      "name": "META戦設定",
       "help": "OpsiAshBeacon._info.help"
     },
     "AttackMode": {
-      "name": "OpsiAshBeacon.AttackMode.name",
+      "name": "META戦",
       "help": "OpsiAshBeacon.AttackMode.help",
       "current": "current",
       "current_dossier": "current_dossier"
     },
     "OneHitMode": {
-      "name": "OpsiAshBeacon.OneHitMode.name",
-      "help": "OpsiAshBeacon.OneHitMode.help"
+      "name": "一撃モード",
+      "help": "各META座標情報には1回だけ攻撃し、その後は30分ごとに救援を要請する\nMETAアーカイブでは無効"
     },
     "DossierAutoAttackMode": {
-      "name": "OpsiAshBeacon.DossierAutoAttackMode.name",
-      "help": "OpsiAshBeacon.DossierAutoAttackMode.help"
+      "name": "METAアーカイブで自動攻撃モードを使う",
+      "help": "最初の戦闘の後に自動攻撃モードを使う"
     },
     "RequestAssist": {
-      "name": "OpsiAshBeacon.RequestAssist.name",
-      "help": "OpsiAshBeacon.RequestAssist.help"
+      "name": "救援を要請",
+      "help": "攻撃前に、フレンド・大艦隊・ワールドから救援を要請する\nMETAアーカイブでは無効"
     },
     "EnsureFullyCollected": {
-      "name": "OpsiAshBeacon.EnsureFullyCollected.name",
-      "help": "OpsiAshBeacon.EnsureFullyCollected.help"
+      "name": "META座標情報200個を確実に集め切る",
+      "help": "META座標情報を集め切るまでは、行動力の保持設定を一時的に無視する。「オフニャ周回」を有効にする必要がある"
     }
   },
   "OpsiFleetFilter": {
     "_info": {
-      "name": "OpsiFleetFilter._info.name",
+      "name": "艦隊設定",
       "help": "OpsiFleetFilter._info.help"
     },
     "Filter": {
-      "name": "OpsiFleetFilter.Filter.name",
-      "help": "OpsiFleetFilter.Filter.help"
+      "name": "艦隊フィルター",
+      "help": "全ての艦隊が交代でボスを攻撃する。1つの艦隊が全滅したら、別の艦隊に交代する\n最終的にボスを倒せるよう、艦隊の戦力が十分であることを確認すること\n「CallSubmarine」を使うと攻撃前に潜水艦を呼び出せるが、実行間隔は60分に増える"
     }
   },
   "OpsiFleet": {
     "_info": {
-      "name": "OpsiFleet._info.name",
+      "name": "艦隊設定",
       "help": "OpsiFleet._info.help"
     },
     "Fleet": {
-      "name": "OpsiFleet.Fleet.name",
+      "name": "艦隊",
       "help": "OpsiFleet.Fleet.help",
       "1": "1",
       "2": "2",
@@ -2510,133 +2510,133 @@
       "4": "4"
     },
     "Submarine": {
-      "name": "OpsiFleet.Submarine.name",
-      "help": "OpsiFleet.Submarine.help"
+      "name": "潜水艦を呼ぶ",
+      "help": "有効にすると、実行間隔が30分ではなく60分になる"
     }
   },
   "OpsiExplore": {
     "_info": {
-      "name": "OpsiExplore._info.name",
-      "help": "OpsiExplore._info.help"
+      "name": "月次探索設定",
+      "help": "毎月初めにセイレーン作戦はリセットされる\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n世界が完全に開放されるまで、各海域を27分間隔で時計回りに巡回する\nセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用する必要はない"
     },
     "SpecialRadar": {
-      "name": "OpsiExplore.SpecialRadar.name",
-      "help": "OpsiExplore.SpecialRadar.help"
+      "name": "セイレーン海域情報を購入済み（燃料5000のアイテム）",
+      "help": "セイレーン海域情報の購入は必須ではない。購入済みの場合は有効にすること。\n各海域の攻略の間に27分待たずに、セイレーン作戦を連続で探索できる\n購入して手動で使用していない場合は選択できない"
     },
     "ForceRun": {
-      "name": "OpsiExplore.ForceRun.name",
-      "help": "OpsiExplore.ForceRun.help"
+      "name": "強制実行",
+      "help": "間隔を無視し、すべての秘密海域を攻略し、行動力を使って探査指令を提出する（潜水艦が有効な場合は潜水艦も）\n急いでいる場合を除き、通常は強制実行の必要はなく、間隔を空けて実行すればよい"
     },
     "LastZone": {
-      "name": "OpsiExplore.LastZone.name",
-      "help": "OpsiExplore.LastZone.help"
+      "name": "最後に完了した海域",
+      "help": "海域IDで自動的に更新される\n0に置き換えると進行状況がリセットされる\n完了済みの海域はスキップされる\n海域ID、またはCN/EN/JP/TWの海域名のどちらにも対応する。例: \"51\", \"NA Ocean SE Sector E\""
     }
   },
   "OpsiShop": {
     "_info": {
-      "name": "OpsiShop._info.name",
-      "help": "OpsiShop._info.help"
+      "name": "港補給設定",
+      "help": "セイレーン作戦のデイリー活動を完了する\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること\nセイレーン作戦のストーリーをクリアした翌月、つまり港のショップが新バージョンのショップになってからのみ利用できる"
     },
     "PresetFilter": {
-      "name": "OpsiShop.PresetFilter.name",
-      "help": "OpsiShop.PresetFilter.help",
+      "name": "港補給フィルター",
+      "help": "通常は変更の必要はない。備蓄物資交換券が溢れている場合は「高価値アイテムとMETA素材」を、新規の場合は「META素材なし」を使うこと。\n高価値アイテムには行動力、座標記録装置、T4以上のアイテムが含まれる。META素材にはMETA教本とMETA強化素材が含まれる。",
       "max_benefit": "max_benefit",
       "max_benefit_meta": "max_benefit_meta",
       "no_meta": "no_meta",
       "all": "all",
-      "custom": "custom"
+      "custom": "カスタム"
     },
     "CustomFilter": {
-      "name": "OpsiShop.CustomFilter.name",
-      "help": "OpsiShop.CustomFilter.help"
+      "name": "カスタムフィルター",
+      "help": "独自のフィルターを使うには、「港補給フィルター」を「カスタム」に設定すること。すべての選択肢は <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_en> で定義されている"
     }
   },
   "OpsiVoucher": {
     "_info": {
-      "name": "OpsiVoucher._info.name",
-      "help": "OpsiVoucher._info.help"
+      "name": "セイレーン作戦ショップ設定",
+      "help": "セイレーン作戦ショップで月次のアイテムを買う\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること"
     },
     "Filter": {
-      "name": "OpsiVoucher.Filter.name",
-      "help": "OpsiVoucher.Filter.help"
+      "name": "アイテムフィルター",
+      "help": "すべての選択肢は <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/reward_shop_filter_string> で定義されている"
     }
   },
   "OpsiDaily": {
     "_info": {
-      "name": "OpsiDaily._info.name",
-      "help": "OpsiDaily._info.help"
+      "name": "セイレーン作戦デイリー設定",
+      "help": "セイレーン作戦のデイリー活動を完了する\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること"
     },
     "DoMission": {
-      "name": "OpsiDaily.DoMission.name",
-      "help": "OpsiDaily.DoMission.help"
+      "name": "港の任務を行う",
+      "help": "港で任務を受注し、完了する"
     },
     "UseTuningSample": {
-      "name": "OpsiDaily.UseTuningSample.name",
-      "help": "OpsiDaily.UseTuningSample.help"
+      "name": "調整サンプルを使う",
+      "help": "すべての調整サンプルと上級調整サンプルを使う"
     }
   },
   "OpsiObscure": {
     "_info": {
-      "name": "OpsiObscure._info.name",
-      "help": "OpsiObscure._info.help"
+      "name": "秘密海域設定",
+      "help": "27分ごとに秘密海域を攻略する\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること"
     },
     "ForceRun": {
-      "name": "OpsiObscure.ForceRun.name",
-      "help": "OpsiObscure.ForceRun.help"
+      "name": "強制実行",
+      "help": "間隔を無視し、すべての秘密海域を攻略し、行動力を使って探査指令を提出する（潜水艦が有効な場合は潜水艦も）\n急いでいる場合を除き、通常は強制実行の必要はなく、間隔を空けて実行すればよい"
     }
   },
   "OpsiAbyssal": {
     "_info": {
-      "name": "OpsiAbyssal._info.name",
-      "help": "OpsiAbyssal._info.help"
+      "name": "異常海域設定",
+      "help": "異常海域を攻略する\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること"
     },
     "ForceRun": {
-      "name": "OpsiAbyssal.ForceRun.name",
-      "help": "OpsiAbyssal.ForceRun.help"
+      "name": "強制実行",
+      "help": "間隔を無視し、すべての異常海域を攻略し、行動力を使って探査指令を提出する（潜水艦が有効な場合は潜水艦も）\n急いでいる場合を除き、通常は強制実行の必要はなく、間隔を空けて実行すればよい"
     }
   },
   "OpsiStronghold": {
     "_info": {
-      "name": "OpsiStronghold._info.name",
-      "help": "OpsiStronghold._info.help"
+      "name": "セイレーン要塞設定",
+      "help": "週次のセイレーン要塞を攻略する\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること"
     },
     "ForceRun": {
-      "name": "OpsiStronghold.ForceRun.name",
-      "help": "OpsiStronghold.ForceRun.help"
+      "name": "強制実行",
+      "help": "間隔を無視し、すべてのセイレーン要塞を攻略し、行動力を使って探査指令を提出する（潜水艦が有効な場合は潜水艦も）\n急いでいる場合を除き、通常は強制実行の必要はなく、間隔を空けて実行すればよい"
     }
   },
   "OpsiMonthBoss": {
     "_info": {
-      "name": "OpsiMonthBoss._info.name",
-      "help": "OpsiMonthBoss._info.help"
+      "name": "アビータ戦設定",
+      "help": "アビータ戦（ノーマル/ハード）を攻略するには、この機能を使うために以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること\nノーマルのボスで失敗した場合はクリアするまで攻撃し、ハードのボスで失敗した場合はタスクを直接停止する"
     },
     "Mode": {
-      "name": "OpsiMonthBoss.Mode.name",
+      "name": "アビータ戦を攻略する難易度",
       "help": "OpsiMonthBoss.Mode.help",
-      "normal": "normal",
+      "normal": "ノーマル",
       "normal_hard": "normal_hard"
     },
     "CheckAdaptability": {
-      "name": "OpsiMonthBoss.CheckAdaptability.name",
+      "name": "適応が 203/203/156 以上のときだけボスを攻撃する",
       "help": "OpsiMonthBoss.CheckAdaptability.help"
     },
     "ForceRun": {
-      "name": "OpsiMonthBoss.ForceRun.name",
-      "help": "OpsiMonthBoss.ForceRun.help"
+      "name": "強制実行",
+      "help": "間隔を無視し、すべての異常海域を攻略し、行動力を使って探査指令を提出する（潜水艦が有効な場合は潜水艦も）\n急いでいる場合を除き、通常は強制実行の必要はなく、間隔を空けて実行すればよい"
     }
   },
   "OpsiMeowfficerFarming": {
     "_info": {
-      "name": "OpsiMeowfficerFarming._info.name",
-      "help": "OpsiMeowfficerFarming._info.help"
+      "name": "オフニャ周回設定",
+      "help": "指定した侵攻レベルの対象海域を時計回りに攻撃する\n以下の条件を満たす必要がある:\n- セイレーン作戦のストーリーと演習戦が完了していること\n- タスク「月次探索」が有効であること、またはセイレーン作戦ショップで燃料5000の特殊レーダー（セイレーン海域情報）を使用していること"
     },
     "ActionPointPreserve": {
-      "name": "OpsiMeowfficerFarming.ActionPointPreserve.name",
-      "help": "OpsiMeowfficerFarming.ActionPointPreserve.help"
+      "name": "行動力をX残す",
+      "help": "総行動力（所持品の行動力ボックスを含む）がこの値を下回ったらタスクを停止する。1000を推奨\nこの値はセイレーン作戦のリセット3日前には自動で300に減らされ、侵攻レベル1レベリングが有効な場合は1000になり、リセット前日には0になる"
     },
     "HazardLevel": {
-      "name": "OpsiMeowfficerFarming.HazardLevel.name",
-      "help": "OpsiMeowfficerFarming.HazardLevel.help",
+      "name": "対象海域の侵攻レベル",
+      "help": "行動力コストに対するオフニャの比率が高いため、3または5を推奨",
       "3": "3",
       "4": "4",
       "5": "5",
@@ -2644,18 +2644,18 @@
       "10": "10"
     },
     "TargetZone": {
-      "name": "OpsiMeowfficerFarming.TargetZone.name",
-      "help": "OpsiMeowfficerFarming.TargetZone.help"
+      "name": "対象海域ID",
+      "help": "海域ID、またはCN/EN/JP/TWの海域名のどちらにも対応する。例: \"51\", \"NA Ocean SE Sector E\"\n指定した場合、Alasは攻略のたびに同じ海域を繰り返す\n指定を解除するには、デフォルト値の0を使うか、欄を空にすること\n海域情報は <./module/os/map_data.py> から取得できる"
     }
   },
   "OpsiHazard1Leveling": {
     "_info": {
-      "name": "OpsiHazard1Leveling._info.name",
-      "help": "OpsiHazard1Leveling._info.help"
+      "name": "侵攻レベル1レベリング設定",
+      "help": "作戦補給コインを消費して、大量の経験値と少量の行動力を得る。\n1時間あたりの平均効率を最大にするため、装填済みの空母を1〜2隻編成することを推奨する。\n\n港のショップで商品を買えなくなる事態を避けるため、Alasは作戦補給コインを100,000枚保持する\n謎のショップで行動力を買うには大量の作戦補給コインが必要なため、この機能は、溢れた行動力でオフニャ周回を実行して補完する。"
     },
     "TargetZone": {
-      "name": "OpsiHazard1Leveling.TargetZone.name",
-      "help": "OpsiHazard1Leveling.TargetZone.help",
+      "name": "対象海域ID",
+      "help": "対象海域だけを攻撃する。ゲームのバグで海域が更新できなくなる事態の回避に使える",
       "0": "0",
       "44": "44",
       "22": "22"
@@ -2890,35 +2890,35 @@
   },
   "Daemon": {
     "_info": {
-      "name": "Daemon._info.name",
-      "help": "Daemon._info.help"
+      "name": "半自動クリック",
+      "help": "Alasが未対応のステージを攻撃する際に便利で、大量の手動クリックを省ける\nAlasが戦闘準備、戦闘後のドロップ、ストーリーのスキップ、自動退役、ポップアップを閉じる操作をクリックする\n移動が制限されている場合は自分の艦隊を移動させ、敵は自分で選ぶ必要がある"
     },
     "EnterMap": {
-      "name": "Daemon.EnterMap.name",
-      "help": "Daemon.EnterMap.help"
+      "name": "ステージ準備を自動クリック",
+      "help": "有効にする場合は、このツールを実行する前に艦隊を準備しておくこと"
     }
   },
   "OpsiDaemon": {
     "_info": {
-      "name": "OpsiDaemon._info.name",
-      "help": "OpsiDaemon._info.help"
+      "name": "セイレーン作戦 半自動クリック",
+      "help": "座標記録装置で出現する海域（異常海域など）やセイレーン作戦のストーリーを攻撃する際に便利で、大量の手動クリックを省ける\nAlasが戦闘準備、戦闘後のドロップ、ストーリーのスキップ、ポップアップを閉じる操作をクリックする\n敵の選択と海域の切り替えは自分で行う必要がある"
     },
     "RepairShip": {
-      "name": "OpsiDaemon.RepairShip.name",
-      "help": "OpsiDaemon.RepairShip.help"
+      "name": "港に近づいたら艦船を修理",
+      "help": "艦隊が港の範囲内に入ると、Alasが入港して艦船を修理し、出港する\n完了後は30秒以内に艦隊を港から離し、範囲外へ移動させること。そうしないと動作が繰り返される"
     },
     "SelectEnemy": {
-      "name": "OpsiDaemon.SelectEnemy.name",
-      "help": "OpsiDaemon.SelectEnemy.help"
+      "name": "近くの敵と資源を片付ける",
+      "help": "近くの敵と資源を片付け、片付け終わると新しい敵や物資を探す。これにより通常は海域全体を片付けられる。一部が残っている場合は手動で対処する必要がある"
     }
   },
   "EventStory": {
     "_info": {
-      "name": "EventStory._info.name",
-      "help": "EventStory._info.help"
+      "name": "イベントストーリー",
+      "help": "イベントストーリーを完了する。2024年12月19日以降に実装されたイベントのみ対応。約3分待つこと"
     },
     "SkipBattle": {
-      "name": "EventStory.SkipBattle.name",
+      "name": "ゲームを強制終了して戦闘をスキップ",
       "help": "EventStory.SkipBattle.help",
       "True": "True",
       "False": "False"
@@ -2965,11 +2965,11 @@
   },
   "Benchmark": {
     "_info": {
-      "name": "Benchmark._info.name",
-      "help": "Benchmark._info.help"
+      "name": "性能テスト",
+      "help": "どのスクリーンショット方式とクリック方式の組み合わせが最も速く、最適かをテストする\n速度は使用するエミュレーターやPCの構成によって変わる\nテスト後、「Alas」-「エミュレーター設定」で最も速いスクリーンショット方式と操作方式を選択すること"
     },
     "DeviceType": {
-      "name": "Benchmark.DeviceType.name",
+      "name": "デバイスタイプ",
       "help": "Benchmark.DeviceType.help",
       "emulator": "emulator",
       "plone_cloud_with_adb": "plone_cloud_with_adb",
@@ -2978,7 +2978,7 @@
       "android_phone_vmos": "android_phone_vmos"
     },
     "TestScene": {
-      "name": "Benchmark.TestScene.name",
+      "name": "テストシーン",
       "help": "Benchmark.TestScene.help",
       "screenshot_click": "screenshot_click",
       "screenshot": "screenshot",
@@ -2997,18 +2997,18 @@
   },
   "GameManager": {
     "_info": {
-      "name": "GameManager._info.name",
-      "help": "GameManager._info.help"
+      "name": "ゲーム管理",
+      "help": "未完成の機能。現在は、ゲームを強制終了し、終了後に起動するところまで実装されている"
     },
     "AutoRestart": {
-      "name": "GameManager.AutoRestart.name",
-      "help": "GameManager.AutoRestart.help"
+      "name": "自動ログイン",
+      "help": "ゲームが終了させられたとき、ゲームに再びログインする"
     }
   },
   "Storage": {
     "_info": {
-      "name": "Storage._info.name",
-      "help": "Storage._info.help"
+      "name": "タスクの状態",
+      "help": "タスクの内部状態を保存する。タスクに異常がある場合は手動でクリアすること"
     },
     "Storage": {
       "name": "Storage.Storage.name",
@@ -3018,7 +3018,7 @@
   "Gui": {
     "Aside": {
       "Install": "インストール",
-      "Home": "Gui.Aside.Home",
+      "Home": "ホーム",
       "Develop": "開発",
       "Performance": "機能",
       "Setting": "設定",
@@ -3064,8 +3064,8 @@
       "Log": "ログ",
       "Running": "実行中",
       "Pending": "隊列中",
-      "Waiting": "Waiting",
-      "NoTask": "No Task"
+      "Waiting": "待機中",
+      "NoTask": "タスクなし"
     },
     "AddAlas": {
       "PopupTitle": "新しいコンフィグを追加",
@@ -3090,7 +3090,7 @@
       "Import": "インポート",
       "Export": "エクスポート",
       "Delete": "削除",
-      "OverrideWarning": "This will override the current config!",
+      "OverrideWarning": "現在の設定ファイルを上書きします！",
       "ImportSuccess": "インポート成功",
       "NewSuccess": "追加成功",
       "Name": "コンフィグ名",
