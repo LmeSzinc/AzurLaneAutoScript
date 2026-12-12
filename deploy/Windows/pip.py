@@ -68,7 +68,7 @@ class PipManager(DeployConfig):
     def set_required_dependency(self) -> t.Set[DataDependency]:
         data = []
         regex = re.compile('(.*)==(.*)[ ]*#')
-        file = self.filepath('./requirements.txt')
+        file = self.requirements_file
         try:
             with open(file, 'r', encoding='utf-8') as f:
                 for line in f.readlines():
@@ -128,5 +128,5 @@ class PipManager(DeployConfig):
 
         logger.hr('Update Dependencies', 1)
         arg = ' ' + ' '.join(arg) if arg else ''
-        self.execute(f'{self.pip} install -r {self.requirements_file}{arg}')
+        self.execute(f'{self.pip} install -r "{self.requirements_file}"{arg}')
         Progress.UpdateDependency()
