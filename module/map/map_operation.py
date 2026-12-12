@@ -247,9 +247,15 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                     if hasattr(self, 'is_combat_loading') and self.is_combat_loading():
                         logger.warning('Entered map with is_combat_loading appeared')
                         break
+                    if hasattr(self, 'is_combat_executing') and self.is_combat_executing():
+                        logger.warning('Entered map with is_combat_executing appeared')
+                        break
                 else:
                     if hasattr(self, 'is_combat_loading') and self.is_combat_loading():
                         logger.warning('Entered map with is_combat_loading appeared')
+                        break
+                    if hasattr(self, 'is_combat_executing') and self.is_combat_executing():
+                        logger.warning('Entered map with is_combat_executing appeared')
                         break
                     if self.handle_in_map_with_enemy_searching():
                         # self.handle_map_after_combat_story()

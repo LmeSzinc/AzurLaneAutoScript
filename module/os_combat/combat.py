@@ -21,6 +21,9 @@ class Combat(Combat_, MapEventHandler):
 
         if self.is_combat_loading():
             return True
+        if self.is_combat_executing():
+            logger.info('is_combat_executing')
+            return True
 
         if self.appear(BATTLE_PREPARATION):
             return True
