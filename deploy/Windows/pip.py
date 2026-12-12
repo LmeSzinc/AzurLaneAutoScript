@@ -68,7 +68,7 @@ class PipManager(DeployConfig):
     def set_required_dependency(self) -> t.Set[DataDependency]:
         data = []
         regex = re.compile('(.*)==(.*)[ ]*#')
-        file = self.filepath('./requirements.txt')
+        file = self.requirements_file
         try:
             with open(file, 'r', encoding='utf-8') as f:
                 for line in f.readlines():
