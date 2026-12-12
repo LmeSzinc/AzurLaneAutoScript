@@ -3031,6 +3031,7 @@
       "ScrollOFF": "Auto Scroll OFF",
       "ClearLog": "Clear Log",
       "Setting": "Setting",
+      "TrayStatusBadge": "Show tray status badge",
       "CheckUpdate": "Check update",
       "ClickToUpdate": "Click to update",
       "RetryUpdate": "Retry update",

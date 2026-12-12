@@ -40,6 +40,7 @@ def func(ev: threading.Event):
     parser.add_argument(
         "--electron", action="store_true", help="Runs by electron client."
     )
+    parser.add_argument("--tray-status", action="store_true")
     parser.add_argument(
         "--ssl-key", dest="ssl_key", type=str, help="SSL key file path for HTTPS support"
     )
@@ -60,6 +61,7 @@ def func(ev: threading.Event):
     ssl_cert = args.ssl_cert or State.deploy_config.WebuiSSLCert
     ssl = ssl_key is not None and ssl_cert is not None
     State.electron = args.electron
+    State.windows_tray = args.electron and args.tray_status and sys.platform == "win32"
 
     logger.hr("Launcher config")
     logger.attr("Host", host)

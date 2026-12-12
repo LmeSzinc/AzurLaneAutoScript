@@ -3025,6 +3025,7 @@
       "AddAlas": "新增"
     },
     "Button": {
+      "TrayStatusBadge": "显示托盘状态角标",
       "Start": "启动",
       "Stop": "停止",
       "ScrollON": "自动滚动 开",
