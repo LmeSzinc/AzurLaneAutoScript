@@ -1,237 +1,221 @@
 import os
+from itertools import groupby
 
 import cv2
 import numpy as np
 from PIL import Image
 
+from module.base.decorator import cached_property
 from module.exception import RequestHumanTakeover
 from module.logger import logger
 
-logger.info('Loading OCR dependencies')
-from cnocr import CnOcr
-from cnocr.cn_ocr import (check_model_name, data_dir, gen_network, load_module,
-                          read_charset)
-from cnocr.fit.ctc_metrics import CtcMetrics
-from cnocr.hyperparams.cn_hyperparams import CnHyperparams as Hyperparams
-from module.device.pkg_resources import PACKAGE_CACHE
+
+def get_onnx_providers(ort, device):
+    if device != 'cpu' and 'CUDAExecutionProvider' in ort.get_available_providers():
+        return ['CUDAExecutionProvider', 'CPUExecutionProvider']
+    if device == 'gpu':
+        logger.warning('CUDA provider unavailable, using CPU for OCR')
+    return ['CPUExecutionProvider']
 
 
-def get_mxnet_context():
-    for dist in PACKAGE_CACHE.dict_installed_packages.values():
-        # mxnet_cu101
-        if dist.dist.startswith('mxnet_cu'):
-            logger.info(f'MXNet gpu package: {dist.dist}=={dist.version} found, using it')
-            return 'gpu'
+def get_session_options(ort):
+    options = ort.SessionOptions()
+    # Avoid a CPU-sized pool of spinning workers per language and Alas process.
+    options.intra_op_num_threads = 1
+    # Avoid retaining peak allocations or a memory plan per input shape.
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    return options
 
-    return 'cpu'
 
+class AlOcr:
+    # DropStatistics can override automatic device selection before first use.
+    OCR_DEVICE = 'auto'
+    # About 3 MiB for the first 65-channel feature map at height 32.
+    BATCH_COLUMNS = 384
 
-class AlOcr(CnOcr):
-    # 'cpu' or 'gpu'
-    # To use predict in gpu, the gpu version of mxnet must be installed.
-    CNOCR_CONTEXT = get_mxnet_context()
+    def __init__(self, name):
+        self.path = f'./bin/ocr_models/{name}.onnx'
+        self._loaded_session = None
+        self._candidates = None
 
-    def __init__(
-            self,
-            model_name='densenet-lite-gru',
-            model_epoch=None,
-            cand_alphabet=None,
-            root=data_dir(),
-            context='cpu',
-            name=None,
-    ):
-        self._args = (model_name, model_epoch, cand_alphabet, root, context, name)
-        self._model_loaded = False
+    @property
+    def _session(self):
+        # ZeroRPC inspects every model property at startup. Load only on first use.
+        if self._loaded_session is None:
+            self._loaded_session = self._load_session()
+        return self._loaded_session
 
-    def init(self,
-             model_name='densenet-lite-gru',
-             model_epoch=None,
-             cand_alphabet=None,
-             root=data_dir(),
-             context='cpu',
-             name=None,
-             ):
-        """
+    def _load_session(self):
+        try:
+            import onnxruntime as ort
+        except (ImportError, OSError) as error:
+            logger.critical(f'Cannot load ONNX Runtime. Check the installed OCR dependencies. {error}')
+            raise RequestHumanTakeover from error
 
-        :param model_name: 模型名称
-        :param model_epoch: 模型迭代次数
-        :param cand_alphabet: 待识别字符所在的候选集合。默认为 `None`，表示不限定识别字符范围
-        :param root: 模型文件所在的根目录。
-            Linux/Mac下默认值为 `~/.cnocr`，表示模型文件所处文件夹类似 `~/.cnocr/1.1.0/conv-lite-fc-0027`。
-            Windows下默认值为 ``。
-        :param context: 'cpu', or 'gpu'。表明预测时是使用CPU还是GPU。默认为CPU。
-        :param name: 正在初始化的这个实例名称。如果需要同时初始化多个实例，需要为不同的实例指定不同的名称。
-        """
-        check_model_name(model_name)
-        self._model_name = model_name
-        self._model_file_prefix = '{}-{}'.format(self.MODEL_FILE_PREFIX, model_name)
-        self._model_epoch = model_epoch
+        if not os.path.isfile(self.path):
+            logger.critical(f'OCR model not found: {self.path}')
+            raise RequestHumanTakeover
+        logger.info(f'Loading OCR model: {self.path}')
+        options = get_session_options(ort)
+        providers = get_onnx_providers(ort, self.OCR_DEVICE)
+        if 'CUDAExecutionProvider' not in providers:
+            return ort.InferenceSession(self.path, sess_options=options, providers=providers)
 
-        self._model_dir = root  # Change folder structure.
-        self._assert_and_prepare_model_files()
-        self._alphabet, self._inv_alph_dict = read_charset(
-            os.path.join(self._model_dir, 'label_cn.txt')
-        )
+        # The GPU wheel can advertise CUDA even when the driver or cuDNN is missing.
+        from onnxruntime.capi import _pybind_state as ort_state
+        try:
+            # Avoid exhaustive cuDNN benchmarking for every new line width.
+            session = ort.InferenceSession(
+                self.path, sess_options=options, providers=providers,
+                provider_options=[{'cudnn_conv_algo_search': 'HEURISTIC'}, {}])
+        except (RuntimeError, ValueError, OSError, ort_state.Fail, ort_state.RuntimeException,
+                ort_state.EPFail) as error:
+            logger.warning(f'CUDA session initialization failed, retrying on CPU: {error}')
+            return ort.InferenceSession(self.path, sess_options=options, providers=['CPUExecutionProvider'])
 
-        self._cand_alph_idx = None
-        # Alphabet will be set before calling ocr.
-        # self.set_cand_alphabet(cand_alphabet)
+        if 'CUDAExecutionProvider' in session.get_providers():
+            logger.info('OCR CUDA provider enabled')
+        else:
+            logger.warning('ONNX Runtime could not enable CUDA, using CPU for OCR')
+        return session
 
-        self._hp = Hyperparams()
-        self._hp._loss_type = None  # infer mode
-        self._hp._num_classes = len(self._alphabet)
-        # 传入''的话，也改成传入None
-        self._net_prefix = None if name == '' else name
+    @cached_property
+    def _alphabet(self):
+        # Keep one Unicode string per model. Index 0 is the CTC blank.
+        return '\0' + self._session.get_modelmeta().custom_metadata_map['alphabet']
 
-        self._mod = self._get_module(AlOcr.CNOCR_CONTEXT)
-
-    def ocr(self, img_fp):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
-
-        return super().ocr(img_fp)
-
-    def ocr_for_single_line(self, img_fp):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
-
-        return super().ocr_for_single_line(img_fp)
-
-    def ocr_for_single_lines(self, img_list):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
-
-        return super().ocr_for_single_lines(img_list)
+    def _candidate_ids(self, alphabet):
+        if alphabet is None:
+            return None
+        # Whitelists are short. The old inverse dictionary kept the last
+        # occurrence of duplicate labels in the Chinese alphabet.
+        ids = set()
+        for char in alphabet:
+            index = self._alphabet.rfind(char)
+            if index < 0:
+                raise KeyError(char)
+            ids.add(index)
+        return ids
 
     def set_cand_alphabet(self, cand_alphabet):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
+        self._candidates = self._candidate_ids(cand_alphabet)
 
-        return super().set_cand_alphabet(cand_alphabet)
+    @staticmethod
+    def _read_image(image):
+        if isinstance(image, str):
+            with Image.open(image) as source:
+                return np.asarray(source.convert('L'))
+        if image.ndim == 3:
+            if image.shape[2] == 1:
+                return image[:, :, 0]
+            return cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+        return image
 
-    """
-    Atomic version of the OCR methods above
-    handling set_cand_alphabet inside
-    """
+    @staticmethod
+    def _split_lines(image):
+        """Group short neighbouring strokes and preserve the CnOcr line margins."""
+        if image.mean() < 145:
+            image = 255 - image
+        height = image.shape[0]
+        blanks = np.flatnonzero((image >= 145).all(axis=1))
+        bounds = np.r_[0, blanks, height]
+        tallest = np.diff(bounds).max()
+        spans = []
+        pending = None
+        for start, end in zip(bounds, bounds[1:]):
+            if end - start <= 10:
+                continue
+            if end - start >= tallest - 2:
+                if pending is not None:
+                    spans.append(pending)
+                    pending = None
+                spans.append((start, end))
+            elif pending is None:
+                pending = (start, end)
+            elif end - pending[0] <= tallest + 2:
+                pending = (pending[0], end)
+            else:
+                spans.append(pending)
+                pending = (start, end)
+        if pending is not None:
+            spans.append(pending)
 
+        lines = []
+        for i, (start, end) in enumerate(spans):
+            margin = 2
+            if i:
+                margin = min(margin, start - spans[i - 1][1])
+            elif len(spans) > 1:
+                margin = min(margin, spans[1][0] - end)
+            lines.append(image[max(0, start - margin):end + margin])
+        return lines
+
+    @classmethod
+    def _batches(cls, images):
+        images = [cls._read_image(image) for image in images]
+        widths = [max(1, round(32 / image.shape[0] * image.shape[1])) for image in images]
+        # The backward GRU sees the right padding, so every chunk needs the
+        # original maximum width. The two pooling stages need at least 4 pixels.
+        padded = max(4, max(widths))
+        count = min(len(images), max(1, cls.BATCH_COLUMNS // padded))
+        batch = np.empty((count, 1, 32, padded), dtype=np.float32)
+        for start in range(0, len(images), count):
+            chunk = widths[start:start + count]
+            for i, width in enumerate(chunk):
+                resized = cv2.resize(images[start + i], (width, 32))
+                np.divide(resized, 255, out=batch[i, 0, :, :width], dtype=np.float32)
+                batch[i, 0, :, width:] = 0
+            yield batch[:len(chunk)], chunk
+
+    def _recognize(self, images, candidates):
+        if len(images) == 0:
+            return []
+        if candidates is not None and not candidates:
+            return [[] for _ in images]
+        session = self._session
+        results = []
+        for batch, widths in self._batches(images):
+            scores, indices = session.run(None, {'data': batch})
+            results.extend(self._decode(scores, indices, widths, candidates))
+        return results
+
+    def _decode(self, scores, indices, widths, candidates):
+        # The full softmax has at most one class above 0.5. Filtering its winner
+        # here is equivalent to masking all probabilities before greedy decoding.
+        indices[scores <= 0.5] = 0
+        lines = indices.reshape(-1, len(widths)).T
+        alphabet = self._alphabet
+        return [
+            [alphabet[i] for i, _ in groupby(line[:width // 4]) if i and (candidates is None or i in candidates)]
+            for line, width in zip(lines, widths)
+        ]
+
+    def ocr(self, img_fp):
+        return self._ocr(img_fp, self._candidates)
+
+    def _ocr(self, img_fp, candidates):
+        image = self._read_image(img_fp)
+        if min(image.shape) < 2:
+            return ''
+        return self._recognize(self._split_lines(image), candidates)
+
+    def ocr_for_single_line(self, img_fp):
+        return self.ocr_for_single_lines([img_fp])[0]
+
+    def ocr_for_single_lines(self, img_list):
+        return self._recognize(img_list, self._candidates)
+
+    # Keep an atomic request's whitelist local, including when sharing the RPC server.
     def atomic_ocr(self, img_fp, cand_alphabet=None):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
-
-        super().set_cand_alphabet(cand_alphabet)
-
-        return super().ocr(img_fp)
+        return self._ocr(img_fp, self._candidate_ids(cand_alphabet))
 
     def atomic_ocr_for_single_line(self, img_fp, cand_alphabet=None):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
-
-        super().set_cand_alphabet(cand_alphabet)
-
-        return super().ocr_for_single_line(img_fp)
+        return self.atomic_ocr_for_single_lines([img_fp], cand_alphabet)[0]
 
     def atomic_ocr_for_single_lines(self, img_list, cand_alphabet=None):
-        if not self._model_loaded:
-            self.init(*self._args)
-            self._model_loaded = True
-
-        super().set_cand_alphabet(cand_alphabet)
-
-        return super().ocr_for_single_lines(img_list)
-
-    def _assert_and_prepare_model_files(self):
-        model_dir = self._model_dir
-        model_files = [
-            'label_cn.txt',
-            '%s-%04d.params' % (self._model_file_prefix, self._model_epoch),
-            '%s-symbol.json' % self._model_file_prefix,
-        ]
-        file_prepared = True
-        for f in model_files:
-            f = os.path.join(model_dir, f)
-            if not os.path.exists(f):
-                file_prepared = False
-                logger.warning('can not find file %s', f)
-                break
-
-        if file_prepared:
-            return
-
-        # Disable auto downloading cnocr models when model not found.
-        # get_model_file(model_dir)
-        logger.warning(f'Ocr model not prepared: {model_dir}')
-        logger.warning(f'Required files: {model_files}')
-        logger.critical('Please check if required files of pre-trained OCR model exist')
-        raise RequestHumanTakeover
-
-    def _get_module(self, context):
-        network, self._hp = gen_network(self._model_name, self._hp, self._net_prefix)
-        hp = self._hp
-        prefix = os.path.join(self._model_dir, self._model_file_prefix)
-        data_names = ['data']
-        data_shapes = [(data_names[0], (hp.batch_size, 1, hp.img_height, hp.img_width))]
-        logger.info('Loading OCR model: %s' % self._model_dir)  # Change log appearance.
-        mod = load_module(
-            prefix,
-            self._model_epoch,
-            data_names,
-            data_shapes,
-            network=network,
-            net_prefix=self._net_prefix,
-            context=context,
-        )
-        return mod
-
-    def _preprocess_img_array(self, img):
-        """
-        :param img: image array with type mx.nd.NDArray or np.ndarray,
-        with shape [height, width] or [height, width, channel].
-        channel should be 1 (gray image) or 3 (color image).
-
-        :return: np.ndarray, with shape (1, height, width)
-        """
-        # Resize image using `cv2.resize` instead of `mxnet.image.imresize`
-        new_width = int(round(self._hp.img_height / img.shape[0] * img.shape[1]))
-        img = cv2.resize(img, (new_width, self._hp.img_height))
-        img = np.expand_dims(img, 0).astype('float32') / 255.0
-        return img
-
-    def _gen_line_pred_chars(self, line_prob, img_width, max_img_width):
-        """
-        Get the predicted characters.
-        :param line_prob: with shape of [seq_length, num_classes]
-        :param img_width:
-        :param max_img_width:
-        :return:
-        """
-        class_ids = np.argmax(line_prob, axis=-1)
-
-        class_ids *= np.max(line_prob, axis=-1) > 0.5  # Delete low confidence result
-
-        if img_width < max_img_width:
-            comp_ratio = self._hp.seq_len_cmpr_ratio
-            end_idx = img_width // comp_ratio
-            if end_idx < len(class_ids):
-                class_ids[end_idx:] = 0
-        prediction, start_end_idx = CtcMetrics.ctc_label(class_ids.tolist())
-        alphabet = self._alphabet
-        res = [alphabet[p] if alphabet[p] != '<space>' else ' ' for p in prediction]
-
-        return res
+        return self._recognize(img_list, self._candidate_ids(cand_alphabet))
 
     def debug(self, img_list):
-        """
-        Args:
-            img_list: List of numpy array, (height, width)
-        """
-        self.init(*self._args)
-        img_list = [(self._preprocess_img_array(img) * 255.0).astype(np.uint8) for img in img_list]
-        img_list, img_widths = self._pad_arrays(img_list)
-        image = cv2.hconcat(img_list)[0, :, :]
-        Image.fromarray(image).show()
+        lines = [(np.hstack(batch[:, 0]) * 255).astype(np.uint8) for batch, _ in self._batches(img_list)]
+        Image.fromarray(np.hstack(lines)).show()

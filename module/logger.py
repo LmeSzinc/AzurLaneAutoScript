@@ -12,14 +12,6 @@ from rich.style import Style
 from rich.theme import Theme
 from rich.traceback import Traceback
 
-
-def empty_function(*args, **kwargs):
-    pass
-
-
-# cnocr will set root logger in cnocr.utils
-# Delete logging.basicConfig to avoid logging the same message twice.
-logging.basicConfig = empty_function
 logging.raiseExceptions = True  # Set True if wanna see encode errors on console
 
 # Remove HTTP keywords (GET, POST etc.)
