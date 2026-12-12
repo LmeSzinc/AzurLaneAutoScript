@@ -65,7 +65,7 @@ Deploy:
     InstallUiautomator2: true
 
   Ocr:
-    # Run Ocr as a service, can reduce memory usage by not import mxnet everytime you start an alas instance
+    # Run OCR as a service to share loaded models between Alas instances
 
     # Whether to use ocr server
     # [Default] false

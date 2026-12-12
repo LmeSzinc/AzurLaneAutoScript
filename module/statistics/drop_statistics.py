@@ -6,7 +6,6 @@ from tqdm import tqdm
 from module.base.decorator import cached_property
 from module.base.utils import load_image
 from module.logger import logger
-from module.ocr.al_ocr import AlOcr
 from module.ocr.ocr import Ocr
 from module.statistics.battle_status import BattleStatusStatistics
 from module.statistics.campaign_bonus import CampaignBonusStatistics
@@ -18,13 +17,14 @@ class DropStatistics:
     DROP_FOLDER = './screenshots'
     TEMPLATE_FOLDER = 'item_templates'
     TEMPLATE_BASIC = './assets/stats_basic'
-    CNOCR_CONTEXT = 'cpu'
+    OCR_DEVICE = 'cpu'
     CSV_FILE = 'drop_result.csv'
     CSV_OVERWRITE = True
     CSV_ENCODING = 'utf-8'
 
     def __init__(self):
-        AlOcr.CNOCR_CONTEXT = DropStatistics.CNOCR_CONTEXT
+        from module.ocr.al_ocr import AlOcr
+        AlOcr.OCR_DEVICE = DropStatistics.OCR_DEVICE
         Ocr.SHOW_LOG = False
         if not os.path.exists(self.template_folder):
             shutil.copytree(DropStatistics.TEMPLATE_BASIC, self.template_folder)
@@ -146,9 +146,8 @@ if __name__ == '__main__':
     # This will load {DROP_FOLDER}/{TEMPLATE_FOLDER}.
     # If folder doesn't exist, auto copy from './assets/stats_basic'
     DropStatistics.TEMPLATE_FOLDER = 'campaign_13_1_template'
-    # 'cpu' or 'gpu', default to 'cpu'.
-    # Use 'gpu' for faster prediction, but you must have the gpu version of mxnet installed.
-    DropStatistics.CNOCR_CONTEXT = 'cpu'
+    # Local OCR uses 'cpu' by default. Set 'gpu' to prefer CUDA with onnxruntime-gpu.
+    DropStatistics.OCR_DEVICE = 'cpu'
     # Name of the output csv file.
     # This will write to {DROP_FOLDER}/{CSV_FILE}.
     DropStatistics.CSV_FILE = 'drop_results.csv'

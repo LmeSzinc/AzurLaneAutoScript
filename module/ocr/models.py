@@ -2,10 +2,9 @@ from module.base.decorator import cached_property
 
 
 class OcrModel:
+    # Training details and validation scores refer to the original checkpoints.
     @cached_property
     def azur_lane(self):
-        # Folder: ./bin/cnocr_models/azur_lane
-        # Size: 3.25MB
         # Model: densenet-lite-gru
         # Epoch: 15
         # Validation accuracy: 99.43%
@@ -13,13 +12,10 @@ class OcrModel:
         # Charset: 0123456789ABCDEFGHIJKLMNPQRSTUVWXYZ:/- (Letter 'O' and <space> is not included)
         # _num_classes: 39
         from module.ocr.al_ocr import AlOcr
-        return AlOcr(model_name='densenet-lite-gru', model_epoch=15, root='./bin/cnocr_models/azur_lane',
-                     name='azur_lane')
+        return AlOcr('azur_lane')
 
     @cached_property
     def azur_lane_jp(self):
-        # Folder: ./bin/cnocr_models/azur_lane_jp
-        # Size: 3.25MB
         # Model: densenet-lite-gru
         # Epoch: 20
         # Validation accuracy: 99.01%
@@ -27,13 +23,10 @@ class OcrModel:
         # Charset: 0123456789ABCDEFGHIJKLMNPQRSTUVWXYZ:/- (Letter 'O' and <space> is not included)
         # _num_classes: 39
         from module.ocr.al_ocr import AlOcr
-        return AlOcr(model_name='densenet-lite-gru', model_epoch=20, root='./bin/cnocr_models/azur_lane_jp',
-                     name='azur_lane_jp')
+        return AlOcr('azur_lane_jp')
 
     @cached_property
     def cnocr(self):
-        # Folder: ./bin/cnocr_models/cnocr
-        # Size: 9.51MB
         # Model: densenet-lite-gru
         # Epoch: 39
         # Validation accuracy: 99.04%
@@ -41,17 +34,16 @@ class OcrModel:
         # Charset: Number, English character, Chinese character, symbols, <space>
         # _num_classes: 6426
         from module.ocr.al_ocr import AlOcr
-        return AlOcr(model_name='densenet-lite-gru', model_epoch=39, root='./bin/cnocr_models/cnocr', name='cnocr')
+        return AlOcr('cnocr')
 
     @cached_property
     def jp(self):
+        # Epoch: 125
         from module.ocr.al_ocr import AlOcr
-        return AlOcr(model_name='densenet-lite-gru', model_epoch=125, root='./bin/cnocr_models/jp', name='jp')
+        return AlOcr('jp')
 
     @cached_property
     def tw(self):
-        # Folder: ./bin/cnocr_models/tw
-        # Size: 8.43MB
         # Model: densenet-lite-gru
         # Epoch: 63
         # Validation accuracy: 99.24%
@@ -59,7 +51,7 @@ class OcrModel:
         # Charset: Numbers, Upper english characters, Chinese traditional characters
         # _num_classes: 5322
         from module.ocr.al_ocr import AlOcr
-        return AlOcr(model_name='densenet-lite-gru', model_epoch=63, root='./bin/cnocr_models/tw', name='tw')
+        return AlOcr('tw')
 
 
 OCR_MODEL = OcrModel()

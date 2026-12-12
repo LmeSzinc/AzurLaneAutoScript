@@ -87,31 +87,8 @@ class Resource:
 
 
 def release_resources(next_task=''):
-    # Release all OCR models
-    # Usually to have 2 models loaded and each model takes about 20MB
-    # This will release 20-40MB
-    from module.webui.setting import State
-    if State.deploy_config.UseOcrServer:
-        if not next_task:
-            # Disconnect OCR server on idle
-            from module.ocr.ocr import OCR_MODEL
-            try:
-                OCR_MODEL.close()
-            except AttributeError:
-                pass
-    else:
-        # Release only when using per-instance OCR
-        from module.ocr.ocr import OCR_MODEL
-        if 'Opsi' in next_task or 'commission' in next_task:
-            # OCR models will be used soon, don't release
-            models = []
-        elif next_task:
-            # Release OCR models except 'azur_lane'
-            models = ['cnocr', 'jp', 'tw']
-        else:
-            models = ['azur_lane', 'cnocr', 'jp', 'tw']
-        for model in models:
-            del_cached_property(OCR_MODEL, model)
+    from module.ocr.resource import release_ocr_resources
+    release_ocr_resources(next_task)
 
     # Release assets cache
     # module.ui has about 80 assets and takes about 3MB
