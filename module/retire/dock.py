@@ -26,7 +26,9 @@ if server.server != 'jp':
     CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(77, 5, 138, 27), name='LEVEL')
     CARD_EMOTION_GRIDS = CARD_GRIDS.crop(area=(23, 29, 48, 52), name='EMOTION')
 else:
-    CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(74, 5, 136, 27), name='LEVEL')
+    # Level text ends at x=129, gold frame of some cards has its corner from x=130.
+    # With x=136 the corner is read as a 4th digit, Lv.120 as '1201', and x=134 misreads a dim Lv.104.
+    CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(74, 5, 135, 27), name='LEVEL')
     CARD_EMOTION_GRIDS = CARD_GRIDS.crop(area=(21, 29, 71, 48), name='EMOTION')
 
 DOCK_SCROLL = Scroll(DOCK_SCROLL, color=(247, 211, 66), name='DOCK_SCROLL')
