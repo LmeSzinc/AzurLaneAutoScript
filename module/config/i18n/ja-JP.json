@@ -1909,40 +1909,40 @@
   },
   "MedalShop2": {
     "_info": {
-      "name": "MedalShop._info.name",
-      "help": "MedalShop._info.help"
+      "name": "勲章交換設定",
+      "help": ""
     },
     "Filter": {
-      "name": "MedalShop.Filter.name",
-      "help": "MedalShop.Filter.help"
+      "name": "アイテムフィルター",
+      "help": "全てのオプションは <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/reward_shop_filter_string> で定義されている\n他のショップと異なり、以下の選択肢は曖昧なアイテム「改造図」と「パーツ」の不明な分を補うためのもの\nさらに「パーツ」には、特定の種別とワイルド（汎用）の両方がある\n特定の種別を狙う場合は「PlateGeneralT3 > PlateWildT3」のような文字列の組み合わせを使うこと。そうでなければ「PlateT3」で購入可能なT3パーツを全て購入する\n開発ドックの設計図については「DR > PR」の使用が推奨される。余剰分は試作型コア通貨に変換するとよい"
     },
     "RETROFIT_T1": {
-      "name": "MedalShop.RETROFIT_T1.name",
-      "help": "MedalShop.RETROFIT_T1.help",
+      "name": "改造図T1の艦種",
+      "help": "",
       "dd": "駆逐",
       "cl": "巡洋",
       "bb": "戦艦",
       "cv": "空母"
     },
     "RETROFIT_T2": {
-      "name": "MedalShop.RETROFIT_T2.name",
-      "help": "MedalShop.RETROFIT_T2.help",
+      "name": "改造図T2の艦種",
+      "help": "",
       "dd": "駆逐",
       "cl": "巡洋",
       "bb": "戦艦",
       "cv": "空母"
     },
     "RETROFIT_T3": {
-      "name": "MedalShop.RETROFIT_T3.name",
-      "help": "MedalShop.RETROFIT_T3.help",
+      "name": "改造図T3の艦種",
+      "help": "",
       "dd": "駆逐",
       "cl": "巡洋",
       "bb": "戦艦",
       "cv": "空母"
     },
     "PLATE_T1": {
-      "name": "MedalShop.PLATE_T1.name",
-      "help": "MedalShop.PLATE_T1.help",
+      "name": "パーツT1の種別",
+      "help": "",
       "general": "汎用",
       "gun": "艦砲",
       "torpedo": "魚雷",
@@ -1950,8 +1950,8 @@
       "plane": "艦載機"
     },
     "PLATE_T2": {
-      "name": "MedalShop.PLATE_T2.name",
-      "help": "MedalShop.PLATE_T2.help",
+      "name": "パーツT2の種別",
+      "help": "",
       "general": "汎用",
       "gun": "艦砲",
       "torpedo": "魚雷",
@@ -1959,8 +1959,8 @@
       "plane": "艦載機"
     },
     "PLATE_T3": {
-      "name": "MedalShop.PLATE_T3.name",
-      "help": "MedalShop.PLATE_T3.help",
+      "name": "パーツT3の種別",
+      "help": "",
       "general": "汎用",
       "gun": "艦砲",
       "torpedo": "魚雷",
@@ -1970,7 +1970,7 @@
   },
   "MeritShop": {
     "_info": {
-      "name": "勲章交換設定",
+      "name": "特別補給設定",
       "help": "MeritShop._info.help"
     },
     "Refresh": {
@@ -2131,7 +2131,7 @@
       "help": "Mail._info.help"
     },
     "ClaimMerit": {
-      "name": "勲章メールを受け取る",
+      "name": "戦果メールを受け取る",
       "help": "Mail.ClaimMerit.help"
     },
     "ClaimMaintenance": {
