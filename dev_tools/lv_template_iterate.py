@@ -114,7 +114,7 @@ def main():
     seed = create_seed(samples, LevelOcr(buttons=[]), args.server == 'jp')
     template = refine_template(seed, samples, args.threshold, args.max_rounds)
 
-    output = root / 'assets' / args.server / 'retire' / 'TEMPLATE_LEVEL.png'
+    output = root / 'assets' / args.server / 'ship_manager' / 'TEMPLATE_LEVEL.png'
     output.parent.mkdir(parents=True, exist_ok=True)
     pixels = np.clip(np.rint(template), 0, 255).astype(np.uint8)
     Image.fromarray(pixels).save(str(output))

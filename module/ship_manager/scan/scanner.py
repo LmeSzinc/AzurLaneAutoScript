@@ -11,12 +11,9 @@ from module.combat.level import LevelOcr
 from module.exception import ScriptError
 from module.logger import logger
 from module.ocr.ocr import Digit
-from module.retire.assets import (DOCK_FIRST_NPC, TEMPLATE_FLEET_1, TEMPLATE_FLEET_2,
-                                  TEMPLATE_FLEET_3, TEMPLATE_FLEET_4,
-                                  TEMPLATE_FLEET_5, TEMPLATE_FLEET_6,
-                                  TEMPLATE_IN_BATTLE, TEMPLATE_IN_COMMISSION,
-                                  TEMPLATE_IN_EVENT_FLEET, TEMPLATE_LEVEL)
+from module.retire.assets import DOCK_FIRST_NPC
 from module.retire.dock import CARD_EMOTION_GRIDS, CARD_GRIDS, CARD_LEVEL_GRIDS
+from module.ship_manager.assets import *
 from module.ship_manager.data import ShipInfo
 from module.ship_manager.image_hash import ImageHash
 from module.ship_manager.model import UNKNOWN, Ship
@@ -229,7 +226,7 @@ class EmotionScanner(OcrBasedScanner[int]):
 
 
 class FleetScanner(TemplateBasedScanner[int]):
-    similarity: float = 0.80
+    similarity: float = 0.75
 
     def _init_grids(self) -> ButtonGrid:
         return CARD_GRIDS.crop(area=(0, 117, 35, 162), name="FLEET")
@@ -256,14 +253,7 @@ class FleetScanner(TemplateBasedScanner[int]):
             for template, fleet in self._templates.items()
         ]
         similarity, fleet = max(scores, key=lambda item: item[0])
-        if similarity > self.similarity:
-            return fleet
-
-        similarity, fleet = max(
-            (item for item in scores if item[1] in (1, 3, 4)),
-            key=lambda item: item[0],
-        )
-        return fleet if similarity > 0.65 else self._post_match(image)
+        return fleet if similarity > self.similarity else self._post_match(image)
 
     def _post_match(self, image: np.ndarray) -> int:
         return 0
