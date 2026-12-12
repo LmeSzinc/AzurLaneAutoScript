@@ -21,6 +21,7 @@ class ModelProxy:
         cls.client.connect(f"tcp://{address}")
         try:
             cls.client.hello()
+            cls.online = True
             logger.info("Successfully connected to OCR server")
         except:
             cls.online = False
@@ -180,6 +181,9 @@ class ModelProxyFactory:
 
     def close(self):
         ModelProxy.close()
+
+
+OCR_PROXY = ModelProxyFactory()
 
 
 def start_ocr_server(port=22268):

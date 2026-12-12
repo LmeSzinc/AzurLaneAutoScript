@@ -1,3 +1,4 @@
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -122,3 +123,51 @@ class TestOcr(unittest.TestCase):
             with self.assertRaises(state.InvalidGraph):
                 _ = self.models.cnocr._session
             self.assertEqual([args[1]['providers'] for args in create.call_args_list], [cuda, cpu, cuda, cuda])
+
+    def test_rpc_cleanup_does_not_import_local_models(self):
+        from module.base.resource import release_resources
+        from module.ocr.rpc import OCR_PROXY
+        from module.webui.setting import State
+
+        with patch.object(State, '_deploy_config_', Mock(UseOcrServer=True), create=True), \
+                patch.object(OCR_PROXY, 'close') as close, patch.dict(sys.modules):
+            sys.modules.pop('module.ocr.models', None)
+            release_resources('Campaign')
+            close.assert_not_called()
+            release_resources()
+            close.assert_called_once()
+            self.assertNotIn('module.ocr.models', sys.modules)
+
+    def test_local_cleanup_preserves_models_for_next_task(self):
+        from module.base.resource import release_resources
+
+        digits = {'azur_lane', 'azur_lane_jp'}
+        models = digits | {'cnocr', 'jp', 'tw'}
+        with patch('module.ocr.models.OCR_MODEL', self.models):
+            for name in models:
+                getattr(self.models, name)
+            for task in ('OpsiExplore', 'commission'):
+                release_resources(task)
+                self.assertEqual(set(vars(self.models)), models)
+            release_resources('Campaign')
+            self.assertEqual(set(vars(self.models)), digits)
+            release_resources()
+            self.assertFalse(vars(self.models))
+
+    def test_rpc_idle_releases_local_fallback_after_reconnect(self):
+        from module.base.resource import release_resources
+        from module.ocr.rpc import ModelProxy
+        from module.webui.setting import State
+
+        with patch('module.ocr.models.OCR_MODEL', self.models), \
+                patch.object(State, '_deploy_config_', Mock(UseOcrServer=True), create=True), \
+                patch.object(ModelProxy, 'online', False), patch.object(ModelProxy, 'client', None), \
+                patch('zerorpc.Client') as client:
+            proxy = ModelProxy('azur_lane_jp')
+            proxy.ocr_for_single_line(np.zeros((32, 32), np.uint8))
+            self.assertIn('azur_lane_jp', vars(self.models))
+            ModelProxy.init()
+            self.assertTrue(ModelProxy.online)
+            release_resources()
+            client.return_value.close.assert_called_once()
+            self.assertNotIn('azur_lane_jp', vars(self.models))
