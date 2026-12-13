@@ -32,7 +32,7 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
 
         return False
 
-    def map_offensive_auto_search(self, skip_first_screenshot=True):
+    def map_offensive_auto_search(self):
         """
         Pages:
             in: in_map, MAP_OFFENSIVE
@@ -58,6 +58,9 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
 
             # Break
             if self.is_combat_loading():
+                break
+            if self.is_combat_executing():
+                logger.info('is_combat_executing')
                 break
 
     def auto_search_watch_fleet(self, checked=False):
