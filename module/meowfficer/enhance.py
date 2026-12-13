@@ -9,7 +9,7 @@ from module.ui.assets import MEOWFFICER_GOTO_DORMMENU
 from module.ui.page import page_meowfficer
 
 MEOWFFICER_SELECT_GRID = ButtonGrid(
-    origin=(751, 237), delta=(130, 147), button_shape=(70, 20), grid_shape=(4, 3),
+    origin=(761, 234), delta=(130, 146), button_shape=(90, 22), grid_shape=(4, 3),
     name='MEOWFFICER_SELECT_GRID')
 MEOWFFICER_FEED_GRID = ButtonGrid(
     origin=(783, 189), delta=(130, 148), button_shape=(46, 46), grid_shape=(4, 3),
@@ -65,7 +65,10 @@ class MeowfficerEnhance(MeowfficerBase):
                 click_timer.reset()
                 continue
 
-            if self.image_color_count(MEOWFFICER_SELECT_GRID[x, y], color=(255, 255, 255), threshold=9, count=100):
+            # Detect the bright yellow dashed selection ring across the name pill
+            # (clamped above the white footer at y=550, avoiding row-2 false negatives
+            # and row-3 white-border false positives)
+            if self.image_color_count(MEOWFFICER_SELECT_GRID[x, y], color=(255, 224, 132), threshold=35, count=40):
                 break
 
             if click_timer.reached():
@@ -154,6 +157,8 @@ class MeowfficerEnhance(MeowfficerBase):
             MEOWFFICER_ENHANCE_CONFIRM
         ])
         current = 0
+        prev_current = -1
+        no_progress = 0
         retry = Timer(1, count=2)
         skip_first_screenshot = True
 
@@ -168,6 +173,11 @@ class MeowfficerEnhance(MeowfficerBase):
             if not remain:
                 break
 
+            # Exit if target meowfficer already reaches Lv.30 max EXP cap with <10 fodder
+            if current > 0 and self.info_bar_count():
+                logger.info(f'Target meowfficer reached max EXP cap at {current} fodder, confirming')
+                break
+
             # Scan for feed, exit if none
             buttons = self.meow_feed_scan()
             if not len(buttons):
@@ -177,6 +187,14 @@ class MeowfficerEnhance(MeowfficerBase):
             # apply green check mark
             # Sleep for stable image
             if retry.reached():
+                if current > 0 and current == prev_current:
+                    no_progress += 1
+                    if no_progress >= 2:
+                        logger.info(f'Feed selection stabilized at {current} fodder (max EXP cap), confirming')
+                        break
+                else:
+                    prev_current = current
+                    no_progress = 0
                 for button in buttons:
                     self.device.click(button)
                 retry.reset()
