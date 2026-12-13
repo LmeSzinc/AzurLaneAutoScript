@@ -1,4 +1,4 @@
-from module.base.button import ButtonGrid
+from module.base.button import Button, ButtonGrid
 from module.base.timer import Timer
 from module.logger import logger
 from module.meowfficer.assets import *
@@ -7,6 +7,22 @@ from module.meowfficer.buy import MEOWFFICER_COINS
 from module.ocr.ocr import Digit, DigitCounter
 from module.ui.assets import MEOWFFICER_GOTO_DORMMENU
 from module.ui.page import page_meowfficer
+from module.ui.scroll import Scroll
+
+MAX_ENHANCE_INDEX = 200
+MEOWFFICER_LIST_SCROLL = Scroll(
+    area=(1246, 138, 1256, 546), color=(254, 218, 101), is_vertical=True,
+    name='MEOWFFICER_LIST_SCROLL')
+MEOWFFICER_ENHANCE_CAPACITY = DigitCounter(
+    OCR_MEOWFFICER_CAPACITY, letter=(131, 121, 123), threshold=64)
+
+# Cat Lodge 4-column inventory grid geometry (1280x720)
+_GRID_COL_X = (806, 936, 1066, 1196)
+_GRID_ROW0_Y = 198.0
+_GRID_ROW_H = 148.0
+_GRID_BOTTOM_PAD = 16.0
+_GRID_SAFE_Y_MIN = 158
+_GRID_SAFE_Y_MAX = 516
 
 MEOWFFICER_SELECT_GRID = ButtonGrid(
     origin=(751, 237), delta=(130, 147), button_shape=(70, 20), grid_shape=(4, 3),
@@ -34,22 +50,145 @@ OCR_MEOWFFICER_ENHANCE_LEVEL = MeowfficerLevelOcr(OCR_MEOWFFICER_ENHANCE_LEVEL, 
 
 
 class MeowfficerEnhance(MeowfficerBase):
-    def _meow_select(self, skip_first_screenshot=True):
+    def _get_lodge_total_count(self):
         """
-        Select the target meowfficer in the
-        MEOWFFICER_SELECT_GRID (4x3)
-        Ensure through dotted yellow/white
-        circle appearance after click
+        Read current Meowfficer count from OCR_MEOWFFICER_CAPACITY (e.g. `26/40` -> 26).
+
+        Returns:
+            int: Current Meowfficer count, falling back to 12 if OCR fails.
+        """
+        current, _, total = MEOWFFICER_ENHANCE_CAPACITY.ocr(self.device.image)
+        if total <= 0 or current <= 0:
+            return 12
+        return current
+
+    @staticmethod
+    def _compute_scroll_and_grid_pos(slot_index, total_cats):
+        """
+        Map a 1-based slot index (1..200) in the 4-column Cat Lodge list to
+        (scroll_position in [0.0, 1.0], visible_col in 0..3, visible_row in 0..2).
+        """
+        idx0 = max(0, slot_index - 1)
+        col = idx0 % 4
+        target_row = idx0 // 4
+        total_rows = max(3, (max(total_cats, slot_index) + 3) // 4)
+
+        if total_rows <= 3 or target_row < 3:
+            return 0.0, col, min(target_row, 2)
+
+        max_top_row = total_rows - 3
+        if target_row >= total_rows - 1:
+            top_row = max_top_row
+            vis_row = 2
+        elif target_row == total_rows - 2:
+            top_row = max_top_row
+            vis_row = 1
+        else:
+            top_row = min(max_top_row, max(0, target_row - 1))
+            vis_row = target_row - top_row
+
+        scroll_pos = round(top_row / max_top_row, 3) if max_top_row > 0 else 0.0
+        return scroll_pos, col, max(0, min(vis_row, 2))
+
+    @staticmethod
+    def _predict_row_center_y(target_row, total_rows, actual_scroll):
+        """
+        Compute the exact on-screen Y center of `target_row` from the live measured
+        scrollbar position `actual_scroll` so Scroll.set +/-0.05 tolerance cannot cause
+        off-by-one row clicks.
+        """
+        if total_rows <= 3:
+            return _GRID_ROW0_Y + target_row * _GRID_ROW_H
+        s_norm = max(0.0, min(1.0, (actual_scroll - 0.01) / 0.98))
+        scroll_span = (total_rows - 3) * _GRID_ROW_H + _GRID_BOTTOM_PAD
+        return _GRID_ROW0_Y + target_row * _GRID_ROW_H - s_norm * scroll_span
+
+    def _is_slot_selected_at(self, cx, cy):
+        """
+        Confirm selection for a dynamically positioned card at `(cx, cy)` by checking
+        the bright yellow dashed selection ring across its name pill (clamped above y=548).
+        """
+        y1 = max(140, int(cy) + 36)
+        y2 = min(548, int(cy) + 58)
+        if y2 - y1 < 10:
+            return False
+        box = (max(730, int(cx) - 45), y1, min(1245, int(cx) + 45), y2)
+        btn = Button(area=box, color=(255, 224, 132), button=box, name='MEOWFFICER_SELECT_DYNAMIC')
+        return self.image_color_count(btn, color=(255, 224, 132), threshold=35, count=40)
+
+    def _meow_select(self, skip_first_screenshot=True, total_cats=None):
+        """
+        Select the target meowfficer in the Cat Lodge list.
+        Supports slots 1..12 directly and slots >12 via dynamic scrollbar position
+        feedback (`cal_position` -> linear pixel Y projection).
 
         Args:
             skip_first_screenshot (bool):
+            total_cats (int): Optional pre-read Cat Lodge count.
         """
-        # Calculate (x, y) coordinate within
-        # MEOWFFICER_SELECT/FEED_GRID (4x3) for
-        # enhance target
-        index = self.config.MeowfficerTrain_EnhanceIndex - 1
-        x = index if index < 4 else index % 4
-        y = index // 4
+        slot_index = self.config.MeowfficerTrain_EnhanceIndex
+        if total_cats is None:
+            total_cats = self._get_lodge_total_count()
+
+        scroll_pos, x, y = self._compute_scroll_and_grid_pos(slot_index, total_cats)
+        target_row = max(0, slot_index - 1) // 4
+        total_rows = max(3, (max(total_cats, slot_index) + 3) // 4)
+
+        if MEOWFFICER_LIST_SCROLL.appear(self):
+            if scroll_pos <= 0.0:
+                if not MEOWFFICER_LIST_SCROLL.at_top(self):
+                    MEOWFFICER_LIST_SCROLL.set_top(main=self, skip_first_screenshot=skip_first_screenshot)
+                    skip_first_screenshot = True
+            else:
+                if scroll_pos >= 0.99:
+                    if not MEOWFFICER_LIST_SCROLL.at_bottom(self):
+                        MEOWFFICER_LIST_SCROLL.set_bottom(main=self, skip_first_screenshot=skip_first_screenshot)
+                        skip_first_screenshot = True
+                else:
+                    cur_scroll = MEOWFFICER_LIST_SCROLL.cal_position(self)
+                    cur_y = self._predict_row_center_y(target_row, total_rows, cur_scroll)
+                    if not (_GRID_SAFE_Y_MIN <= cur_y <= _GRID_SAFE_Y_MAX):
+                        MEOWFFICER_LIST_SCROLL.set(scroll_pos, main=self, skip_first_screenshot=skip_first_screenshot)
+                        skip_first_screenshot = True
+
+                # Measure actual scrollbar position and compute exact on-screen Y
+                self.device.screenshot()
+                actual_scroll = MEOWFFICER_LIST_SCROLL.cal_position(self)
+                pred_y = self._predict_row_center_y(target_row, total_rows, actual_scroll)
+                if not (_GRID_SAFE_Y_MIN <= pred_y <= _GRID_SAFE_Y_MAX):
+                    scroll_span = max(1.0, (total_rows - 3) * _GRID_ROW_H + _GRID_BOTTOM_PAD)
+                    ideal_s = (_GRID_ROW0_Y + target_row * _GRID_ROW_H - 346.0) / scroll_span
+                    ideal_s = max(0.0, min(1.0, ideal_s))
+                    MEOWFFICER_LIST_SCROLL.set(ideal_s, main=self, skip_first_screenshot=True)
+                    self.device.screenshot()
+                    actual_scroll = MEOWFFICER_LIST_SCROLL.cal_position(self)
+                    pred_y = self._predict_row_center_y(target_row, total_rows, actual_scroll)
+
+                cx = _GRID_COL_X[x]
+                cy = int(max(_GRID_SAFE_Y_MIN, min(_GRID_SAFE_Y_MAX, round(pred_y - 6))))
+                click_btn = Button(
+                    area=(cx - 18, cy - 18, cx + 18, cy + 18),
+                    color=(),
+                    button=(cx - 18, cy - 18, cx + 18, cy + 18),
+                    name=f'MEOWFFICER_FEED_SLOT_{slot_index}',
+                )
+                click_timer = Timer(3, count=6)
+                while 1:
+                    if skip_first_screenshot:
+                        skip_first_screenshot = False
+                    else:
+                        self.device.screenshot()
+
+                    if self.meow_additional():
+                        click_timer.reset()
+                        continue
+
+                    if self._is_slot_selected_at(cx, round(pred_y)):
+                        return
+
+                    if click_timer.reached():
+                        self.device.click(click_btn)
+                        click_timer.reset()
 
         # Must confirm selected
         # Dotted yellow/white circle
@@ -328,12 +467,18 @@ class MeowfficerEnhance(MeowfficerBase):
         logger.attr('MeowfficerTrain_EnhanceIndex', self.config.MeowfficerTrain_EnhanceIndex)
 
         # Base Cases
-        # - Config at least > 0 but less than or equal to 12
+        # - Config within valid Cat Lodge capacity (1..200 and <= current count)
         # - Coins at least > 1000
-        if not (1 <= self.config.MeowfficerTrain_EnhanceIndex <= 12):
+        if not (1 <= self.config.MeowfficerTrain_EnhanceIndex <= MAX_ENHANCE_INDEX):
             logger.warning(f'Meowfficer_EnhanceIndex={self.config.MeowfficerTrain_EnhanceIndex} '
-                           f'is out of bounds. Please limit to 1~12, skip')
+                           f'is out of bounds. Please limit to 1~{MAX_ENHANCE_INDEX}, skip')
             return 'invalid'
+
+        total_cats = self._get_lodge_total_count()
+        if self.config.MeowfficerTrain_EnhanceIndex > total_cats:
+            logger.warning(f'Meowfficer_EnhanceIndex={self.config.MeowfficerTrain_EnhanceIndex} '
+                           f'exceeds current Cat Lodge count ({total_cats}), skip')
+            return 'out_of_capacity'
 
         coins = MEOWFFICER_COINS.ocr(self.device.image)
         if coins < 1000:
@@ -344,7 +489,7 @@ class MeowfficerEnhance(MeowfficerBase):
         for _ in range(2):
             # Select target meowfficer
             # for enhancement
-            self._meow_select()
+            self._meow_select(total_cats=total_cats)
 
             if self._meow_get_level() >= 30:
                 logger.info('Current meowfficer is already leveled max')
@@ -403,11 +548,13 @@ class MeowfficerEnhance(MeowfficerBase):
                 break
 
             # Only for 'leveled_max'
-            if self.config.MeowfficerTrain_EnhanceIndex < 12:
+            total_cats = self._get_lodge_total_count()
+            max_index = min(MAX_ENHANCE_INDEX, total_cats)
+            if self.config.MeowfficerTrain_EnhanceIndex < max_index:
                 self.config.MeowfficerTrain_EnhanceIndex += 1
                 logger.info(f'Increase MeowfficerTrain_EnhanceIndex to {self.config.MeowfficerTrain_EnhanceIndex}')
                 continue
             else:
-                logger.warning('The 12th meowfficer reached LV.30, disable MeowfficerTrain')
+                logger.warning(f'Meowfficer #{max_index} (end of Cat Lodge) reached LV.30, disable MeowfficerTrain')
                 self.config.MeowfficerTrain_Enable = False
                 break
