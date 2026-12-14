@@ -18,13 +18,14 @@ def get_onnx_providers(ort, device):
     return ['CPUExecutionProvider']
 
 
-def get_session_options(ort):
+def get_session_options(ort, is_server=False):
     options = ort.SessionOptions()
-    # Avoid a CPU-sized pool of spinning workers per language and Alas process.
-    options.intra_op_num_threads = 1
-    # Avoid retaining peak allocations or a memory plan per input shape.
-    options.enable_cpu_mem_arena = False
-    options.enable_mem_pattern = False
+    # Keep ORT's default parallelism, but sleep between OCR requests.
+    options.add_session_config_entry('session.intra_op.allow_spinning', '0')
+    options.add_session_config_entry('session.inter_op.allow_spinning', '0')
+    # Only the shared server reuses allocations and memory plans across calls.
+    options.enable_cpu_mem_arena = is_server
+    options.enable_mem_pattern = is_server
     return options
 
 
@@ -56,7 +57,7 @@ class AlOcr:
             logger.critical(f'OCR model not found: {self.path}')
             raise RequestHumanTakeover
         logger.info(f'Loading OCR model: {self.path}')
-        options = get_session_options(ort)
+        options = get_session_options(ort, is_server=self._server_device is not None)
         providers = get_onnx_providers(ort, self._server_device)
         if 'CUDAExecutionProvider' not in providers:
             return ort.InferenceSession(self.path, sess_options=options, providers=providers)

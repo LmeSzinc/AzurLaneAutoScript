@@ -95,6 +95,19 @@ class TestOcr(unittest.TestCase):
                 self.assertEqual([getattr(server, name)._session for name in requests], sessions)
             self.assertEqual(load.call_count, 5)
 
+    def test_worker_and_server_session_options(self):
+        import onnxruntime as ort
+
+        for models, is_server in [(server_models(), True), (server_models(device=None), True), (self.models, False)]:
+            session = models.azur_lane._session
+            opts = session.get_session_options()
+            self.assertEqual(opts.intra_op_num_threads, ort.SessionOptions().intra_op_num_threads)
+            self.assertEqual(opts.get_session_config_entry('session.intra_op.allow_spinning'), '0')
+            self.assertEqual(opts.get_session_config_entry('session.inter_op.allow_spinning'), '0')
+            self.assertEqual(opts.enable_cpu_mem_arena, is_server)
+            self.assertEqual(opts.enable_mem_pattern, is_server)
+            self.assertEqual(session.get_providers(), ['CPUExecutionProvider'])
+
     def test_only_explicit_gpu_server_uses_cuda(self):
         import onnxruntime as ort
 
