@@ -55,6 +55,7 @@ def convert(directory, fp16=True):
         name = node['name']
         attrs = node['attrs']
         if kind == 'Convolution':
+            # Rounding convolution weights can change which scores clear the CTC threshold.
             constant(inputs[1], weights[inputs[1]])
             op('Conv', inputs, name, strides=literal_eval(attrs['stride']),
                pads=literal_eval(attrs['pad']) * 2, group=int(attrs['num_group']))
@@ -84,11 +85,8 @@ def convert(directory, fp16=True):
         return np.concatenate([update, reset, candidate], axis=1)
 
     hidden = weights['gru0_l0_h2h_weight'].shape[1]
-    # Rounding convolutions or the Japanese GRU changed threshold crossings
-    # on mixed-width batches. Preserve their original precision.
-    compact_gru = directory.name != 'jp'
-    constant('W', gates('i2h_weight'), compact=compact_gru)
-    constant('R', gates('h2h_weight'), compact=compact_gru)
+    constant('W', gates('i2h_weight'), compact=True)
+    constant('R', gates('h2h_weight'), compact=True)
     constant('B', np.concatenate([gates('i2h_bias'), gates('h2h_bias')], axis=1))
     op('GRU', ['sequence', 'W', 'R', 'B'], 'gru', direction='bidirectional',
        hidden_size=hidden, linear_before_reset=1)

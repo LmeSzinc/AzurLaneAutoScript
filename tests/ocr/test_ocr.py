@@ -17,8 +17,7 @@ class TestOcr(unittest.TestCase):
         self.models = OcrModel()
 
     def test_checkpoints(self):
-        # Reference outputs from the original MXNet models, including the JP
-        # model's reading of a counter that changed when rounding GRU weights.
+        # Reference outputs from the original MXNet models.
         cases = [
             ('azur_lane_jp', sample('jp/awaken/OCR_SHIP_LEVEL', (746, 279, 798, 317)), '120'),
             ('azur_lane_jp', sample('cn/dorm/OCR_DORM_FURNITURE_COIN', (897, 20, 988, 49), (107, 89, 82)), '68295'),
