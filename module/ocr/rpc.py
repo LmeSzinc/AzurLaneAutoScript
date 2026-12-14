@@ -186,13 +186,15 @@ class ModelProxyFactory:
 OCR_PROXY = ModelProxyFactory()
 
 
-def start_ocr_server(port=22268):
+def start_ocr_server(port=22268, device='cpu'):
     import zerorpc
     import zmq
     from module.ocr.al_ocr import AlOcr
     from module.ocr.models import OcrModel
 
     class OCRServer(OcrModel):
+        _server_device = device or 'cpu'
+
         def hello(self):
             return "hello"
 
@@ -245,10 +247,10 @@ def start_ocr_server(port=22268):
     server.run()
 
 
-def start_ocr_server_process(port=22268):
+def start_ocr_server_process(port=22268, device='cpu'):
     global process
     if not alive():
-        process = multiprocessing.Process(target=start_ocr_server, args=(port,))
+        process = multiprocessing.Process(target=start_ocr_server, args=(port, device))
         process.start()
 
 
@@ -275,6 +277,12 @@ if __name__ == "__main__":
         type=int,
         help="Port to listen. Default to OcrServerPort in deploy setting",
     )
+    parser.add_argument(
+        "--device",
+        choices=("cpu", "gpu"),
+        help="Override OcrServerDevice in deploy settings",
+    )
     args, _ = parser.parse_known_args()
     port = args.port or State.deploy_config.OcrServerPort
-    start_ocr_server(port=port)
+    device = args.device or State.deploy_config.OcrServerDevice
+    start_ocr_server(port=port, device=device)

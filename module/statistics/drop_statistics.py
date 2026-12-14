@@ -17,14 +17,11 @@ class DropStatistics:
     DROP_FOLDER = './screenshots'
     TEMPLATE_FOLDER = 'item_templates'
     TEMPLATE_BASIC = './assets/stats_basic'
-    OCR_DEVICE = 'cpu'
     CSV_FILE = 'drop_result.csv'
     CSV_OVERWRITE = True
     CSV_ENCODING = 'utf-8'
 
     def __init__(self):
-        from module.ocr.al_ocr import AlOcr
-        AlOcr.OCR_DEVICE = DropStatistics.OCR_DEVICE
         Ocr.SHOW_LOG = False
         if not os.path.exists(self.template_folder):
             shutil.copytree(DropStatistics.TEMPLATE_BASIC, self.template_folder)
@@ -146,8 +143,6 @@ if __name__ == '__main__':
     # This will load {DROP_FOLDER}/{TEMPLATE_FOLDER}.
     # If folder doesn't exist, auto copy from './assets/stats_basic'
     DropStatistics.TEMPLATE_FOLDER = 'campaign_13_1_template'
-    # Local OCR uses 'cpu' by default. Set 'gpu' to prefer CUDA with onnxruntime-gpu.
-    DropStatistics.OCR_DEVICE = 'cpu'
     # Name of the output csv file.
     # This will write to {DROP_FOLDER}/{CSV_FILE}.
     DropStatistics.CSV_FILE = 'drop_results.csv'

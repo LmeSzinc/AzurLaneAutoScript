@@ -11,9 +11,9 @@ from module.logger import logger
 
 
 def get_onnx_providers(ort, device):
-    if device != 'cpu' and 'CUDAExecutionProvider' in ort.get_available_providers():
-        return ['CUDAExecutionProvider', 'CPUExecutionProvider']
     if device == 'gpu':
+        if 'CUDAExecutionProvider' in ort.get_available_providers():
+            return ['CUDAExecutionProvider', 'CPUExecutionProvider']
         logger.warning('CUDA provider unavailable, using CPU for OCR')
     return ['CPUExecutionProvider']
 
@@ -29,13 +29,12 @@ def get_session_options(ort):
 
 
 class AlOcr:
-    # DropStatistics can override automatic device selection before first use.
-    OCR_DEVICE = 'auto'
     # About 3 MiB for the first 65-channel feature map at height 32.
     BATCH_COLUMNS = 384
 
-    def __init__(self, name):
+    def __init__(self, name, server_device=None):
         self.path = f'./bin/ocr_models/{name}.onnx'
+        self._server_device = server_device
         self._loaded_session = None
         self._candidates = None
 
@@ -58,7 +57,7 @@ class AlOcr:
             raise RequestHumanTakeover
         logger.info(f'Loading OCR model: {self.path}')
         options = get_session_options(ort)
-        providers = get_onnx_providers(ort, self.OCR_DEVICE)
+        providers = get_onnx_providers(ort, self._server_device)
         if 'CUDAExecutionProvider' not in providers:
             return ort.InferenceSession(self.path, sess_options=options, providers=providers)
 
@@ -79,6 +78,23 @@ class AlOcr:
         else:
             logger.warning('ONNX Runtime could not enable CUDA, using CPU for OCR')
         return session
+
+    def _run(self, data):
+        session = self._session
+        inputs = {'data': data}
+        if self._server_device != 'gpu':
+            return session.run(None, inputs)
+
+        # Some CUDA failures only surface when the first kernel runs.
+        from onnxruntime.capi import _pybind_state as ort_state
+        try:
+            return session.run(None, inputs)
+        except (RuntimeError, OSError, ort_state.Fail, ort_state.RuntimeException, ort_state.EPFail) as error:
+            if 'CUDAExecutionProvider' not in session.get_providers():
+                raise
+            logger.warning(f'CUDA inference failed, retrying on CPU: {error}')
+            session.set_providers(['CPUExecutionProvider'])
+            return session.run(None, inputs)
 
     @cached_property
     def _alphabet(self):
@@ -173,10 +189,9 @@ class AlOcr:
             return []
         if candidates is not None and not candidates:
             return [[] for _ in images]
-        session = self._session
         results = []
         for batch, widths in self._batches(images):
-            scores, indices = session.run(None, {'data': batch})
+            scores, indices = self._run(batch)
             results.extend(self._decode(scores, indices, widths, candidates))
         return results
 

@@ -12,6 +12,14 @@ def sample(file, area, letter=(255, 255, 255), threshold=128):
     return extract_letters(load_image(f'assets/{file}.png', area), letter, threshold)
 
 
+def server_models(**kwargs):
+    from module.ocr.rpc import start_ocr_server
+
+    with patch('zerorpc.Server') as server:
+        start_ocr_server(**kwargs)
+    return server.call_args[0][0]
+
+
 class TestOcr(unittest.TestCase):
     def setUp(self):
         self.models = OcrModel()
@@ -76,30 +84,30 @@ class TestOcr(unittest.TestCase):
         self.assertEqual(next(model._batches([wide]))[0].shape, (1, 1, 32, 684))
 
     def test_shared_server_reuses_jp_and_tw_sessions(self):
+        server = server_models()
         requests = ('azur_lane_jp', 'azur_lane', 'jp', 'tw', 'cnocr', 'cnocr')
         with patch('module.ocr.al_ocr.AlOcr._load_session', side_effect=object) as load:
-            models = [getattr(self.models, name) for name in requests]
+            models = [getattr(server, name) for name in requests]
             load.assert_not_called()
             sessions = [model._session for model in models]
             self.assertEqual(len(set(sessions)), 5)
             for _ in range(2):
-                self.assertEqual([getattr(self.models, name)._session for name in requests], sessions)
+                self.assertEqual([getattr(server, name)._session for name in requests], sessions)
             self.assertEqual(load.call_count, 5)
 
-    def test_cuda_is_optional_and_cpu_can_be_forced(self):
+    def test_only_explicit_gpu_server_uses_cuda(self):
         import onnxruntime as ort
 
         cpu = ['CPUExecutionProvider']
         cuda = ['CUDAExecutionProvider'] + cpu
-        for device, available, expected in [('auto', cpu, cpu), ('auto', cuda, cuda),
-                                             ('cpu', cuda, cpu), ('gpu', cuda, cuda), ('gpu', cpu, cpu)]:
-            with self.subTest(device=device, available=available), \
+        for models, available, expected in [(server_models(device='gpu'), cuda, cuda),
+                                             (server_models(device='gpu'), cpu, cpu),
+                                             (server_models(), cuda, cpu), (self.models, cuda, cpu)]:
+            with self.subTest(models=models, available=available), \
                     patch.object(ort, 'get_available_providers', return_value=available), \
                     patch.object(ort, 'InferenceSession') as create:
-                model = OcrModel().azur_lane
-                model.OCR_DEVICE = device
                 create.return_value.get_providers.return_value = expected
-                self.assertIs(model._session, create.return_value)
+                self.assertIs(models.azur_lane._session, create.return_value)
                 self.assertEqual(create.call_args[1]['providers'], expected)
                 self.assertEqual(create.call_count, 1)
 
@@ -107,6 +115,7 @@ class TestOcr(unittest.TestCase):
         import onnxruntime as ort
         from onnxruntime.capi import _pybind_state as state
 
+        server = server_models(device='gpu')
         cpu = ['CPUExecutionProvider']
         cuda = ['CUDAExecutionProvider'] + cpu
         with patch.object(ort, 'get_available_providers', return_value=cuda), \
@@ -115,13 +124,27 @@ class TestOcr(unittest.TestCase):
             session.get_providers.return_value = cpu
             create.side_effect = [state.Fail('CUDA initialization failed'), session, session,
                                   state.InvalidGraph('bad model')]
-            self.assertIs(self.models.jp._session, session)
-            self.assertIs(self.models.jp._session, session)
+            self.assertIs(server.jp._session, session)
+            self.assertIs(server.jp._session, session)
             # ORT may already have fallen back internally. Reuse that session.
-            self.assertIs(self.models.tw._session, session)
+            self.assertIs(server.tw._session, session)
             with self.assertRaises(state.InvalidGraph):
-                _ = self.models.cnocr._session
+                _ = server.cnocr._session
             self.assertEqual([args[1]['providers'] for args in create.call_args_list], [cuda, cpu, cuda, cuda])
+
+    def test_cuda_inference_fallback(self):
+        from onnxruntime.capi import _pybind_state as state
+
+        model = server_models(device='gpu').jp
+        session = model._loaded_session = Mock()
+        session.get_providers.side_effect = [['CUDAExecutionProvider', 'CPUExecutionProvider'],
+                                             ['CPUExecutionProvider']]
+        session.run.side_effect = [state.Fail('CUDA kernel failed'), 'result', state.Fail('CPU failed')]
+        data = np.zeros((1, 1, 32, 32), np.float32)
+        self.assertEqual(model._run(data), 'result')
+        with self.assertRaises(state.Fail):
+            model._run(data)
+        session.set_providers.assert_called_once_with(['CPUExecutionProvider'])
 
     def test_rpc_cleanup_does_not_import_local_models(self):
         from module.base.resource import release_resources
