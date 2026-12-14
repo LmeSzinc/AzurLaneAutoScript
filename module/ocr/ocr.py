@@ -7,16 +7,15 @@ from module.base.button import Button
 from module.base.decorator import cached_property
 from module.base.utils import *
 from module.logger import logger
-from module.ocr.rpc import ModelProxyFactory
 from module.webui.setting import State
 
 if TYPE_CHECKING:
     from module.ocr.al_ocr import AlOcr
 
-if not State.deploy_config.UseOcrServer:
-    from module.ocr.models import OCR_MODEL
+if State.deploy_config.UseOcrServer:
+    from module.ocr.rpc import OCR_PROXY as OCR_MODEL
 else:
-    OCR_MODEL = ModelProxyFactory()
+    from module.ocr.models import OCR_MODEL
 
 
 class Ocr:
