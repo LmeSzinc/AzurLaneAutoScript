@@ -117,6 +117,11 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
         fleet_click = 0
         checked_in_map = False
         self.stage_entrance = button
+        entrance_offset = 0
+        if self.config.MAP_HAS_MODE_SWITCH:
+            # Switching difficulty changes the icon color. Reuse the image captured by CampaignOcr.
+            button._match_init = True
+            entrance_offset = (5, 5)  # An equal-sized blank crop can score 1.0 in Button.match().
         self.map_clear_percentage_prev = -1
         self.map_clear_percentage_timer.reset()
 
@@ -234,7 +239,7 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
                     continue
 
                 # Enter campaign
-                if campaign_timer.reached() and self.appear_then_click(button):
+                if campaign_timer.reached() and self.appear_then_click(button, offset=entrance_offset):
                     campaign_click += 1
                     campaign_timer.reset()
                     continue
