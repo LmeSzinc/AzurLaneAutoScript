@@ -50,38 +50,35 @@ class TestOcr(unittest.TestCase):
         self.assertEqual(model.ocr_for_single_line(coin), ['1', '1'])
         self.assertEqual(model.ocr_for_single_lines([]), [])
 
-    def test_padding_survives_batch_split(self):
+    def test_line_width_is_independent_of_other_images(self):
         model = self.models.cnocr
         name = sample('cn/os/MAP_NAME', (120, 9, 400, 41), (214, 231, 255), 127)
         coin = sample('cn/campaign/OCR_COIN', (815, 23, 922, 51), (239, 239, 239))
-        # The backward GRU reads the padding. The final, shorter line must
-        # retain the first batch's width even when processed on its own.
-        result = model.atomic_ocr_for_single_lines([name] * 3 + [coin], '0123456789')
-        self.assertEqual(result, [[], [], [], list('47113')])
+        digits = '0123456789'
+        # Padding the coin to the map's width changes the backward GRU's output.
+        images = [coin, name, name, coin]
+        expected = [model.atomic_ocr_for_single_line(image, digits) for image in images]
+        self.assertEqual(model.atomic_ocr_for_single_lines(images, digits), expected)
 
-    def test_ctc_threshold_and_padding(self):
+    def test_ctc_threshold_and_candidates(self):
         model = self.models.azur_lane
         model._alphabet = '\0AB'
-        # Time-major. A below or at the threshold is a CTC separator.
-        scores = np.array([[1, 1], [1, 1], [.5, 1], [1, 1], [1, 1]], dtype=np.float32)
-        indices = np.array([[1, 2], [1, 1], [1, 2], [1, 2], [2, 1]])
-        self.assertEqual(model._decode(scores, indices, [20, 9], None), [list('AAB'), list('BA')])
-        self.assertEqual(model._decode(scores, indices, [20, 9], {1}), [list('AA'), ['A']])
+        # A score at or below the threshold is a CTC separator.
+        scores = np.array([[1], [1], [.5], [1], [1], [1]], dtype=np.float32)
+        indices = np.array([[1], [1], [1], [1], [2], [1]])
+        self.assertEqual(model._decode(scores, indices.copy(), None), list('AABA'))
+        self.assertEqual(model._decode(scores, indices, {1}), list('AAA'))
 
-    def test_bounded_input_and_no_stale_padding(self):
+    def test_one_input_per_line_and_pooling_minimum(self):
         model = self.models.cnocr
-        images = [np.full((32, width), 255, np.uint8) for width in (186, 160, 10, 12, 32)]
-        chunks = model._batches(images)
-        first, widths = next(chunks)
-        self.assertEqual(first.shape, (2, 1, 32, 186))
-        self.assertEqual(widths, [186, 160])
-        second, widths = next(chunks)
-        self.assertTrue(np.shares_memory(first, second))
-        self.assertEqual(widths, [10, 12])
-        self.assertFalse(second[:, :, :, 12:].any())
-        self.assertEqual(next(chunks)[0].shape, (1, 1, 32, 186))
-        wide = np.zeros((25, 534), np.uint8)
-        self.assertEqual(next(model._batches([wide]))[0].shape, (1, 1, 32, 684))
+        images = [np.zeros((32, width), np.uint8) for width in (1, 2, 3, 4, 186, 186)]
+        images.append(np.zeros((25, 534), np.uint8))
+        with patch.object(model, '_run', wraps=model._run) as run:
+            results = model.atomic_ocr_for_single_lines(images)
+        self.assertEqual(results[:3], [[], [], []])
+        self.assertEqual(len(results), len(images))
+        self.assertEqual([call[0][0].shape for call in run.call_args_list],
+                         [(1, 1, 32, width) for width in (4, 186, 186, 684)])
 
     def test_shared_server_reuses_jp_and_tw_sessions(self):
         server = server_models()

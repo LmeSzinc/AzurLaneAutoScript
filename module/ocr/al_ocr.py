@@ -30,9 +30,6 @@ def get_session_options(ort, is_server=False):
 
 
 class AlOcr:
-    # About 3 MiB for the first 65-channel feature map at height 32.
-    BATCH_COLUMNS = 384
-
     def __init__(self, name, server_device=None):
         self.path = f'./bin/ocr_models/{name}.onnx'
         self._server_device = server_device
@@ -169,21 +166,10 @@ class AlOcr:
         return lines
 
     @classmethod
-    def _batches(cls, images):
-        images = [cls._read_image(image) for image in images]
-        widths = [max(1, round(32 / image.shape[0] * image.shape[1])) for image in images]
-        # The backward GRU sees the right padding, so every chunk needs the
-        # original maximum width. The two pooling stages need at least 4 pixels.
-        padded = max(4, max(widths))
-        count = min(len(images), max(1, cls.BATCH_COLUMNS // padded))
-        batch = np.empty((count, 1, 32, padded), dtype=np.float32)
-        for start in range(0, len(images), count):
-            chunk = widths[start:start + count]
-            for i, width in enumerate(chunk):
-                resized = cv2.resize(images[start + i], (width, 32))
-                np.divide(resized, 255, out=batch[i, 0, :, :width], dtype=np.float32)
-                batch[i, 0, :, width:] = 0
-            yield batch[:len(chunk)], chunk
+    def _resize_line(cls, image):
+        image = cls._read_image(image)
+        width = max(1, round(32 / image.shape[0] * image.shape[1]))
+        return cv2.resize(image, (width, 32))
 
     def _recognize(self, images, candidates):
         if len(images) == 0:
@@ -191,21 +177,25 @@ class AlOcr:
         if candidates is not None and not candidates:
             return [[] for _ in images]
         results = []
-        for batch, widths in self._batches(images):
-            scores, indices = self._run(batch)
-            results.extend(self._decode(scores, indices, widths, candidates))
+        # The backward GRU reads right padding. Use each line's own width so
+        # recognition is independent of the other images in the request.
+        for image in images:
+            line = self._resize_line(image)
+            if line.shape[1] < 4:
+                # Two pooling stages leave no valid time steps.
+                results.append([])
+                continue
+            data = np.divide(line, 255, dtype=np.float32)[None, None, :, :]
+            scores, indices = self._run(data)
+            results.append(self._decode(scores, indices, candidates))
         return results
 
-    def _decode(self, scores, indices, widths, candidates):
+    def _decode(self, scores, indices, candidates):
         # The full softmax has at most one class above 0.5. Filtering its winner
         # here is equivalent to masking all probabilities before greedy decoding.
         indices[scores <= 0.5] = 0
-        lines = indices.reshape(-1, len(widths)).T
         alphabet = self._alphabet
-        return [
-            [alphabet[i] for i, _ in groupby(line[:width // 4]) if i and (candidates is None or i in candidates)]
-            for line, width in zip(lines, widths)
-        ]
+        return [alphabet[i] for i, _ in groupby(indices[:, 0]) if i and (candidates is None or i in candidates)]
 
     def ocr(self, img_fp):
         return self._ocr(img_fp, self._candidates)
@@ -233,5 +223,5 @@ class AlOcr:
         return self._recognize(img_list, self._candidate_ids(cand_alphabet))
 
     def debug(self, img_list):
-        lines = [(np.hstack(batch[:, 0]) * 255).astype(np.uint8) for batch, _ in self._batches(img_list)]
+        lines = [self._resize_line(image) for image in img_list]
         Image.fromarray(np.hstack(lines)).show()
