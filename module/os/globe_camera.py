@@ -102,8 +102,19 @@ class GlobeCamera(GlobeOperation, ZoneManager):
             distance = self.config.MAP_SWIPE_MULTIPLY
         vector = np.array(distance) * vector
 
-        vector = -vector
-        self.device.swipe_vector(vector, name=name, box=box)
+        if self.is_zone_pinned():
+            # The panel intercepts drags. The pin below it stays on the map.
+            start = random_rectangle_point(ZONE_PINNED.button)
+        else:
+            start, _ = random_rectangle_vector_opted(-vector, box=box)
+            # Only the atlas plane receives drag starts. Its edges can be on screen.
+            origin = self.screen2globe([start])[0]
+            bounds = area_pad((0, 0, *GLOBE_MAP_SHAPE), pad=5)
+            if not point_in_area(origin, bounds, threshold=0):
+                origin = point_limit(origin, bounds)
+                start = point_limit(self.globe2screen([origin])[0], box)
+        end = point_limit(np.subtract(start, vector), box)
+        self.device.swipe(start, end, name=name)
         self.device.sleep(0.3)
 
         self.globe_update()
