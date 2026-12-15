@@ -137,8 +137,8 @@ class GlobeCamera(GlobeOperation, ZoneManager):
         return self.globe.globe2screen(points).round()
 
     def screen2globe(self, points):
-        points = self.globe.screen2globe(points).round()
-        return points - self.globe.homo_center + self.globe_camera
+        points = self.globe.screen2globe(points)
+        return (points - self.globe.homo_center).round() + self.globe_camera
 
     def zone_to_button(self, zone):
         """
@@ -180,7 +180,8 @@ class GlobeCamera(GlobeOperation, ZoneManager):
         Returns:
             Zone:
         """
-        location = self.screen2globe([ZONE_PINNED.button[:2]])[0] + (0, 5)
+        x1, y1, x2, y2 = ZONE_PINNED.button
+        location = self.screen2globe([((x1 + x2) // 2, (y1 + y2) // 2)])[0]
         return self.camera_to_zone(location)
 
     def globe_wait_until_zone_pinned(self, zone, skip_first_screenshot=True):
