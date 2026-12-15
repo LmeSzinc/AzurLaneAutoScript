@@ -141,35 +141,28 @@ class GlobeCamera(GlobeOperation, ZoneManager):
         return (points - self.globe.homo_center).round() + self.globe_camera
 
     def zone_to_button(self, zone):
-        """
-        Args:
-            zone (Zone):
+        """Center the tap inside the clickable region of the zone."""
+        point = self.globe2screen([zone.tap_location])[0]
+        area = area_offset((-2, -2, 2, 2), point)
+        return Button(area=area, color=(), button=area, name=f'ZONE_{zone.zone_id}')
 
-        Returns:
-            Button:
-        """
-        pinned = self.globe2screen([zone.location])[0]
-        # pinned is the bottom left corner of where its actually pinned.
-        area = area_offset((0, -10, 16, 0), offset=pinned)
-        button = Button(area=area, color=(), button=area, name=f'ZONE_{zone.zone_id}')
-        return button
-
-    def globe_in_sight(self, zone, swipe_limit=(620, 340), sight=(20, 220, 980, 620)):
+    def globe_in_sight(self, zone, swipe_limit=(620, 340), sight=(20, 220, 980, 620), *, for_tap=False):
         """
         Args:
             zone (str, int, Zone): Name in CN/EN/JP/TW, zone id, or Zone instance.
             swipe_limit (tuple):
             sight (tuple):
+            for_tap (bool): Bring the tap target into view instead of the map pin.
         """
         zone = self.name_to_zone(zone)
-        # logger.info(f'Globe in_sight: {zone}')
+        target = zone.tap_location if for_tap else zone.location
 
         while 1:
-            if point_in_area(self.globe2screen([zone.location])[0], area=sight):
+            if point_in_area(self.globe2screen([target])[0], area=sight):
                 break
 
             area = (400, 200, GLOBE_MAP_SHAPE[0] - 400, GLOBE_MAP_SHAPE[1] - 250)
-            loca = point_limit(zone.location, area=area)
+            loca = point_limit(target, area=area)
             vector = np.array(loca) - self.globe_camera
             vector = vector / self.config.OS_GLOBE_SWIPE_MULTIPLY
             swipe = tuple(np.min([np.abs(vector), swipe_limit], axis=0) * np.sign(vector))
@@ -231,7 +224,7 @@ class GlobeCamera(GlobeOperation, ZoneManager):
                 continue
 
             # Insight
-            self.globe_in_sight(zone)
+            self.globe_in_sight(zone, for_tap=True)
             # Click zone
             button = self.zone_to_button(zone)
             self.device.click(button)
