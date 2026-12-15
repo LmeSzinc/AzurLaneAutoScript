@@ -151,9 +151,10 @@ class GlobeCamera(GlobeOperation, ZoneManager):
         points = self.globe.screen2globe(points)
         return (points - self.globe.homo_center).round() + self.globe_camera
 
-    def zone_to_button(self, zone):
-        """Center the tap inside the clickable region of the zone."""
-        point = self.globe2screen([zone.tap_location])[0]
+    def zone_to_button(self, zone, point=None):
+        """Prefer a known interior tap when the vortex sits on a coastal boundary."""
+        if point is None or not np.array_equal(zone.tap_location, zone.location):
+            point = self.globe2screen([zone.tap_location])[0]
         area = area_offset((-2, -2, 2, 2), point)
         return Button(area=area, color=(), button=area, name=f'ZONE_{zone.zone_id}')
 
@@ -244,33 +245,15 @@ class GlobeCamera(GlobeOperation, ZoneManager):
                 break
 
     def _globe_predict_stronghold(self, zone):
-        """
-        Predict if this zone has siren stronghold.
-        `self.globe_in_sight(zone)` must be called before calling this method.
-
-        Args:
-            zone (str, int, Zone): Name in CN/EN/JP/TW, zone id, or Zone instance.
-
-        Returns:
-            bool:
-        """
+        """Return a button valid for the current frame only, or None."""
         zone = self.name_to_zone(zone)
-        # The center of red whirlpool, on 2D map.
-        location = zone.location + (-9.5, -12.5)
-        # Area around the center, on 2D map.
-        location = [location - (4, 4), location + (4, 4)]
-        # Area around the center, on screen.
-        screen = self.globe2screen(location).flatten().round()
-        screen = np.round(screen).astype(int).tolist()
-        # Average color of whirlpool center
-        center = self.image_crop(screen, copy=False)
-        center = np.array([[cv2.mean(center), ], ]).astype(np.uint8)
-        h, s, v = rgb2hsv(center)[0][0]
-        # hsv usually to be (338, 74.9, 100)
-        if 285 < h <= 360 and s > 45 and v > 45:
-            return True
-        else:
-            return False
+        point = self.globe.predict_stronghold(self.device.image, zone.location, self.globe_camera)
+        if point is None:
+            return None
+        button = self.zone_to_button(zone, point)
+        if area_in_area(button.area, (20, 220, 980, 620), threshold=0):
+            return button
+        return None
 
     def _find_siren_stronghold(self, zones):
         """
@@ -286,7 +269,8 @@ class GlobeCamera(GlobeOperation, ZoneManager):
             in: in_globe
             out: in_globe, is_zone_pinned() if found.
         """
-        sight = (20, 220, 980, 620)
+        # Leave room for the template search offset and the ground-plane tap.
+        sight = (50, 245, 950, 595)
         while zones:
             prev = self.camera_to_zone(self.globe_camera)
             zone = zones.sort_by_camera_distance(prev.location)[0]
@@ -294,20 +278,28 @@ class GlobeCamera(GlobeOperation, ZoneManager):
             self.globe_in_sight(zone, sight=sight)
 
             to_check = zones.filter(lambda z: point_in_area(self.globe2screen([z.location])[0], area=sight))
-            for zone in to_check:
-                if self._globe_predict_stronghold(zone):
-                    logger.info(f'Zone {zone.zone_id} is a siren stronghold')
-                    self.globe_focus_to(zone)
-                    if self.get_zone_pinned_name() == 'STRONGHOLD':
-                        logger.info('Confirm it is a siren stronghold')
-                        return zone
-                    else:
-                        logger.warning('Not a siren stronghold, continue searching')
-                        self.ensure_no_zone_pinned()
-                else:
-                    logger.info(f'Zone {zone.zone_id} is not a siren stronghold')
+            for index, zone in enumerate(to_check):
+                button = self._globe_predict_stronghold(zone)
+                if button is None:
+                    continue
 
-            zones = zones.delete(to_check)
+                logger.info(f'Check siren stronghold at {zone}')
+                self.device.click(button)
+                if not self.globe_wait_until_zone_pinned(zone):
+                    self.globe_focus_to(zone)
+                if self.get_zone_pinned_name() == 'STRONGHOLD':
+                    logger.info('Confirm it is a siren stronghold')
+                    return zone
+
+                # Selection moves the camera. Rebuild the visible set on the
+                # next frame instead of discarding the remaining candidates.
+                logger.warning('Not a siren stronghold, continue searching')
+                self.ensure_no_zone_pinned()
+                self.globe_update()
+                zones = zones.delete(to_check[:index + 1])
+                break
+            else:
+                zones = zones.delete(to_check)
 
         logger.info('Find siren stronghold finished')
         return None
@@ -322,6 +314,9 @@ class GlobeCamera(GlobeOperation, ZoneManager):
             out: in_globe, is_zone_pinned() if found.
         """
         logger.hr(f'Find siren stronghold', level=1)
+        if self.is_zone_pinned():
+            self.ensure_no_zone_pinned()
+            self.globe_update()
         region = self.camera_to_zone(self.globe_camera).region
         order = [1, 2, 4, 3]
         if region not in order:
