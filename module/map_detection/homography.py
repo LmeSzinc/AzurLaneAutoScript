@@ -152,9 +152,10 @@ class Homography:
         if align_origin:
             origin = np.floor(origin)
         size = np.ceil(end - origin).astype(int)
-        transformed -= origin
-        homo = cv2.getPerspectiveTransform(area.astype(np.float32), transformed.astype(np.float32))
-        self.set_canvas(homo, tuple(size.tolist()))
+        # Translate in output coordinates without refitting the projected corners.
+        x, y = origin
+        translate = np.array([[1., 0., -x], [0., 1., -y], [0., 0., 1.]])
+        self.set_canvas(translate @ homo, tuple(size.tolist()))
 
     def set_canvas(self, homo, size):
         """Use a matrix already aligned to a fixed output canvas."""
