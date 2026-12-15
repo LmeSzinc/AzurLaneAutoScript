@@ -36,6 +36,27 @@ def test_globe_bounds_match_lua_atlas():
     np.testing.assert_allclose(Zone.point_convert((2048, 1347)), (2560, 0.25))
 
 
+def test_ground_center_and_zone_round_trip(globe):
+    camera = make_camera(globe, (1280, 842))
+    np.testing.assert_allclose(camera.screen2globe([globe.config.SCREEN_CENTER]), [camera.globe_camera])
+    for zone in camera.zones:
+        camera.globe_camera = zone.location + (210, -120)
+        button = camera.zone_to_button(zone)
+        x1, y1, x2, y2 = button.button
+        point = ((x1 + x2) / 2, (y1 + y2) / 2)
+        np.testing.assert_allclose(camera.screen2globe([point])[0], zone.tap_location, atol=1)
+
+
+def test_taranto_pin_and_tap_are_distinct(globe):
+    camera = make_camera(globe, (2345.5, 788.75))
+    port = camera.name_to_zone(5)
+    np.testing.assert_allclose(port.location, Zone.point_convert((1796, 565)))
+    np.testing.assert_allclose(port.tap_location, Zone.point_convert((1764, 566)))
+    # The original anchor projects near the right rim at (531, 538).
+    x1, y1, x2, y2 = camera.zone_to_button(port).button
+    np.testing.assert_allclose(((x1+x2)/2, (y1+y2)/2), (488, 537), atol=2)
+
+
 def test_globe_match_above_north_edge():
     # Panning north can put the screen center outside the atlas.
     globe = GlobeDetection(AzurLaneConfig('template'))
@@ -49,6 +70,23 @@ def test_globe_match_above_north_edge():
     image = cv2.merge((np.zeros_like(borders), borders, borders))
     globe.load(image)
     np.testing.assert_allclose(globe.center_loca, center, atol=2)
+
+
+def test_coastal_pin_and_tap_use_their_own_sight_checks(globe):
+    camera = make_camera(globe, (650, 1026.75))
+    zone = camera.name_to_zone(42)
+    swipes = []
+
+    def swipe(vector):
+        swipes.append(vector)
+        camera.globe_camera = zone.location
+
+    camera.globe_swipe = swipe
+    sight = (50, 245, 950, 595)
+    camera.globe_in_sight(zone, sight=sight, for_tap=True)
+    assert not swipes
+    camera.globe_in_sight(zone, sight=sight)
+    assert len(swipes) == 1
 
 
 def test_plane_round_trip_and_local_warp(globe):
