@@ -33,7 +33,6 @@ class MissionHandler(GlobeOperation, ZoneManager):
 
         point = fit_points(points, mod=(1000, 1000), encourage=5) + (0, 11)
         # Location of zone.
-        # (2570, 1694) is the shape of os_globe_map.png
         point *= np.array(GLOBE_MAP_SHAPE) / np.subtract(area[2:], area[:2])
 
         zone = self.camera_to_zone(tuple(point))
