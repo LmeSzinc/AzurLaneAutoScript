@@ -190,6 +190,16 @@ def test_boundary_peak_requires_red_core_and_keeps_zone_anchor(globe):
     assert camera._globe_predict_stronghold(23) is None
 
 
+def test_vortex_warp_with_fractional_origin(globe, monkeypatch):
+    # Older NumPy scalars can return floats from round().
+    monkeypatch.setattr('module.map_detection.homography.round', np.round, raising=False)
+    image = np.broadcast_to(np.arange(1280, dtype=np.float32), (720, 1280)).copy()
+    patch = globe.vortex.warp(image, area=(386.5, 663.0, 451.5, 728.0))
+    assert patch.shape == (65, 65)
+    expected = perspective_transform(np.array([[386.5, 663.0]]), globe.vortex.homo_invt)
+    assert patch[0, 0] == pytest.approx(expected[0, 0], abs=0.02)
+
+
 @pytest.mark.parametrize('plane', ['homography', 'vortex'])
 def test_plane_round_trip_and_local_warp(globe, plane):
     projection = getattr(globe, plane)

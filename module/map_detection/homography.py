@@ -174,7 +174,7 @@ class Homography:
             return cv2.warpPerspective(image, self.homo_data, self.homo_size)
 
         left, top = area[:2]
-        size = tuple(map(round, area_size(area)))
+        size = tuple(int(round(length)) for length in area_size(area))
         if min(size) <= 0:
             raise ValueError(f'Empty rectified area: {area}')
         translate = np.array([[1., 0., left], [0., 1., top], [0., 0., 1.]])
