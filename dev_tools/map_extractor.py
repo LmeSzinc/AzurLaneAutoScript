@@ -502,7 +502,8 @@ class MapData:
                 spawn = spawn_data[index]
                 spawn['siren'] = spawn.get('siren', 0) + count
         for index, count in data['box_refresh'].items():
-            if count:
+            # Hard mode loops can retain box spawns beyond the last battle.
+            if count and index < len(spawn_data):
                 spawn = spawn_data[index]
                 spawn['mystery'] = spawn.get('mystery', 0) + count
         try:
