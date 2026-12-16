@@ -70,10 +70,6 @@
       "name": "イベント共通設定",
       "help": ""
     },
-    "Coalition": {
-      "name": "真理学園の転校生",
-      "help": ""
-    },
     "Event": {
       "name": "イベント海域",
       "help": ""
@@ -90,16 +86,16 @@
       "name": "病院探訪",
       "help": ""
     },
+    "Coalition": {
+      "name": "真理学園の転校生",
+      "help": ""
+    },
     "EventShop": {
       "name": "イベント商店",
       "help": ""
     },
     "WarArchives": {
       "name": "作戦履歴",
-      "help": ""
-    },
-    "CoalitionSp": {
-      "name": "真理学園の転校生SP",
       "help": ""
     },
     "EventA": {
@@ -124,6 +120,10 @@
     },
     "RaidDaily": {
       "name": "Raid Daily",
+      "help": ""
+    },
+    "CoalitionSp": {
+      "name": "真理学園の転校生SP",
       "help": ""
     },
     "Commission": {
