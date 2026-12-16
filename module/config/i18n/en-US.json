@@ -70,10 +70,6 @@
       "name": "Event General",
       "help": ""
     },
-    "Coalition": {
-      "name": "The Transfer Student of Veritas Academy",
-      "help": ""
-    },
     "Event": {
       "name": "Event",
       "help": ""
@@ -90,6 +86,10 @@
       "name": "Valley Hospital",
       "help": ""
     },
+    "Coalition": {
+      "name": "The Transfer Student of Veritas Academy",
+      "help": ""
+    },
     "EventShop": {
       "name": "Event Shop",
       "help": ""
@@ -97,10 +97,6 @@
     "WarArchives": {
       "name": "War Archives",
       "help": "Due to the lack of maintenance of war archives, continuous clear may not work normally, if Alas runs abnormally, Please manually finish clearing and use auto search"
-    },
-    "CoalitionSp": {
-      "name": "The Transfer Student of Veritas Academy SP",
-      "help": ""
     },
     "EventA": {
       "name": "Event Daily A",
@@ -124,6 +120,10 @@
     },
     "RaidDaily": {
       "name": "Raid Daily",
+      "help": ""
+    },
+    "CoalitionSp": {
+      "name": "The Transfer Student of Veritas Academy SP",
       "help": ""
     },
     "Commission": {
@@ -821,6 +821,7 @@
       "event_20261008_cn": "Capsule Rerun",
       "event_20261022_cn": "Tempesta and the Corridor of Fog",
       "event_20261203_cn": "Capsule Rerun",
+      "event_20261216_cn": "To You My Hero",
       "raid_20200624": "Air Raid Drills with Essex Rerun",
       "raid_20210708": "Cross Wave rerun",
       "raid_20220127": "Mystery Investigation",
