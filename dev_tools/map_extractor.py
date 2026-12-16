@@ -411,6 +411,61 @@ def swipe_config(theme):
     return lines
 
 
+EXPEDITION_DATA_BY_MAP = {}
+CHAPTER_SETTING = {}
+
+
+CHAPTER_SWITCH_LAYOUTS = {
+    ('part1', 'part2', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219',
+    ('normal', 'advanced', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219',
+    ('normal', 'material', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219',
+    ('normal', 'sp'): 'MAP_CHAPTER_SWITCH_20241219_SP',
+    ('normal', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219_SPEX',
+}
+
+
+def chapter_switch_config(map_data, maps):
+    """Reproduce the ordered sidebar of MapBuilderSPFull and MapBuilderSPSeriesFull."""
+    activity = map_data.get('on_activity')
+    if not activity or map_data.get('ui_type') not in (10, 12, 13, 14, 15):
+        return None
+
+    # Hard maps share a tab with their normal counterpart. Keep EX even when
+    # the chapter exporter skips it, since it changes the other buttons' positions.
+    prefix = 'levelscene_mapselect_'
+    tabs = []
+    for item in maps.values():
+        if item.get('on_activity') != activity or item.get('type') == 5:
+            continue
+        name = item.get('map_name') or ''
+        if not name.startswith(prefix):
+            return None
+        tabs.append(name[len(prefix):])
+    return CHAPTER_SWITCH_LAYOUTS.get(tuple(tabs))
+
+
+def stage_ui_config(chapter, map_data):
+    """Match the map builder and the difficulty group passed to LevelInfoSPView."""
+    ui_type = map_data.get('ui_type')
+    config = {}
+    switch = chapter_switch_config(map_data, EXPEDITION_DATA_BY_MAP)
+    if switch:
+        config[switch] = True
+
+    # SP, SPFull, AtelierYumia, EXSP and SPSeriesRecrew use these entrance markers.
+    if ui_type in (9, 10, 13, 14, 15):
+        config['STAGE_ENTRANCE'] = ['half', '20240725']
+
+    # Only MapBuilderSP, MapBuilderSPSeries and their subclasses pass chapterGroups.
+    # A normal map can also have groups (e.g. 1830001) but opens LevelInfoView.
+    if ui_type in (9, 10, 11, 12, 13, 14, 15):
+        for group in (map_data.get('chapterGroups') or {}).values():
+            if chapter['id'] in group.values():
+                config['MAP_HAS_MODE_SWITCH'] = len(group) > 1
+                break
+    return config
+
+
 class MapData:
     dic_grid_info = {
         0: '--',
@@ -435,6 +490,11 @@ class MapData:
         self.name = data['name']
         self.profiles = data['profiles']
         self.map_id = data['id']
+        # Daily SP limits and stages that disappear after a single clear.
+        self.MAP_IS_ONE_TIME_STAGE = data.get('count') == 1 or (
+            CHAPTER_SETTING.get(self.map_id, {}).get('hide') == 1 and data.get('progress_boss') == 100
+        )
+        self.stage_ui = stage_ui_config(data, EXPEDITION_DATA_BY_MAP.get(data.get('map'), {}))
 
         try:
             events = MAP_EVENT_LIST.get(self.map_id, {})
@@ -714,7 +774,10 @@ class MapData:
         else:
             lines.append('class Config:')
         lines.append('    # ===== Start of generated config =====')
+        for key, value in self.stage_ui.items():
+            lines.append(f'    {key} = {value!r}')
         # Later stages inherit Config from stage 1, including its detection settings.
+        lines.append(f'    MAP_IS_ONE_TIME_STAGE = {self.MAP_IS_ONE_TIME_STAGE}')
         lines.append(f'    MAP_SIREN_TEMPLATE = {self.MAP_SIREN_TEMPLATE}')
         lines.append(f'    MAP_SIREN_HAS_BOSS_ICON_SMALL = {self.MAP_SIREN_HAS_BOSS_ICON_SMALL}')
         lines.append(f'    MAP_HAS_SIREN = {self.MAP_HAS_SIREN}')
@@ -932,6 +995,8 @@ if __name__ == '__main__':
     LOADER = LuaLoader(FILE, server='CN')
     DATA = LOADER.load('./sharecfgdata/chapter_template.lua')
     DATA_LOOP = LOADER.load('./sharecfgdata/chapter_template_loop.lua')
+    CHAPTER_SETTING = LOADER.load('./sharecfg/chapter_setting.lua')
+    EXPEDITION_DATA_BY_MAP = LOADER.load('./sharecfg/expedition_data_by_map.lua')
     MAP_EVENT_LIST = LOADER.load('./sharecfg/map_event_list.lua')
     MAP_EVENT_TEMPLATE = LOADER.load('./sharecfg/map_event_template.lua')
     EXPECTATION_DATA = LOADER.load('./sharecfgdata/expedition_data_template.lua')
