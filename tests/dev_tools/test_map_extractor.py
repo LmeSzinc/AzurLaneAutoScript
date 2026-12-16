@@ -180,7 +180,7 @@ class TestSirenConfig(TestCase):
         source = '\n'.join(stage.get_file_lines(False))
         compile(source, 't2.py', 'exec')
         self.assertIn('C2.is_siren = True  # kaiersheng_alter', source)
-        self.assertIn("MAP_SIREN_TEMPLATE = ['kaiersheng_alter']", source)
+        self.assertIn("MAP_SIREN_TEMPLATE = ['KersaintAlter']", source)
         self.assertEqual(source.count('self.clear_siren()'), 2)
 
     def test_preinstalled_siren_in_clear_mode_only(self):

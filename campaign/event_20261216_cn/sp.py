@@ -60,7 +60,7 @@ class Config:
     STAGE_ENTRANCE = ['half', '20240725']
     MAP_HAS_MODE_SWITCH = False
     MAP_IS_ONE_TIME_STAGE = True
-    MAP_SIREN_TEMPLATE = ['kaiersheng_alter', 'mingyunnvshen_alter', 'fuxu_alter', 'dunkeerke_alter']
+    MAP_SIREN_TEMPLATE = ['KersaintAlter', 'FortuneAlter', 'FochAlter', 'DunkerqueAlter']
     MAP_SIREN_HAS_BOSS_ICON_SMALL = False
     MAP_HAS_SIREN = True
     MAP_HAS_MOVABLE_ENEMY = False

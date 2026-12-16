@@ -334,7 +334,13 @@ DIC_SIREN_NAME_CHI_TO_ENG = {
     'haorenlichade_m_qianting': 'BonhommeRichard_SS',
 
     # Tempesta and the Corridor of Fog
-    'fengfan_lingti_boss02': 'TempestaGhostBoss02'
+    'fengfan_lingti_boss02': 'TempestaGhostBoss02',
+
+    # To You, My Hero
+    'kaiersheng_alter': 'KersaintAlter',
+    'mingyunnvshen_alter': 'FortuneAlter',
+    'fuxu_alter': 'FochAlter',
+    'dunkeerke_alter': 'DunkerqueAlter',
 }
 
 
