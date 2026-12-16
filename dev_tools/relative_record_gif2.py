@@ -1,6 +1,5 @@
 import os
 
-import imageio
 from PIL import Image
 from tqdm import tqdm
 
@@ -50,15 +49,13 @@ def crop(image, area):
 
 
 class RelativeRecord:
-    def __init__(self):
-        self.images = [np.array(Image.open(os.path.join(FOLDER, NAME, file)).convert('RGB')) for file in
-                       os.listdir(os.path.join(FOLDER, NAME))
-                       if file[-4:] == '.png']
-        self.images = np.array(self.images)
+    def __init__(self, folder=FOLDER, name=NAME):
+        source = os.path.join(folder, name)
+        self.images = np.array([np.array(Image.open(os.path.join(source, file)).convert('L'))
+                                for file in sorted(os.listdir(source)) if file.endswith('.png')])
         self.images_amount = len(self.images)
-        self.folder = os.path.join(FOLDER, f'{NAME}_gif')
-        if not os.path.exists(self.folder):
-            os.mkdir(self.folder)
+        self.folder = os.path.join(folder, f'{name}_gif')
+        os.makedirs(self.folder, exist_ok=True)
 
     def count(self, area):
         mask = np.full(self.images_amount, False, dtype=bool)
@@ -147,10 +144,14 @@ class RelativeRecord:
         for count, sim, templates in zip(sim_dict.keys(), sim_dict.values(), template_dict.values()):
             sim = str(int((1 - sim) * 1000000)).rjust(6, '0')
             name = f'{count}_{sim}_{"-".join([str(x) for x in size])}'
-            imageio.mimsave(os.path.join(self.folder, f'{name}.gif'), templates, fps=3)
+            # Keep a full grayscale palette so the detector reads grayscale frames.
+            frames = [Image.fromarray(template) for template in templates]
+            frames[0].save(os.path.join(self.folder, f'{name}.gif'), save_all=True,
+                           append_images=frames[1:], duration=330, loop=0, optimize=False)
         print(f'{size} done')
 
 
-r = RelativeRecord()
-r.run_by_size((15, 18))
-print('relative_record_gif2 done')
+if __name__ == '__main__':
+    r = RelativeRecord()
+    r.run_by_size((15, 18))
+    print('relative_record_gif2 done')
