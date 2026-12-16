@@ -41,8 +41,11 @@ class Camera(MapOperation):
         vector = np.array(vector)
         name = 'MAP_SWIPE_' + '_'.join([str(int(round(x))) for x in vector])
         if np.any(np.abs(vector) > self.config.MAP_SWIPE_DROP):
-            # Map grid fit
-            if self.config.DEVICE_CONTROL_METHOD == 'minitouch':
+            # A theme-derived distance already includes the grid pitch and camera angle.
+            distance = getattr(self.config, 'MAP_SWIPE_DISTANCE', None)
+            if distance is not None:
+                distance = np.asarray(distance, dtype=float)
+            elif self.config.DEVICE_CONTROL_METHOD == 'minitouch':
                 distance = self.view.swipe_base * self.config.MAP_SWIPE_MULTIPLY_MINITOUCH
             elif self.config.DEVICE_CONTROL_METHOD == 'MaaTouch':
                 distance = self.view.swipe_base * self.config.MAP_SWIPE_MULTIPLY_MAATOUCH

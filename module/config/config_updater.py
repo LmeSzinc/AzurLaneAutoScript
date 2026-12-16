@@ -335,17 +335,26 @@ class ConfigGenerator:
         for package, server_and_channel in VALID_CHANNEL_PACKAGE.items():
             server, channel = server_and_channel
             name = deep_get(new, keys=['Emulator', 'PackageName', to_package(server)])
-            if lang == SERVER_TO_LANG[server]:
-                value = f'{name} {channel}渠道服 {package}'
-            else:
-                value = f'{name} {package}'
+            value = f'{name} {channel}渠道服 {package}'
             deep_set(new, keys=['Emulator', 'PackageName', package], value=value)
         # Game server names
+        server_name_i18n = {
+            'cn': {'zh-CN': '国服', 'en-US': 'CN', 'ja-JP': '中国版', 'zh-TW': '國服'},
+            'cn_android': {'zh-CN': '国服安卓', 'en-US': 'CN Android', 'ja-JP': '中国版Android', 'zh-TW': '國服安卓'},
+            'cn_ios': {'zh-CN': '国服iOS', 'en-US': 'CN iOS', 'ja-JP': '中国版iOS', 'zh-TW': '國服iOS'},
+            'cn_channel': {'zh-CN': '国服渠道服', 'en-US': 'CN Channel', 'ja-JP': '中国版チャネル版',
+                           'zh-TW': '國服渠道服'},
+            'en': {'zh-CN': '国际服', 'en-US': 'EN', 'ja-JP': 'グローバル版', 'zh-TW': '國際服'},
+            'jp': {'zh-CN': '日服', 'en-US': 'JP', 'ja-JP': '日本版', 'zh-TW': '日服'},
+            'tw': {'zh-CN': '台服', 'en-US': 'TW', 'ja-JP': '台湾版', 'zh-TW': '台服'},
+        }
         for server, _list in VALID_SERVER_LIST.items():
-            for index in range(len(_list)):
-                path = ['Emulator', 'ServerName', f'{server}-{index}']
+            prefix = server_name_i18n.get(server, {}).get(lang)
+            if not prefix:
                 prefix = server.split('_')[0].upper()
                 prefix = '国服' if prefix == 'CN' else prefix
+            for index in range(len(_list)):
+                path = ['Emulator', 'ServerName', f'{server}-{index}']
                 deep_set(new, keys=path, value=f'[{prefix}] {_list[index]}')
         # GUI i18n
         for path, _ in deep_iter(self.gui, depth=2):
