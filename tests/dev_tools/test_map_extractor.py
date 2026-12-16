@@ -16,6 +16,38 @@ def chapter(*ids, refresh=1):
     )
 
 
+class TestSwipeGeometry(TestCase):
+    def test_drag_depends_on_y_offset_only(self):
+        theme = ['sea', 45, 20, -250, -50, 100, 100, 4, 4]
+        baseline = map_extractor.tile_drag_pixels(theme)
+        theme[3] -= 200
+        self.assertEqual(map_extractor.tile_drag_pixels(theme), baseline)
+        theme[4] -= 200
+        x, y = map_extractor.tile_drag_pixels(theme)
+        self.assertGreater(x, baseline[0])
+        self.assertGreater(y, baseline[1])
+
+    def test_distance_survives_invalid_legacy_projection(self):
+        theme = ['sea', 75, 20, 0, 0, 100, 100, 4, 4]
+        distance, = map_extractor.swipe_config(theme)
+        self.assertTrue(distance.startswith('    MAP_SWIPE_DISTANCE = ('))
+
+    def test_effective_tile_drag(self):
+        import math
+
+        theme = ['sea', 45, 20, -250, -50, 100, 100, 4, 4]
+        x, y = map_extractor.tile_drag_pixels(theme)
+        self.assertAlmostEqual(x, 131.64469, places=4)
+        self.assertAlmostEqual(y, 93.08686, places=4)
+        theme[1] = 40
+        theme[6] = 110
+        x, y = map_extractor.tile_drag_pixels(theme)
+        self.assertAlmostEqual(y / x, 114 / 104 * math.cos(math.radians(40)))
+        sx, sy = map_extractor.tile_drag_pixels(theme, (1920, 1080))
+        self.assertAlmostEqual(sx, 1.5 * x)
+        self.assertAlmostEqual(sy, 1.5 * y)
+
+
 class TestSirenConfig(TestCase):
     def generate(self, data, loop=None):
         expeditions = {
@@ -29,6 +61,27 @@ class TestSirenConfig(TestCase):
         source = '\n'.join(stage.get_file_lines(False))
         compile(source, 't2.py', 'exec')
         return source
+
+    def test_swipe_uses_local_theme_even_for_inherited_config(self):
+        data = chapter(2)
+        data['theme'] = slpp.decode('{"sea",45,20,-296,-360,100,100,4,4,""}')
+        source = self.generate(data)
+        self.assertIn('class Config(ConfigBase):', source)
+        self.assertIn('MAP_SWIPE_DISTANCE = (152.350, 107.727)', source)
+        self.assertIn('MAP_SWIPE_MULTIPLY = (1.250, 1.277)', source)
+        self.assertIn('MAP_SWIPE_MULTIPLY_MINITOUCH = (1.209, 1.235)', source)
+        self.assertIn('MAP_SWIPE_MULTIPLY_MAATOUCH = (1.174, 1.198)', source)
+        data['theme'][4] = -147
+        source = self.generate(data)
+        self.assertIn('MAP_SWIPE_DISTANCE = (137.492, 97.221)', source)
+        self.assertIn('MAP_SWIPE_MULTIPLY_MINITOUCH = (1.091, 1.114)', source)
+
+    def test_missing_or_invalid_theme(self):
+        data = chapter(2)
+        self.assertIn('MAP_SWIPE_DISTANCE = None', self.generate(data))
+        for theme in ({}, {1: 45}, ['sea', 45, 0, 0, 0, 100, 100, 4, 4]):
+            data['theme'] = theme
+            self.assertIn('MAP_SWIPE_DISTANCE = None', self.generate(data))
 
     def test_preinstalled_sirens_without_ai_refresh(self):
         data = chapter(1, refresh=0)

@@ -1,11 +1,6 @@
+import math
 import os
 import re
-
-from dev_tools.slpp import slpp
-from dev_tools.utils import LuaLoader
-from module.base.utils import location2node
-from module.logger import logger
-from module.map.utils import *
 
 """
 This an auto-tool to extract map files used in Alas.
@@ -343,6 +338,79 @@ DIC_SIREN_NAME_CHI_TO_ENG = {
 }
 
 
+def chapter_geometry(theme, canvas_height):
+    """LevelGrid.initDrag geometry, before any input backend or ALAS grid fitting."""
+    # LuaLoader decodes positional Lua arrays as zero-based dictionaries.
+    if isinstance(theme, dict):
+        theme = [theme.get(i) for i in range(9)]
+    if not isinstance(theme, (list, tuple)) or len(theme) < 9 or not all(
+            type(v) in (int, float) and math.isfinite(v) for v in theme[1:9]):
+        raise ValueError('Invalid ChapterTheme geometry')
+    angle, fov, _, offset_y, width, height, gap_x, gap_y = theme[1:9]
+    if not (0 <= angle < 90 and 0 < fov < 180 and width + gap_x > 0 and height + gap_y > 0):
+        raise ValueError('Invalid ChapterTheme camera or pitch')
+    a = math.radians(angle)
+    distance = canvas_height / 2 / math.tan(math.radians(fov) / 2)
+    # LevelGrid.initDrag dots MapDefaultPos + offset with (0, -sin(a), -cos(a)).
+    # X shifts the drag bounds but drops out of the rate for an unclamped camera.
+    drag = 1 - ((1000 - offset_y) * math.sin(a) + 1000 * math.cos(a)) / distance
+    drag = min(1, max(0, drag))
+    if drag <= 0:
+        raise ValueError('ChapterTheme outside supported projection')
+    return a, distance, drag, width + gap_x, height + gap_y
+
+
+def tile_drag_pixels(theme, screen=(1280, 720), canvas=(1920, 1080)):
+    """Effective screen delta for one cell on each axis before edge clamping.
+
+    Supply the actual LevelMain rect as canvas for other aspect ratios.
+    """
+    if min(*screen, *canvas) <= 0:
+        raise ValueError('Screen and canvas dimensions must be positive')
+    a, _, drag, pitch_x, pitch_y = chapter_geometry(theme, canvas[1])
+    # AddDragFunc divides vertical movement by cos(angle). Invert that here.
+    return (pitch_x * screen[0] / canvas[0] / drag,
+            pitch_y * screen[1] / canvas[1] * math.cos(a) / drag)
+
+
+def projected_swipe_base(theme):
+    """Estimate View.load's grid spans in screen pixels with the fleet centered."""
+    angle, focal, _, pitch_x, pitch_y = chapter_geometry(theme, 1080)
+    # LevelGrid.cameraFocus centers the fleet on a plane at local Z = -1000.
+    depth = focal - 1000 / math.cos(angle)
+    if depth <= 0:
+        raise ValueError('ChapterTheme outside supported projection')
+
+    def project(x, y):
+        scale = focal / (depth - y * pitch_y * math.sin(angle)) * (720 / 1080)
+        return x * pitch_x * scale, y * pitch_y * math.cos(angle) * scale
+
+    # View.load samples around the top-left corner of the centered cell.
+    # Perspective gives the vertical segment a small horizontal component.
+    return (math.dist(project(-1, -0.5), project(0, -0.5)),
+            math.dist(project(-0.5, -1), project(-0.5, 0)))
+
+
+def swipe_config(theme):
+    """Export direct distances and per-control ratios for older clients."""
+    from module.config.config_manual import ManualConfig
+
+    x, y = tile_drag_pixels(theme)
+    lines = [f'    MAP_SWIPE_DISTANCE = ({x:.3f}, {y:.3f})']
+    try:
+        base_x, base_y = projected_swipe_base(theme)
+    except ValueError:
+        # A usable drag distance does not guarantee a visible projected grid.
+        return lines
+    # Use minitouch as the reference, as in campaign_swipe.get_multiplier.
+    # Scale the axes separately to preserve each chapter's projection.
+    ref_x, ref_y = ManualConfig.MAP_SWIPE_MULTIPLY_MINITOUCH
+    for key in ('MAP_SWIPE_MULTIPLY', 'MAP_SWIPE_MULTIPLY_MINITOUCH', 'MAP_SWIPE_MULTIPLY_MAATOUCH'):
+        mx, my = getattr(ManualConfig, key)
+        lines.append(f'    {key} = ({x / base_x * mx / ref_x:.3f}, {y / base_y * my / ref_y:.3f})')
+    return lines
+
+
 class MapData:
     dic_grid_info = {
         0: '--',
@@ -358,6 +426,9 @@ class MapData:
     }
 
     def __init__(self, data, data_loop):
+        import numpy as np
+        from module.base.utils import location2node
+
         self.data = data
         self.data_loop = data_loop
         self.chapter_name = data['chapter_name'].replace('–', '-')
@@ -463,6 +534,8 @@ class MapData:
     __repr__ = __str__
 
     def parse_map_data(self, grids, event_enemy_data=None):
+        from module.base.utils import location2node
+
         map_data = {}
         offset_y = min([grid[0] for grid in grids.values()])
         offset_x = min([grid[1] for grid in grids.values()])
@@ -563,6 +636,10 @@ class MapData:
         Returns:
             list(str): Python code in map file.
         """
+        from module.base.utils import location2node
+        from module.logger import logger
+        from module.map.utils import camera_2d, camera_spawn_point, get_map_active_area
+
         if IS_WAR_ARCHIVES:
             base_import = 'from ..campaign_war_archives.campaign_base import CampaignBase'
         elif has_modified_campaign_base:
@@ -655,6 +732,14 @@ class MapData:
         for n in range(1, 4):
             if self.__getattribute__(f'STAR_REQUIRE_{n}') != n:
                 lines.append(f'    STAR_REQUIRE_{n} = 0')
+        # Mask any inherited stage-1 distance when geometry is absent or invalid.
+        swipe = ['    MAP_SWIPE_DISTANCE = None']
+        if 'theme' in self.data:
+            try:
+                swipe = swipe_config(self.data['theme'])
+            except ValueError as exc:
+                logger.warning(f'{self.chapter_name} ({self.map_id}) skipped swipe estimation: {exc}')
+        lines.extend(swipe)
         lines.append('    # ===== End of generated config =====')
         lines.append('')
         lines.append('')
@@ -842,6 +927,8 @@ IS_WAR_ARCHIVES = False
 ENEMY_FILTER = '1L > 1M > 1E > 1C > 2L > 2M > 2E > 2C > 3L > 3M > 3E > 3C'
 
 if __name__ == '__main__':
+    from dev_tools.utils import LuaLoader
+
     LOADER = LuaLoader(FILE, server='CN')
     DATA = LOADER.load('./sharecfgdata/chapter_template.lua')
     DATA_LOOP = LOADER.load('./sharecfgdata/chapter_template_loop.lua')
