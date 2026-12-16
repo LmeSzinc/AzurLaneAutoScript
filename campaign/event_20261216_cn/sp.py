@@ -77,6 +77,22 @@ class Config:
     MAP_SWIPE_MULTIPLY_MAATOUCH = (0.909, 0.928)
     # ===== End of generated config =====
 
+    INTERNAL_LINES_FIND_PEAKS_PARAMETERS = {
+        'height': (80, 255 - 17),
+        'width': (0.9, 10),
+        'prominence': 10,
+        'distance': 35,
+    }
+    EDGE_LINES_FIND_PEAKS_PARAMETERS = {
+        'height': (255 - 17, 255),
+        'prominence': 10,
+        'distance': 50,
+        'wlen': 1000
+    }
+    HOMO_EDGE_COLOR_RANGE = (0, 17)
+    HOMO_EDGE_HOUGHLINES_THRESHOLD = 300
+    HOMO_STORAGE = ((9, 6), [(161.33, 112.693), (1183.478, 112.693), (12.779, 667.019), (1352.716, 667.019)])
+
 
 class Campaign(CampaignBase):
     MAP = MAP

@@ -7,7 +7,7 @@ from .b1 import Config as ConfigBase
 MAP = CampaignMap('B3')
 MAP.shape = 'I10'
 MAP.camera_data = ['D6', 'D8', 'F6', 'F8']
-MAP.camera_data_spawn_point = ['D8', 'F8']
+MAP.camera_data_spawn_point = ['D8']
 MAP.map_data = """
     -- -- ++ -- -- -- ++ -- --
     -- -- -- ++ ++ ++ -- -- --
