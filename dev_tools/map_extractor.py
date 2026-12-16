@@ -982,8 +982,8 @@ Arguments:
                      adapted for war_archives usage
 """
 FILE = '../AzurLaneLuaScripts'
-FOLDER = './campaign/event_20261022_cn'
-KEYWORD = '2070001'
+FOLDER = './campaign/event_20261216_cn'
+KEYWORD = '2080001'
 SELECT = True
 OVERWRITE = True
 IS_WAR_ARCHIVES = False
