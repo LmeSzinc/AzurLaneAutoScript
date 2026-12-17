@@ -2,6 +2,7 @@ import {app, Menu, Tray, BrowserWindow, ipcMain, globalShortcut} from 'electron'
 import {URL} from 'url';
 import {PyShell} from '/@/pyshell';
 import {webuiArgs, webuiPath, dpiScaling} from '/@/config';
+import {TrayStatus} from '/@/tray-status';
 
 const path = require('path');
 
@@ -29,7 +30,12 @@ if (import.meta.env.MODE === 'development') {
 /**
  * Load deploy settings and start Alas web server.
  */
-let alas = new PyShell(webuiPath, webuiArgs);
+const trayStatus = process.platform === 'win32' ? new TrayStatus() : null;
+let alas = new PyShell(webuiPath, trayStatus ? [...webuiArgs, '--tray-status'] : webuiArgs);
+if (trayStatus) {
+  alas.addListener('message', (line: string) => trayStatus.receive(line));
+  alas.childProcess.once('close', () => trayStatus.reset());
+}
 alas.end(function (err: string) {
   // if (err) throw err;
 });
@@ -132,6 +138,7 @@ const createWindow = async () => {
     }
   ]);
   tray.setToolTip('Alas');
+  trayStatus?.attach(tray, path.join(__dirname, 'icon.png'));
   tray.setContextMenu(contextMenu);
   tray.on('click', () => {
     mainWindow?.isVisible() ? mainWindow?.hide() : mainWindow?.show()
