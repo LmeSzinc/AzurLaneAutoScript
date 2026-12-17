@@ -5,9 +5,10 @@ from module.exception import CampaignEnd, MapEnemyMoved, ScriptError
 from module.logger import logger
 from module.map.map import Map
 from module.map.map_base import CampaignMap
+from module.retire.dock import Dock
 
 
-class CampaignBase(CampaignUI, Map, AutoSearchCombat):
+class CampaignBase(CampaignUI, Map, AutoSearchCombat, Dock):
     FUNCTION_NAME_BASE = 'battle_'
     MAP: CampaignMap
 
@@ -120,7 +121,13 @@ class CampaignBase(CampaignUI, Map, AutoSearchCombat):
         logger.hr(self.ENTRANCE, level=2)
 
         # Enter map
-        self.emotion.check_reduce(self._map_battle)
+        allow_rotation = (
+            self.config.task.command == 'Event'
+            and self.config.Campaign_Mode == 'hard'
+            and self.config.Emotion_Mode == 'calculate'
+        )
+        if allow_rotation and self.emotion.check_reduce(self._map_battle, allow_rotation=True):
+            self._rotation_pending = True
         self.ENTRANCE.area = self.ENTRANCE.button
         self.enter_map(self.ENTRANCE, mode=self.config.Campaign_Mode)
 

@@ -204,18 +204,23 @@ class Emotion:
         else:
             return 2
 
-    def check_reduce(self, battle):
+    def check_reduce(self, battle, allow_rotation=False):
         """
         Check emotion before entering a campaign.
 
         Args:
             battle (int): Battles in this campaign
+            allow_rotation (bool): If True and only fleet 1 would be delayed,
+                return True instead of delaying, so the caller can swap in fresh ships.
+
+        Returns:
+            bool: True if fleet 1 should rotate ships.
 
         Raise:
             ScriptEnd: Delay current task to prevent emotion control in the future.
         """
         if not self.is_calculate:
-            return
+            return False
 
         method = self.config.Fleet_FleetOrder
 
@@ -236,11 +241,16 @@ class Emotion:
         self.update()
         self.record()
         self.show()
-        recovered = max([f.get_recovered(b) for f, b in zip(self.fleets, battle)])
+        recovered_list = [f.get_recovered(b) for f, b in zip(self.fleets, battle)]
+        recovered = max(recovered_list)
         if recovered > datetime.now():
+            if allow_rotation and recovered_list[0] > datetime.now() and recovered_list[1] <= datetime.now():
+                logger.info('Fleet 1 emotion is low, rotate fleet 1 ships instead of delaying')
+                return True
             logger.info('Delay current task to prevent emotion control in the future')
             self.config.task_delay(target=recovered)
             raise ScriptEnd('Emotion control')
+        return False
 
     def wait(self, fleet_index):
         """

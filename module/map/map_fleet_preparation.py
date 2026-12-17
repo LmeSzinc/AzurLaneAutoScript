@@ -327,6 +327,10 @@ class FleetPreparation(InfoHandler):
         self.map_is_hard_mode = h1 or h2 or h3
         if self.map_is_hard_mode:
             logger.info('Hard Campaign. No fleet preparation')
+            if getattr(self, '_rotation_pending', False):
+                self._rotation_pending = False
+                from module.campaign.fleet_rotation import rotate_hard_fleet1
+                rotate_hard_fleet1(self)
             # Clear submarine if user did not set a submarine fleet
             if submarine.allow():
                 if self.config.Submarine_Fleet:
