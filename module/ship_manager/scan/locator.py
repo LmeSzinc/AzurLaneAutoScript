@@ -112,7 +112,7 @@ def _estimate_row(image: np.ndarray, grid: ButtonGrid, roi: Tuple[int, int, int,
     # Signed edges of the two bars at offsets 4, 26, 162 and 185.
     edges = gradient[4:-181] - gradient[26:-159] + gradient[162:-23] - gradient[185:]
     pitch = int(round(grid.delta[1]))
-    response = edges[:pitch].copy()
+    response = edges[:pitch]
     second = edges[pitch:2 * pitch]
     response[:len(second)] += second
     return top + int(response.argmax())

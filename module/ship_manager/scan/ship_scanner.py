@@ -185,11 +185,10 @@ class ShipScanner:
 
             start = self._duplicate_count(hashes) if cached else 0
             slots = slice(start, len(hashes))
-            matches = []
-            for button, hashcode in zip(self._grids.buttons[slots], hashes[slots]):
-                if self.debug:
+            if self.debug:
+                for button in self._grids.buttons[slots]:
                     logger.info(f"Ship scan: button={button}, area={button.area}")
-                matches.append(self.querier.match(hashcode, debug=self.debug))
+            matches = self.querier.match_batch(hashes[slots], debug=self.debug)
             if recheck or device is None or all(match is not None for match in matches):
                 break
 

@@ -81,7 +81,7 @@ class OcrBasedScanner(GridScanner[T], metaclass=ABCMeta):
         raise NotImplementedError
 
     def _scan(self, image: np.ndarray, slots: slice) -> List[T]:
-        crops = [crop(image, button.area) for button in self._grids.buttons[slots]]
+        crops = [crop(image, button.area, copy=False) for button in self._grids.buttons[slots]]
         result = self._ocr_model.ocr(crops, direct_ocr=True)
         return result if isinstance(result, list) else [result]
 
@@ -116,9 +116,10 @@ class TemplateBasedScanner(GridScanner[T], metaclass=ABCMeta):
         return self._post_match(image)
 
     def _scan(self, image: np.ndarray, slots: slice) -> List[T]:
-        image = self._pre_process(image)
-        image_list = [crop(image, button.area) for button in self._grids.buttons[slots]]
-        return [self._match(image) for image in image_list]
+        return [
+            self._match(self._pre_process(crop(image, button.area, copy=False)))
+            for button in self._grids.buttons[slots]
+        ]
 
 
 class LevelScanner(OcrBasedScanner[int]):
@@ -233,18 +234,19 @@ class FleetScanner(TemplateBasedScanner[int]):
         }
 
     def _pre_process(self, image: np.ndarray) -> np.ndarray:
-        _, g, _ = cv2.split(image)
-        _, image = cv2.threshold(g, 205, 255, cv2.THRESH_BINARY)
-        image = cv2.merge([image, image, image])
-        return image
+        green = cv2.extractChannel(image, 1)
+        return cv2.threshold(green, 205, 255, cv2.THRESH_BINARY)[1]
 
-    def _match(self, image) -> int:
-        scores = [
-            (template.match_result(image)[0], fleet)
-            for template, fleet in self._templates.items()
-        ]
-        similarity, fleet = max(scores, key=lambda item: item[0])
-        return fleet if similarity > self.similarity else self._post_match(image)
+    def _match(self, image: np.ndarray) -> int:
+        # Fleet templates have identical RGB channels. Only the peak score is needed.
+        best_score = self.similarity
+        best_fleet = None
+        for template, fleet in self._templates.items():
+            scores = cv2.matchTemplate(image, template.image_luma, cv2.TM_CCOEFF_NORMED)
+            score = cv2.minMaxLoc(scores)[1]
+            if score > best_score:
+                best_score, best_fleet = score, fleet
+        return best_fleet if best_fleet is not None else self._post_match(image)
 
     def _post_match(self, image: np.ndarray) -> int:
         return 0
@@ -254,7 +256,9 @@ class StatusScanner(TemplateBasedScanner[str]):
     similarity: float = 0.80
 
     def _init_grids(self) -> ButtonGrid:
-        return CARD_GRIDS
+        # Status labels start at y=131 (135 on JP) and are 21 px high.
+        width = CARD_GRIDS.button_shape[0]
+        return CARD_GRIDS.crop(area=(0, 122, width, 166), name="STATUS")
 
     def _init_templates(self) -> Dict[Template, str]:
         return {
@@ -280,7 +284,7 @@ class HashScanner(GridScanner[ImageHash]):
     @staticmethod
     def pre_process(
         image: np.ndarray, grid: ButtonGrid, slots: slice = slice(None),
-    ) -> List[np.ndarray]:
+    ) -> np.ndarray:
         width, height = map(int, grid.button_shape)
         first_center = grid.origin + (grid.button_shape - 1) / 2
         # Fractional portrait origin from the 1920x1080 layout scaled to 720p.
@@ -288,23 +292,27 @@ class HashScanner(GridScanner[ImageHash]):
         if server.server == "jp":
             first_center[1] += 1  # The JP Lv template peaks one pixel earlier.
         columns, rows = map(int, grid.grid_shape)
-        portraits = []
-        for index in range(columns * rows)[slots]:
+        indices = range(columns * rows)[slots]
+        portraits = np.empty((len(indices), height, width, 3), dtype=image.dtype)
+        for i, index in enumerate(indices):
             row, column = divmod(index, columns)
             center = first_center + grid.delta * (column, row)
-            portraits.append(cv2.getRectSubPix(image, (width, height), tuple(center)))
+            cv2.getRectSubPix(image, (width, height), tuple(center), patch=portraits[i])
         return portraits
 
     @staticmethod
-    def pixels_stable(previous: List[np.ndarray], current: List[np.ndarray], threshold: float = 5.0) -> bool:
+    def pixels_stable(previous: np.ndarray, current: np.ndarray, threshold: float = 5.0) -> bool:
         """Check each card separately so a single fading portrait is visible."""
-        return len(previous) == len(current) and all(
-            cv2.absdiff(old, new).mean() <= threshold for old, new in zip(previous, current)
-        )
+        if previous.shape != current.shape:
+            return False
+        count = len(current)
+        if not count:
+            return True
+        diff = cv2.absdiff(previous.reshape(count, -1), current.reshape(count, -1))
+        return bool((diff.mean(axis=1) <= threshold).all())
 
-    def _scan(
-        self, image: Union[np.ndarray, List[np.ndarray]], slots: slice,
-    ) -> List[ImageHash]:
+    def _scan(self, image: np.ndarray, slots: slice) -> List[ImageHash]:
         # A stability recheck already cropped the requested slots.
-        portraits = image if isinstance(image, list) else self.pre_process(image, self._grids, slots)
-        return [self.hash_method(roi, self.hash_size) for roi in portraits]
+        portraits = image if image.ndim == 4 else self.pre_process(image, self._grids, slots)
+        digests = self.hash_method.gen_hash_batch(portraits, self.hash_size)
+        return [self.hash_method(digest) for digest in digests]
