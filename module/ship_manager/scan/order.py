@@ -5,9 +5,9 @@ from typing import (FrozenSet, Generic, List, Mapping, Optional,
 Order = str
 T = TypeVar("T")
 
-# Default dock layout: 1 NPC + 48 fleet members + 1 first OTHER member.
-# Including the first OTHER member keeps the last possible break inside DP.
-DEFAULT_PREFIX_LENGTH = 50
+# 6 surface fleets (3 Main Fleet + 3 Vanguard Fleet ships each) and 2 submarine fleets (3 each).
+# Include 1 NPC and the first OTHER ship to keep the last possible break inside DP.
+DEFAULT_PREFIX_LENGTH = 1 + 6 * (3 + 3) + 2 * 3 + 1
 
 
 @dataclass(frozen=True)

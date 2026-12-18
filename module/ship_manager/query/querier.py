@@ -3,6 +3,7 @@ from typing import Any, Dict, FrozenSet, List, Optional, Tuple, Union
 
 import module.config.server as server
 import numpy as np
+from module.base.decorator import cached_property
 from module.logger import logger
 from module.ship_manager.data import ShipInfo
 from module.ship_manager.image_hash import ImageHash, pHash
@@ -67,6 +68,25 @@ class ShipQuerier:
     @property
     def ship_data(self):
         return self.ship_info.ship_data
+
+    @cached_property
+    def _loading_hash_matrix(self) -> np.ndarray:
+        hashes = self.ship_info.load_loading_hashes()
+        hash_bytes = (self.hash_size ** 2 + 7) // 8
+        packed = b"".join(digest for digest in hashes.values() if digest)
+        return np.frombuffer(packed, dtype=np.uint8).reshape(-1, hash_bytes)
+
+    def has_loading_cards(self, hashes: List[ImageHash]) -> bool:
+        """Check the batch against shared loading placeholders."""
+        if not hashes:
+            return False
+
+        matrix = self._loading_hash_matrix
+        packed = b"".join(hashcode.digest for hashcode in hashes)
+        queries = np.frombuffer(packed, dtype=np.uint8).reshape(len(hashes), matrix.shape[1])
+        xor = queries[:, None, :] ^ matrix
+        distances = POPCOUNT[xor].sum(axis=-1)
+        return bool((distances <= 60).any())
 
     def _get_index(self, icon_type: str) -> Dict[str, Any]:
         if icon_type not in self.icon_types:
@@ -243,56 +263,40 @@ class ShipQuerier:
         self.valid_lines_cache[cache_key] = valid_lines
         return valid_lines
 
-    def _top1_from_lines(
+    def _distances_from_lines(
         self,
         query_vector: np.ndarray,
         icon_type: str,
         lines: np.ndarray,
-        debug: bool = False,
-    ) -> Optional[dict]:
-        if lines.size == 0:
-            return None
+    ) -> np.ndarray:
+        matrix = self._get_index(icon_type)["matrix"]
+        return POPCOUNT[matrix[lines] ^ query_vector].sum(axis=1)
 
-        index = self._get_index(icon_type)
-        matrix = index["matrix"]
-        rows = index["rows"]
-
-        xor = matrix[lines] ^ query_vector
-        distance = POPCOUNT[xor].sum(axis=1)
-
-        local_best = int(distance.argmin())
-        line = int(lines[local_best])
-        best_dist = int(distance[local_best])
-        ship_id, skin_name, is_retrofit = rows[line]
-
-        result = {
-            "ship_id": ship_id,
-            "skin_name": skin_name,
-            "is_retrofit": is_retrofit,
-            "distance": best_dist,
-        }
-
-        if debug:
-            # Keep the nearest skin per identity; preserve base-first ties.
-            seen = set()
-            topk = []
-            for local_idx in np.argsort(distance, kind="stable"):
-                candidate_id, candidate_skin, retrofit = rows[int(lines[local_idx])]
-                identity = (candidate_id, retrofit)
-                if identity in seen:
-                    continue
-                seen.add(identity)
-                topk.append({
-                    "ship_id": candidate_id,
-                    "skin_name": candidate_skin,
-                    "is_retrofit": retrofit,
-                    "distance": int(distance[local_idx]),
-                })
-                if len(topk) == 3:
-                    break
-            result["topk"] = topk
-
-        return result
+    def _debug_candidates(
+        self,
+        icon_type: str,
+        lines: np.ndarray,
+        distances: np.ndarray,
+    ) -> List[dict]:
+        rows = self._get_index(icon_type)["rows"]
+        # Keep the nearest skin per identity and preserve base-first ties.
+        seen = set()
+        topk = []
+        for local_idx in np.argsort(distances, kind="stable"):
+            ship_id, skin_name, retrofit = rows[int(lines[local_idx])]
+            identity = (ship_id, retrofit)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            topk.append({
+                "ship_id": ship_id,
+                "skin_name": skin_name,
+                "is_retrofit": retrofit,
+                "distance": int(distances[local_idx]),
+            })
+            if len(topk) == 3:
+                break
+        return topk
 
     @staticmethod
     def _server_language() -> str:
@@ -311,12 +315,10 @@ class ShipQuerier:
 
     def _format_result(
         self,
-        best: dict,
+        ship_id: int,
+        is_retrofit: bool,
         filters: Optional[InternalFilters],
     ) -> dict:
-        ship_id = best["ship_id"]
-        is_retrofit = best["is_retrofit"]
-
         ship = self.ship_data[str(ship_id)]
         meta = self.get_row_metadata(
             ship_id,
@@ -343,13 +345,14 @@ class ShipQuerier:
 
         return result
 
-    def query(
+    def match(
         self,
         hashcode: ImageHash,
         icon_type: str = "shipyardicon",
         filters: Optional[InternalFilters] = None,
         debug: bool = False,
-    ) -> Optional[dict]:
+    ) -> Optional[Tuple[int, int]]:
+        """Return the matching row and distance when it meets the threshold."""
         index = self._get_index(icon_type)
         self._server_language()
         if filters is None:
@@ -389,34 +392,49 @@ class ShipQuerier:
                 )
             return None
 
-        filtered_best = self._top1_from_lines(
-            query_vector,
-            icon_type,
-            valid_lines,
-            debug=debug,
-        )
-
-        threshold = self.threshold[icon_type]
-        best_dist = filtered_best["distance"]
-
+        distances = self._distances_from_lines(query_vector, icon_type, valid_lines)
+        nearest = int(distances.argmin())
+        distance = int(distances[nearest])
+        matched = distance <= self.threshold[icon_type]
         if debug:
-            reason = "matched" if best_dist <= threshold else "distance_above_threshold"
+            reason = "matched" if matched else "distance_above_threshold"
             self._log_query_debug(
                 hashcode, icon_type, filters, reason,
-                best=filtered_best, query_vector=query_vector,
+                candidates=self._debug_candidates(icon_type, valid_lines, distances),
+                query_vector=query_vector,
             )
+        if matched:
+            return int(valid_lines[nearest]), distance
+        return None
 
-        if best_dist > threshold:
-            return None
-
-        result = self._format_result(
-            best=filtered_best,
-            filters=filters,
-        )
-        # Preserve the observed hash, not the matched database hash.
+    def resolve(
+        self,
+        hashcode: ImageHash,
+        row: int,
+        icon_type: str = "shipyardicon",
+        filters: Optional[InternalFilters] = None,
+    ) -> dict:
+        """Resolve a matched row using the same icon type and filters."""
+        if filters is None:
+            filters = get_query_filters()
+        ship_id, _, is_retrofit = self._get_index(icon_type)["rows"][row]
+        result = self._format_result(ship_id, is_retrofit, filters)
         result["hashcode"] = hashcode
-
         return result
+
+    def query(
+        self,
+        hashcode: ImageHash,
+        icon_type: str = "shipyardicon",
+        filters: Optional[InternalFilters] = None,
+        debug: bool = False,
+    ) -> Optional[dict]:
+        if filters is None:
+            filters = get_query_filters()
+        match = self.match(hashcode, icon_type, filters, debug)
+        if match is None:
+            return None
+        return self.resolve(hashcode, match[0], icon_type, filters)
 
     def _log_query_debug(
         self,
@@ -424,7 +442,7 @@ class ShipQuerier:
         icon_type: str,
         filters: Optional[InternalFilters],
         reason: str,
-        best: Optional[dict] = None,
+        candidates: Optional[List[dict]] = None,
         query_vector: Optional[np.ndarray] = None,
     ) -> None:
         """Emit replay diagnostics without retaining state on queries or ships."""
@@ -433,12 +451,10 @@ class ShipQuerier:
             f"filters={filters}, threshold={self.threshold[icon_type]}, "
             f"split_retrofit={self.split_retrofit}, reason={reason}, hash={hashcode.code}"
         )
-        logger.info(f"Ship query candidates: {best['topk'] if best else []}")
+        logger.info(f"Ship query candidates: {candidates or []}")
         if filters and query_vector is not None:
             # get_valid_lines still isolates candidates to the current server.
-            unfiltered = self._top1_from_lines(
-                query_vector, icon_type, self.get_valid_lines(icon_type), debug=True,
-            )
-            logger.info(
-                f"Ship query unfiltered candidates: {unfiltered['topk'] if unfiltered else []}"
-            )
+            lines = self.get_valid_lines(icon_type)
+            distances = self._distances_from_lines(query_vector, icon_type, lines)
+            unfiltered = self._debug_candidates(icon_type, lines, distances)
+            logger.info(f"Ship query unfiltered candidates: {unfiltered}")

@@ -61,11 +61,17 @@ class ShipInfo:
         return tuple(kind for kind in columns if kind != 'skin_id')
 
     def load_hashes(self, icon_type):
+        return self._load_hashes_file(self._directory / 'hash.csv', icon_type)
+
+    def load_loading_hashes(self):
+        return self._load_hashes_file(_DATA_DIR / 'loading_hash.csv', 'shipyardicon')
+
+    def _load_hashes_file(self, path, icon_type):
         # pHash packs any remaining bits into a final byte.
         hash_size = (self.hash_info['size'] ** 2 + 7) // 8
         hashes = {}
         # Generated CSV uses one unquoted record per line.
-        with (self._directory / 'hash.csv').open('rb') as file:
+        with path.open('rb') as file:
             columns = self._read_hash_columns(file)
             if icon_type == 'skin_id' or icon_type not in columns:
                 raise ValueError(f"Unknown icon type: {icon_type}")

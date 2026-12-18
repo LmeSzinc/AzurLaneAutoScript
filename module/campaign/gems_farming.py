@@ -329,7 +329,7 @@ class GemsFarming(CampaignRun, Dock):
         no_change = 0
         while True:
             self.device.screenshot()
-            ships = scanner.scan(self.device.image, cached=True)
+            ships = scanner.scan(self.device.image, cached=True, device=self.device)
             for ship in ships:
                 logger.info(ship)
             for matches in predicates:

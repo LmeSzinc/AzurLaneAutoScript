@@ -359,7 +359,7 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
 
             self.handle_info_bar()
             with query_filter(type='cv', rarity='common'):
-                ships = scanner.scan(self.device.image)
+                ships = scanner.scan(self.device.image, device=self.device)
             ships = list(filter(matches, ships))
             if not ships:
                 # exit if nothing can be retired
