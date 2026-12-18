@@ -19,18 +19,15 @@ cffi==1.15.0              # via gevent
 chardet==3.0.4            # via requests
 cigam==0.0.3              # via apkutils2
 click==8.0.1              # via uvicorn
-cnocr==1.2.2              # via -r requirements-in.txt
 colorama==0.4.5           # via click, logzero, rich, tqdm, uvicorn
 commonmark==0.9.1         # via rich
-cycler==0.10.0            # via matplotlib
 decorator==5.1.0          # via retry
 deprecated==1.2.13        # via uiautomator2
 deprecation==2.1.0        # via adbutils
 filelock==3.3.0           # via uiautomator2
+flatbuffers==2.0          # via onnxruntime
 future==0.18.2            # via zerorpc
 gevent==21.12.0           # via zerorpc
-gluoncv==0.6.0            # via cnocr
-graphviz==0.8.4           # via mxnet
 greenlet==1.1.2           # via gevent
 h11==0.12.0               # via uvicorn
 httptools==0.4.0          # via uvicorn
@@ -39,21 +36,19 @@ imageio==2.27.0           # via -r requirements-in.txt
 importlib-metadata==4.8.1  # via click, prettytable
 inflection==0.5.1         # via -r requirements-in.txt
 jellyfish==0.11.2         # via -r requirements-in.txt
-kiwisolver==1.3.2         # via matplotlib
 logzero==1.7.0            # via uiautomator2
 lxml==4.6.3               # via uiautomator2
 lz4==3.1.3                # via -r requirements-in.txt
-matplotlib==3.4.3         # via gluoncv
 msgpack==1.0.3            # via zerorpc
-mxnet==1.6.0              # via -r requirements-in.txt, cnocr
-numpy==1.16.6             # via -r requirements-in.txt, cnocr, gluoncv, imageio, matplotlib, mxnet, opencv-python, scipy
+numpy==1.16.6             # via -r requirements-in.txt, imageio, opencv-python, scipy, onnxruntime
 onepush==1.4.0            # via -r requirements-in.txt
+onnxruntime==1.10.0       # via -r requirements-in.txt
 opencv-python==4.5.3.56   # via -r requirements-in.txt
 packaging==20.9           # via deprecation, uiautomator2
-pillow==8.3.2             # via -r requirements-in.txt, cnocr, gluoncv, imageio, matplotlib, uiautomator2
-portalocker==2.3.2        # via gluoncv
+pillow==8.3.2             # via -r requirements-in.txt, imageio, uiautomator2
 prettytable==2.2.1        # via -r requirements-in.txt
 progress==1.6             # via uiautomator2
+protobuf==3.20.3          # via onnxruntime
 psutil==5.9.3             # via -r requirements-in.txt
 py==1.10.0                # via retry
 pycparser==2.21           # via cffi
@@ -61,24 +56,23 @@ pycryptodome==3.9.9       # via onepush
 pydantic==1.10.2          # via -r requirements-in.txt
 pyelftools==0.27          # via apkutils2
 pygments==2.12.0          # via rich
-pyparsing==2.4.7          # via matplotlib, packaging
+pyparsing==2.4.7          # via packaging
 pypresence==4.2.1         # via -r requirements-in.txt
-python-dateutil==2.8.2    # via matplotlib
 python-dotenv==0.19.0     # via uvicorn
 pywebio==1.6.2            # via -r requirements-in.txt
-pywin32==301              # via portalocker
+pywin32==301              # Windows process management
 pyyaml==5.4.1             # via -r requirements-in.txt, uvicorn
 pyzmq==22.3.0             # via -r requirements-in.txt, zerorpc
-requests==2.18.4          # via adbutils, gluoncv, mxnet, onepush, uiautomator2
+requests==2.18.4          # via adbutils, onepush, uiautomator2
 retry==0.9.2              # via adbutils, uiautomator2
 retrying==1.3.3           # via -r requirements-in.txt
 rich==11.2.0              # via -r requirements-in.txt
-scipy==1.4.1              # via -r requirements-in.txt, gluoncv
-six==1.16.0               # via adbutils, cycler, python-dateutil, retrying, uiautomator2
+scipy==1.4.1              # via -r requirements-in.txt
+six==1.16.0               # via adbutils, retrying, uiautomator2
 sniffio==1.2.0            # via anyio
 starlette==0.14.2         # via -r requirements-in.txt
 tornado==6.1              # via pywebio
-tqdm==4.62.3              # via -r requirements-in.txt, gluoncv
+tqdm==4.62.3              # via -r requirements-in.txt
 typing-extensions==4.3.0  # via asgiref, importlib-metadata, pydantic, rich, uvicorn
 ua-parser==0.10.0         # via user-agents
 uiautomator2==2.16.17     # via -r requirements-in.txt

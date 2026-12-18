@@ -7,16 +7,15 @@ from module.base.button import Button
 from module.base.decorator import cached_property
 from module.base.utils import *
 from module.logger import logger
-from module.ocr.rpc import ModelProxyFactory
 from module.webui.setting import State
 
 if TYPE_CHECKING:
     from module.ocr.al_ocr import AlOcr
 
-if not State.deploy_config.UseOcrServer:
-    from module.ocr.models import OCR_MODEL
+if State.deploy_config.UseOcrServer:
+    from module.ocr.rpc import OCR_PROXY as OCR_MODEL
 else:
-    OCR_MODEL = ModelProxyFactory()
+    from module.ocr.models import OCR_MODEL
 
 
 class Ocr:
@@ -43,7 +42,7 @@ class Ocr:
             self.lang = 'azur_lane_' + server.server
 
     @property
-    def cnocr(self) -> "AlOcr":
+    def model(self) -> "AlOcr":
         return OCR_MODEL.__getattribute__(self.lang)
 
     @property
@@ -96,9 +95,9 @@ class Ocr:
             image_list = [self.pre_process(crop(image, area)) for area in self.buttons]
 
         # This will show the images feed to OCR model
-        # self.cnocr.debug(image_list)
+        # self.model.debug(image_list)
 
-        result_list = self.cnocr.atomic_ocr_for_single_lines(image_list, self.alphabet)
+        result_list = self.model.atomic_ocr_for_single_lines(image_list, self.alphabet)
         result_list = [''.join(result) for result in result_list]
         result_list = [self.after_process(result) for result in result_list]
 
