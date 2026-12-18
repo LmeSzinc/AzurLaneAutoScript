@@ -188,8 +188,8 @@
     "10212": {"code":304,"id":10212,"name":{"CN":"火奴鲁鲁","EN":"Honolulu","JP":"ホノルル","TW":"火奴魯魯"},"nationality":1,"rarity":3,"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":6,"add_level_shiptype":[2],"add_level_value":1,"class":10204,"max_star":5,"pt_get":7,"pt_level":10,"pt_upgrage":14},"type":2,
         "skins":["huonululu","huonululu_2","huonululu_3","huonululu_4","huonululu_5"]
     },
-    "10213": {"code":305,"id":10213,"name":{"CN":"圣路易斯","EN":"St. Louis","JP":"セントルイス","TW":"聖路易斯"},"nationality":1,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":8,"add_level_shiptype":[2],"add_level_value":1,"class":10204,"max_star":5,"pt_get":9,"pt_level":13,"pt_upgrage":18},"type":2,
-        "skins":["shengluyisi","shengluyisi_2","shengluyisi_3","shengluyisi_4","shengluyisi_5"]
+    "10213": {"code":305,"id":10213,"name":{"CN":"圣路易斯","EN":"St. Louis","JP":"セントルイス","TW":"聖路易斯"},"nationality":1,"rarity":4,"retrofit":{"name":{"CN":"圣路易斯.改","EN":"St. Louis Retrofit","JP":"セントルイス改","TW":"聖路易斯·改"},"rarity":5,"type":2},"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":8,"add_level_shiptype":[2],"add_level_value":1,"class":10204,"max_star":5,"pt_get":9,"pt_level":13,"pt_upgrage":18},"type":2,
+        "skins":["shengluyisi","shengluyisi_2","shengluyisi_3","shengluyisi_4","shengluyisi_5","shengluyisi_g"]
     },
     "10214": {"code":329,"id":10214,"name":{"CN":"蒙彼利埃","EN":"Montpelier","JP":"モントピリア","TW":"蒙彼利埃"},"nationality":1,"rarity":5,"tech":{"add_get_attr":4,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[2],"add_level_value":1,"class":10202,"max_star":6,"pt_get":12,"pt_level":18,"pt_upgrage":24},"type":2,
         "skins":["mengbiliai","mengbiliai_2","mengbiliai_3","mengbiliai_4"]
@@ -402,7 +402,7 @@
         "skins":["aisaikesi","aisaikesi_3","aisaikesi_4","aisaikesi_5","aisaikesi_6","aisaikesi_7","aisaikesi_8","aisaikesi_9","aisaikesi_10","aisaikesi_g"]
     },
     "10710": {"code":574,"id":10710,"name":{"CN":"约克城II","EN":"Yorktown II","JP":"ヨークタウンⅡ","TW":"約克鎮II"},"nationality":1,"rarity":6,"tech":{"add_get_attr":1,"add_get_shiptype":[6,7],"add_get_value":1,"add_level_attr":5,"add_level_shiptype":[6,7],"add_level_value":2,"class":10705,"max_star":6,"pt_get":22,"pt_level":33,"pt_upgrage":44},"type":7,
-        "skins":["yuekechengii","yuekechengii_2","yuekechengii_3","yuekechengii_4"]
+        "skins":["yuekechengii","yuekechengii_2","yuekechengii_3","yuekechengii_4","yuekechengii_5"]
     },
     "10711": {"code":442,"id":10711,"name":{"CN":"无畏","EN":"Intrepid","JP":"イントレピッド","TW":"無畏"},"nationality":1,"rarity":5,"tech":{"add_get_attr":1,"add_get_shiptype":[6,7],"add_get_value":1,"add_level_attr":5,"add_level_shiptype":[6,7],"add_level_value":2,"class":10705,"max_star":6,"pt_get":17,"pt_level":26,"pt_upgrage":35},"type":7,
         "skins":["wuwei","wuwei_2"]
@@ -813,7 +813,7 @@
         "skins":["yingxianzuo","yingxianzuo_2","yingxianzuo_3"]
     },
     "20607": {"code":570,"id":20607,"name":{"CN":"阿尔比恩","EN":"Albion","JP":"アルビオン","TW":"阿爾比恩"},"nationality":2,"rarity":5,"tech":{"add_get_attr":8,"add_get_shiptype":[6,7],"add_get_value":2,"add_level_attr":5,"add_level_shiptype":[6,7],"add_level_value":1,"class":20604,"max_star":6,"pt_get":16,"pt_level":24,"pt_upgrage":32},"type":6,
-        "skins":["aerbien","aerbien_2","aerbien_3","aerbien_4"]
+        "skins":["aerbien","aerbien_2","aerbien_3","aerbien_4","aerbien_5"]
     },
     "20608": {"code":578,"id":20608,"name":{"CN":"忒修斯","EN":"Theseus","JP":"シーシュース","TW":"忒修斯"},"nationality":2,"rarity":5,"tech":{"add_get_attr":1,"add_get_shiptype":[6],"add_get_value":1,"add_level_attr":5,"add_level_shiptype":[6],"add_level_value":2,"class":20605,"max_star":6,"pt_get":12,"pt_level":18,"pt_upgrage":25},"type":6,
         "skins":["texiusi","texiusi_2"]
@@ -2024,17 +2024,23 @@
     "80109": {"code":637,"id":80109,"name":{"CN":"鲁莽(μ兵装)","EN":"Le Téméraire μ","JP":"ル・テメレール(μ兵装)","TW":"魯莽(μ兵裝)"},"nationality":8,"rarity":4,"type":1,
         "skins":["lumang_idol"]
     },
+    "80110": {"code":770,"id":80110,"name":{"CN":"空想","EN":"Le Fantasque","JP":"ル・ファンタスク"},"nationality":8,"rarity":6,"tech":{"add_get_attr":9,"add_get_shiptype":[1,20,21],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[1,20,21],"add_level_value":1,"class":80101,"max_star":6,"pt_get":32,"pt_level":50,"pt_upgrage":66},"type":1,
+        "skins":["kongxiang","kongxiang_2","kongxiang_3"]
+    },
     "80201": {"code":349,"id":80201,"name":{"CN":"埃米尔·贝尔汀","EN":"Émile Bertin","JP":"エミール・ベルタン","TW":"埃米爾•貝爾坦"},"nationality":8,"rarity":4,"retrofit":{"name":{"CN":"埃米尔·贝尔汀.改","EN":"Émile Bertin Retrofit","JP":"エミール・ベルタン改","TW":"埃米爾•貝爾坦·改"},"rarity":5,"type":2},"tech":{"add_get_attr":3,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":9,"add_level_shiptype":[2],"add_level_value":1,"class":80201,"max_star":5,"pt_get":12,"pt_level":18,"pt_upgrage":24},"type":2,
         "skins":["aimierbeierding","aimierbeierding_2","aimierbeierding_3","aimierbeierding_4","aimierbeierding_5","aimierbeierding_g"]
     },
     "80202": {"code":454,"id":80202,"name":{"CN":"圣女贞德","EN":"Jeanne d'Arc","JP":"ジャンヌ・ダルク","TW":"聖女貞德"},"nationality":8,"rarity":5,"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":2,"add_level_attr":8,"add_level_shiptype":[2],"add_level_value":1,"class":80202,"max_star":6,"pt_get":14,"pt_level":20,"pt_upgrage":28},"type":2,
-        "skins":["shengnvzhende","shengnvzhende_2","shengnvzhende_3"]
+        "skins":["shengnvzhende","shengnvzhende_2","shengnvzhende_3","shengnvzhende_4"]
     },
     "80203": {"code":603,"id":80203,"name":{"CN":"吉尚","EN":"Guichen","JP":"ギシャン","TW":"吉尚"},"nationality":8,"rarity":5,"tech":{"add_get_attr":4,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":9,"add_level_shiptype":[2],"add_level_value":1,"class":80203,"max_star":6,"pt_get":20,"pt_level":32,"pt_upgrage":42},"type":2,
         "skins":["jishang","jishang_2","jishang_3"]
     },
     "80204": {"code":702,"id":80204,"name":{"CN":"迪盖·特鲁因","EN":"Duguay-Trouin","JP":"デュゲイ・トルーアン","TW":"迪蓋·特魯安"},"nationality":8,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[2],"add_level_value":1,"class":80205,"max_star":5,"pt_get":10,"pt_level":14,"pt_upgrage":20},"type":2,
         "skins":["digaiteluyin","digaiteluyin_2"]
+    },
+    "80205": {"code":771,"id":80205,"name":{"CN":"乔治·莱格","EN":"Georges Leygues","JP":"ジョルジュ・レイグ"},"nationality":8,"rarity":5,"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":2,"add_level_attr":2,"add_level_shiptype":[2],"add_level_value":1,"class":80206,"max_star":6,"pt_get":18,"pt_level":28,"pt_upgrage":38},"type":2,
+        "skins":["qiaozhilaige","qiaozhilaige_2"]
     },
     "80301": {"code":600,"id":80301,"name":{"CN":"絮弗伦","EN":"Suffren","JP":"シュフラン","TW":"蘇弗朗"},"nationality":8,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[3,13,18],"add_get_value":1,"add_level_attr":3,"add_level_shiptype":[3,13,18],"add_level_value":1,"class":80302,"max_star":5,"pt_get":18,"pt_level":28,"pt_upgrage":38},"type":3,
         "skins":["xufulun","xufulun_2","xufulun_3"]
@@ -2056,6 +2062,9 @@
     },
     "80503": {"code":641,"id":80503,"name":{"CN":"阿尔萨斯","EN":"Alsace","JP":"アルザス","TW":"亞爾薩斯"},"nationality":8,"rarity":6,"tech":{"add_get_attr":1,"add_get_shiptype":[4,5,10],"add_get_value":2,"add_level_attr":2,"add_level_shiptype":[4,5,10],"add_level_value":1,"class":80504,"max_star":6,"pt_get":56,"pt_level":86,"pt_upgrage":114},"type":5,
         "skins":["aersasi","aersasi_2","aersasi_3"]
+    },
+    "80504": {"code":769,"id":80504,"name":{"CN":"诺曼底","EN":"Normandie","JP":"ノルマンディー"},"nationality":8,"rarity":6,"tech":{"add_get_attr":1,"add_get_shiptype":[4,5,10],"add_get_value":2,"add_level_attr":2,"add_level_shiptype":[4,5,10],"add_level_value":1,"class":80504,"max_star":6,"pt_get":56,"pt_level":86,"pt_upgrage":114},"type":5,
+        "skins":["nuomandi","nuomandi_2"]
     },
     "80601": {"code":699,"id":80601,"name":{"CN":"贝劳森林","EN":"Bois Belleau","JP":"ボア・ベロー","TW":"貝勒森林"},"nationality":8,"rarity":5,"tech":{"add_get_attr":12,"add_get_shiptype":[6],"add_get_value":1,"add_level_attr":8,"add_level_shiptype":[6,7],"add_level_value":1,"class":80601,"max_star":6,"pt_get":18,"pt_level":28,"pt_upgrage":38},"type":6,
         "skins":["beilaosenlin","beilaosenlin_2"]
@@ -2122,6 +2131,12 @@
     },
     "90114": {"code":653,"id":90114,"name":{"CN":"果敢","EN":"L'Audacieux","JP":"ローダシュー","TW":"大膽"},"nationality":9,"rarity":5,"tech":{"add_get_attr":9,"add_get_shiptype":[1,20,21],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[1,20,21],"add_level_value":1,"class":90101,"max_star":6,"pt_get":22,"pt_level":32,"pt_upgrage":44},"type":1,
         "skins":["guogan","guogan_2"]
+    },
+    "90115": {"code":772,"id":90115,"name":{"CN":"卡萨尔","EN":"Cassard","JP":"カサール"},"nationality":9,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[1,20,21],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[1,20,21],"add_level_value":1,"class":90104,"max_star":5,"pt_get":16,"pt_level":24,"pt_upgrage":32},"type":1,
+        "skins":["kasaer","kasaer_2"]
+    },
+    "90116": {"code":773,"id":90116,"name":{"CN":"骑士保罗","EN":"Chevalier Paul","JP":"シュヴァリエ・ポール"},"nationality":9,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[1,20,21],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[1,20,21],"add_level_value":1,"class":90104,"max_star":5,"pt_get":16,"pt_level":24,"pt_upgrage":32},"type":1,
+        "skins":["qishibaoluo","qishibaoluo_2"]
     },
     "90201": {"code":456,"id":90201,"name":{"CN":"拉·加利索尼埃","EN":"La Galissonnière","JP":"ラ・ガリソニエール","TW":"拉·加利索尼埃"},"nationality":9,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[2],"add_level_value":1,"class":90201,"max_star":5,"pt_get":16,"pt_level":24,"pt_upgrage":32},"type":2,
         "skins":["jialisuoniye","jialisuoniye_2","jialisuoniye_3","jialisuoniye_4"]
@@ -2279,6 +2294,9 @@
     "970114": {"code":30067,"id":970114,"name":{"CN":"凯尔圣·META","EN":"Kersaint META","JP":"ケルサン(META)"},"nationality":97,"rarity":4,"tech":{"add_get_attr":1,"add_get_shiptype":[1,20,21],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[1,20,21],"add_level_value":1,"class":970114,"max_star":5,"pt_get":9,"pt_level":13,"pt_upgrage":18},"type":1,
         "skins":["kaiersheng_alter"]
     },
+    "970115": {"code":30068,"id":970115,"name":{"CN":"可怖·META","EN":"Le Terrible META","JP":"ル・テリブル(META)"},"nationality":97,"rarity":5,"tech":{"add_get_attr":9,"add_get_shiptype":[1,20,21],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[1,20,21],"add_level_value":1,"class":970115,"max_star":6,"pt_get":13,"pt_level":19,"pt_upgrage":26},"type":1,
+        "skins":["kebu_alter"]
+    },
     "970201": {"code":30003,"id":970201,"name":{"CN":"海伦娜·META","EN":"Helena META","JP":"ヘレナ(META)","TW":"海倫娜·META"},"nationality":97,"rarity":5,"tech":{"add_get_attr":8,"add_get_shiptype":[2],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[2],"add_level_value":1,"class":970201,"max_star":6,"pt_get":15,"pt_level":23,"pt_upgrage":30},"type":2,
         "skins":["hailunna_alter"]
     },
@@ -2383,6 +2401,9 @@
     },
     "970510": {"code":30057,"id":970510,"name":{"CN":"甘古特·META","EN":"Gangut META","JP":"ガングート(META)","TW":"甘古特·META"},"nationality":97,"rarity":5,"tech":{"add_get_attr":1,"add_get_shiptype":[4,5,10],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[4,5,10],"add_level_value":1,"class":970510,"max_star":6,"pt_get":24,"pt_level":36,"pt_upgrage":48},"type":5,
         "skins":["gangute_alter"]
+    },
+    "970511": {"code":30069,"id":970511,"name":{"CN":"克莱蒙梭·META","EN":"Clemenceau META","JP":"クレマンソー(META)"},"nationality":97,"rarity":5,"tech":{"add_get_attr":1,"add_get_shiptype":[4,5,10],"add_get_value":1,"add_level_attr":2,"add_level_shiptype":[4,5,10],"add_level_value":2,"class":970511,"max_star":6,"pt_get":24,"pt_level":36,"pt_upgrage":48},"type":5,
+        "skins":["kelaimengsuo_alter"]
     },
     "970601": {"code":30006,"id":970601,"name":{"CN":"飞鹰·META","EN":"Hiyou META","JP":"飛鷹(META)","TW":"飛鷹·META"},"nationality":97,"rarity":4,"tech":{"add_get_attr":12,"add_get_shiptype":[6],"add_get_value":1,"add_level_attr":6,"add_level_shiptype":[6,7],"add_level_value":1,"class":970601,"max_star":5,"pt_get":14,"pt_level":21,"pt_upgrage":28},"type":6,
         "skins":["feiying_alter"]
