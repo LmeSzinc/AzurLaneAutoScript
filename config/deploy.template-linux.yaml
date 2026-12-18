@@ -65,7 +65,7 @@ Deploy:
     InstallUiautomator2: true
 
   Ocr:
-    # Run Ocr as a service, can reduce memory usage by not import mxnet everytime you start an alas instance
+    # Run OCR as a service to share loaded models between Alas instances
 
     # Whether to use ocr server
     # [Default] false
@@ -76,6 +76,9 @@ Deploy:
     # Port of ocr server runs by GUI
     # [Default] 22268
     OcrServerPort: 22268
+    # Use gpu with onnxruntime-gpu to enable CUDA on the OCR server.
+    # Local workers always use CPU.
+    OcrServerDevice: cpu
     # Address of ocr server for alas instance to connect
     # [Default] 127.0.0.1:22268
     OcrClientAddress: 127.0.0.1:22268
