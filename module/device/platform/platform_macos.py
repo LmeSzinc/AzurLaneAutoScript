@@ -1,13 +1,20 @@
 import os
 import re
 import subprocess
+import typing as t
 
 import psutil
 
-from module.base.decorator import run_once
+from module.base.decorator import del_cached_property, run_once
 from module.base.timer import Timer
 from module.device.connection import AdbDeviceWithStatus
-from module.device.platform.emulator_macos import Emulator, EmulatorInstance, EmulatorManager
+from module.device.method.utils import get_serial_pair
+from module.device.platform.emulator_macos import (
+    BLUESTACKS_DATA_DIR,
+    Emulator,
+    EmulatorInstance,
+    EmulatorManager,
+)
 from module.device.platform.platform_base import PlatformBase
 from module.exception import EmulatorNotRunningError
 from module.logger import logger
@@ -32,17 +39,50 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
         return subprocess.Popen(command, start_new_session=True)
 
     @classmethod
-    def kill_process_by_regex(cls, regex: str) -> int:
+    def _kill_processes(cls, procs: t.Sequence[psutil.Process], timeout: float = 5) -> int:
         """
-        Kill processes with cmdline match the given regex.
+        Kill given processes and wait for them to exit.
 
         Args:
-            regex:
+            procs: Processes to kill
+            timeout: Max seconds to wait for processes to terminate
 
         Returns:
             int: Number of processes killed
         """
-        count = 0
+        killed = []
+        for proc in procs:
+            try:
+                cmdline = ' '.join(proc.cmdline())
+            except (psutil.AccessDenied, psutil.NoSuchProcess):
+                cmdline = f'pid={proc.pid}'
+            try:
+                logger.info(f'Kill emulator: {cmdline}')
+                proc.kill()
+                killed.append(proc)
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+
+        if killed:
+            _, alive = psutil.wait_procs(killed, timeout=timeout)
+            if alive:
+                logger.warning(f'Emulator process did not exit within {timeout}s: {[p.pid for p in alive]}')
+
+        return len(killed)
+
+    @classmethod
+    def kill_process_by_regex(cls, regex: str, timeout: float = 5) -> int:
+        """
+        Kill processes with cmdline match the given regex and wait for exit.
+
+        Args:
+            regex:
+            timeout: Max seconds to wait for processes to terminate
+
+        Returns:
+            int: Number of processes killed
+        """
+        matched = []
         for proc in psutil.process_iter():
             if proc.pid == os.getpid():
                 continue
@@ -51,10 +91,88 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
             except (psutil.AccessDenied, psutil.NoSuchProcess):
                 continue
             if re.search(regex, cmdline):
-                logger.info(f'Kill emulator: {cmdline}')
-                proc.kill()
-                count += 1
-        return count
+                matched.append(proc)
+        return cls._kill_processes(matched, timeout=timeout)
+
+    @staticmethod
+    def _extract_bluestacks_instance_arg(cmdline: t.Sequence[str]) -> t.Optional[str]:
+        """
+        Extract `--instance <name>` or `--instance=<name>` from a process cmdline.
+        """
+        args = list(cmdline[1:])
+        for idx, arg in enumerate(args):
+            if arg == '--instance' and idx + 1 < len(args):
+                return args[idx + 1]
+            if arg.startswith('--instance='):
+                return arg.split('=', 1)[1]
+        return None
+
+    @staticmethod
+    def _detect_bluestacks_instance_from_open_files(proc: psutil.Process) -> t.Optional[str]:
+        """
+        Identify the running BlueStacks Air instance name from open lock/engine files.
+        Works even when BlueStacks was launched from Finder without `--instance`.
+        """
+        engine_prefix = os.path.join(BLUESTACKS_DATA_DIR, 'Engine') + os.sep
+        locks_prefix = os.path.join(BLUESTACKS_DATA_DIR, '.locks', 'bst_plr_')
+        try:
+            open_files = proc.open_files()
+        except (psutil.AccessDenied, psutil.NoSuchProcess, OSError):
+            return None
+
+        for opened in open_files:
+            path = opened.path
+            if path.startswith(engine_prefix):
+                rel = path[len(engine_prefix):]
+                instance_name = rel.split(os.sep, 1)[0]
+                if instance_name and instance_name != 'UserData':
+                    return instance_name
+            elif path.startswith(locks_prefix):
+                rest = path[len(locks_prefix):]
+                # e.g. bst_plr_Tiramisu64_nxt_mac2.lock
+                m = re.match(r'^(\w+?)_(?:nxt_|takeover_|dontHandover_|status_)', rest)
+                if m:
+                    return m.group(1)
+        return None
+
+    def _iter_instance_processes(self, instance: EmulatorInstance) -> t.List[psutil.Process]:
+        """
+        Find running processes belonging to the specified emulator instance.
+        """
+        if instance != Emulator.BlueStacks5:
+            return []
+
+        matched = []
+        for proc in psutil.process_iter():
+            if proc.pid == os.getpid():
+                continue
+            try:
+                cmdline = proc.cmdline()
+            except (psutil.AccessDenied, psutil.NoSuchProcess):
+                continue
+            if not cmdline or cmdline[0] != instance.path:
+                continue
+
+            arg_instance = self._extract_bluestacks_instance_arg(cmdline)
+            if arg_instance is not None:
+                if arg_instance == instance.name:
+                    matched.append(proc)
+                continue
+
+            # BlueStacks launched from Finder/Dock has no `--instance` argument.
+            # Identify the actual running instance via its open lock/engine files.
+            opened_instance = self._detect_bluestacks_instance_from_open_files(proc)
+            if opened_instance is not None:
+                if opened_instance == instance.name:
+                    matched.append(proc)
+            elif len(self.all_emulator_instances) == 1:
+                # Fallback if the process just started and hasn't opened its lock file yet.
+                matched.append(proc)
+
+        return matched
+
+    def _is_instance_running(self, instance: EmulatorInstance) -> bool:
+        return bool(self._iter_instance_processes(instance))
 
     def adb_connect(self, wait_device=True):
         """
@@ -63,6 +181,19 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
         ADB on macOS reports `Connection refused`, which is not handled by
         the Windows error code in Connection.adb_connect.
         """
+        # Connection.adb_connect() skips `emulator-*` when wait_device=False.
+        # Map offline `emulator-*` serials to the paired TCP serial for BlueStacks Air.
+        port_serial, emu_serial = get_serial_pair(self.serial)
+        if (
+            port_serial
+            and self.serial == emu_serial
+            and self.emulator_instance == Emulator.BlueStacks5
+            and not self.list_device().select(serial=self.serial, status='device')
+        ):
+            logger.info(f'Redirect BlueStacks serial {self.serial} -> {port_serial}')
+            self.serial = port_serial
+            del_cached_property(self, 'adb')
+
         result = super().adb_connect(wait_device=wait_device)
         if result is False and self.emulator_instance == Emulator.BlueStacks5:
             # Connection.adb_connect() only recognizes the Windows error code.
@@ -72,6 +203,17 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
             if 'connected' in msg:
                 return True
             if 'connection refused' in msg.lower() or '(10061)' in msg:
+                if self._is_instance_running(self.emulator_instance):
+                    logger.info(
+                        f'Emulator instance "{self.emulator_instance.name}" is already running, '
+                        f'waiting for ADB to become ready'
+                    )
+                    if self.emulator_start_watch(timeout=30):
+                        return True
+                    logger.warning(
+                        f'Emulator instance "{self.emulator_instance.name}" is running but ADB is still unavailable, '
+                        f'please check whether ADB debugging is enabled in BlueStacks settings'
+                    )
                 logger.warning('No such device exists, please restart the emulator or set a correct serial')
                 raise EmulatorNotRunningError
         return result
@@ -92,12 +234,8 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
         """
         if instance == Emulator.BlueStacks5:
             # BlueStacks.app/Contents/MacOS/BlueStacks --instance Tiramisu64
-            count = self.kill_process_by_regex(
-                rf'^{re.escape(instance.path)}.*--instance(?:=|\s+){re.escape(instance.name)}(?:\s|$)'
-            )
-            if count == 0 and len(self.all_emulator_instances) == 1:
-                # BlueStacks may have been started without --instance.
-                self.kill_process_by_regex(rf'^{re.escape(instance.path)}(?:\s|$)')
+            procs = self._iter_instance_processes(instance)
+            self._kill_processes(procs)
         else:
             raise EmulatorUnknown(f'Cannot stop an unknown emulator instance: {instance}')
 
@@ -120,14 +258,20 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
         logger.error(f'Emulator function {func.__name__}() failed')
         return False
 
-    def emulator_start_watch(self):
+    def emulator_start_watch(self, timeout: float = 180):
         """
+        Args:
+            timeout: Max seconds to wait for emulator startup
+
         Returns:
             bool: True if startup completed
                 False if timeout
         """
         logger.hr('Emulator start', level=2)
         serial = self.emulator_instance.serial
+        if self.serial != serial:
+            self.serial = serial
+            del_cached_property(self, 'adb')
 
         @run_once
         def show_online(m):
@@ -138,15 +282,19 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
             logger.info(f'Command ping: {m}')
 
         @run_once
-        def show_package(m):
-            logger.info(f'Found azurlane packages: {m}')
+        def show_boot(m):
+            logger.info(f'Android boot completed: {m}')
+
+        @run_once
+        def show_pm(m):
+            logger.info(f'Package manager ready: {m}')
 
         interval = Timer(0.5).start()
-        timeout = Timer(180).start()
+        watch_timeout = Timer(timeout).start()
         while 1:
             interval.wait()
             interval.reset()
-            if timeout.reached():
+            if watch_timeout.reached():
                 logger.warning(f'Emulator start timeout')
                 return False
 
@@ -157,9 +305,11 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
                 if device.status == 'device':
                     # Emulator online
                     pass
-                if device.status == 'offline':
+                elif device.status == 'offline':
                     self.adb_client.disconnect(serial)
                     self.adb_client.connect(serial)
+                    continue
+                else:
                     continue
             else:
                 # Try to connect
@@ -173,15 +323,29 @@ class PlatformMacOS(PlatformBase, EmulatorManager):
             except Exception as e:
                 logger.info(e)
                 continue
+            if 'pong' not in pong:
+                continue
             show_ping(pong)
 
-            # Check azurlane package
-            packages = self.list_known_packages(show_log=False)
-            if len(packages):
-                pass
-            else:
+            # Check Android boot completed
+            try:
+                boot = self.adb_shell(['getprop', 'sys.boot_completed']).strip()
+            except Exception as e:
+                logger.info(e)
                 continue
-            show_package(packages)
+            if boot != '1':
+                continue
+            show_boot(boot)
+
+            # Check Package Manager availability
+            try:
+                pm = self.adb_shell(['pm', 'path', 'android']).strip()
+            except Exception as e:
+                logger.info(e)
+                continue
+            if 'package:' not in pm:
+                continue
+            show_pm(pm)
 
             # All check passed
             break

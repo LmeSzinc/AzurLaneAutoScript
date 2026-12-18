@@ -9,7 +9,8 @@ from module.logger import logger
 
 BLUESTACKS_BUNDLE_ID = 'com.now.gg.BlueStacks'
 BLUESTACKS_EXE = 'Contents/MacOS/BlueStacks'
-BLUESTACKS_CONFIG = '/Users/Shared/Library/Application Support/BlueStacks/bluestacks.conf'
+BLUESTACKS_DATA_DIR = '/Users/Shared/Library/Application Support/BlueStacks'
+BLUESTACKS_CONFIG = os.path.join(BLUESTACKS_DATA_DIR, 'bluestacks.conf')
 
 
 class EmulatorInstance(EmulatorInstanceBase):
@@ -50,7 +51,7 @@ class Emulator(EmulatorBase):
                 logger.warning(f'Failed to read {BLUESTACKS_CONFIG}: {e}')
                 return
             # bst.instance.Tiramisu64.status.adb_port="5555"
-            emulators = re.findall(r'bst.instance.(\w+).status.adb_port="(\d+)"', content)
+            emulators = re.findall(r'bst\.instance\.(\w+)\.status\.adb_port="(\d+)"', content)
             for emulator in emulators:
                 yield EmulatorInstance(
                     serial=f'127.0.0.1:{emulator[1]}',
