@@ -92,6 +92,7 @@ class Config:
     HOMO_EDGE_COLOR_RANGE = (0, 17)
     HOMO_EDGE_HOUGHLINES_THRESHOLD = 300
     HOMO_STORAGE = ((9, 6), [(161.33, 112.693), (1183.478, 112.693), (12.779, 667.019), (1352.716, 667.019)])
+    MAP_ENSURE_EDGE_INSIGHT_CORNER = 'bottom'
 
 
 class Campaign(CampaignBase):
