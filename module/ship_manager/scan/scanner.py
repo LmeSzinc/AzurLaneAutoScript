@@ -234,8 +234,11 @@ class FleetScanner(TemplateBasedScanner[int]):
         }
 
     def _pre_process(self, image: np.ndarray) -> np.ndarray:
-        green = cv2.extractChannel(image, 1)
-        return cv2.threshold(green, 205, 255, cv2.THRESH_BINARY)[1]
+        # White digits are bright in all channels. Squaring suppresses the
+        # colored badge background while preserving antialiased edges.
+        r, g, b = cv2.split(image)
+        white = cv2.min(cv2.min(r, g), b)
+        return cv2.multiply(white, white, scale=1 / 255)
 
     def _match(self, image: np.ndarray) -> int:
         # Fleet templates have identical RGB channels. Only the peak score is needed.
