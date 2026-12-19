@@ -6,7 +6,7 @@ from module.base.timer import Timer
 from module.base.utils import random_rectangle_point
 from module.exception import GameStuckError, ScriptError
 from module.logger import logger
-from module.retire.assets import DOCK_EMPTY, DOCK_FIRST_NPC
+from module.retire.assets import DOCK_EMPTY, DOCK_FIRST_NPC, DOCK_UNMOUNT
 from module.retire.dock import CARD_GRIDS
 from module.ship_manager.data import ShipInfo
 from module.ship_manager.image_hash import ImageHash
@@ -61,6 +61,7 @@ class ShipScanner:
     ) -> None:
         self._grids = CARD_GRIDS
         self._results: List[Ship] = []
+        self._last_hashes: List[ImageHash] = []
 
         if zone not in self.Y_BOUNDS:
             raise ScriptError(f"Zone '{zone}' is not implemented")
@@ -123,8 +124,17 @@ class ShipScanner:
 
     def reset(self) -> None:
         self._results = []
+        self._last_hashes = []
         self._no_change = 0
         self.reach_end = False
+
+    def _has_unmount(self, image: np.ndarray) -> bool:
+        if self.zone != "fleet":
+            return False
+        matched = DOCK_UNMOUNT.match(image, offset=(20, 20))
+        # The same button is used for clicks in hard mode.
+        DOCK_UNMOUNT.clear_offset()
+        return matched
 
     def _wait_loaded(
         self, image: np.ndarray, *, device=None, stable: bool = False,
@@ -133,6 +143,7 @@ class ShipScanner:
         loading_timeout = Timer(10).start()
         scanner = self.hash_scanner
         previous = None
+        unmount_only = False
         # Reuse the supplied frame unless it is the reference for an UNK recheck.
         skip_first_screenshot = not stable or device is None
         if not skip_first_screenshot:
@@ -149,6 +160,7 @@ class ShipScanner:
 
             timed_out = loading_timeout.reached()
             if self._locate(image):
+                unmount_only = False
                 slots = slice(self._occupied_slots)
                 source = image
                 if stable and device is not None and not timed_out:
@@ -163,6 +175,11 @@ class ShipScanner:
                     return image, hashes
                 loading_reason = "Dock cards are still loading"
             else:
+                # The remove button can appear before the cards finish loading.
+                has_unmount = self._has_unmount(image)
+                if has_unmount and (device is None or unmount_only):
+                    return image, []
+                unmount_only = has_unmount
                 loading_reason = "Could not locate dock cards using the Lv template"
 
             previous = None
@@ -189,6 +206,10 @@ class ShipScanner:
                 for button in self._grids.buttons[slots]:
                     logger.info(f"Ship scan: button={button}, area={button.area}")
             matches = self.querier.match_batch(hashes[slots], debug=self.debug)
+            if start == 0 and matches[0] is None and self._has_unmount(image):
+                start = 1
+                slots = slice(start, len(hashes))
+                matches = matches[start:]
             if recheck or device is None or all(match is not None for match in matches):
                 break
 
@@ -207,6 +228,8 @@ class ShipScanner:
         ships = self._assemble_ships(sub_results, slots, infos)
 
         if cached:
+            # Keep the full physical page, including overlapping rows and the remove button.
+            self._last_hashes = hashes
             self._results.extend(ships)
             self._no_change = 0
 
@@ -284,13 +307,13 @@ class ShipScanner:
         return True
 
     def _duplicate_count(self, current: List[ImageHash]) -> int:
-        """Return the overlap length for a fully repeated page or one repeated row."""
-        if not self._results or not current:
+        """Compare the current page with the previous page's trailing slots."""
+        if not self._last_hashes or not current:
             return 0
 
         count = len(current)
-        cached = [ship.hashcode for ship in self._results[-count:]]
-        if cached == current:
+        cached = self._last_hashes
+        if cached[-count:] == current:
             return count
 
         columns = self._grids.grid_shape[0]
@@ -328,7 +351,7 @@ class ShipScanner:
         Scan multiple dock pages by repeatedly scanning current screen and scrolling.
 
         Important:
-            Internal cache must keep all scanned ships, without business filters.
+            Page overlap is determined from hashes before ships are assembled.
             LV matches determine the occupied range before overlap comparison.
             Level correction assumes scanning from the list top; debug skips it.
             Fleet matching is limited to 1 NPC + 42 fleet members.
@@ -346,7 +369,6 @@ class ShipScanner:
                 if len(self._results) >= DEFAULT_PREFIX_LENGTH - 1:
                     self.disable("fleet")
 
-                # Cache all scanned ships for stable deduplication.
                 self.scan(image, cached=True, device=main.device)
 
                 if self.reach_end:
