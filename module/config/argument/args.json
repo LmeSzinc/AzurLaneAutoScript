@@ -10107,6 +10107,26 @@
       }
     }
   },
+  "DockScan": {
+    "DockScan": {
+      "FastScan": {
+        "type": "checkbox",
+        "value": false
+      },
+      "Delay": {
+        "type": "input",
+        "value": 0.15
+      }
+    },
+    "Storage": {
+      "Storage": {
+        "type": "storage",
+        "value": {},
+        "valuetype": "ignore",
+        "display": "disabled"
+      }
+    }
+  },
   "Benchmark": {
     "Benchmark": {
       "DeviceType": {
