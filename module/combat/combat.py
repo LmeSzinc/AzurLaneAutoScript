@@ -96,8 +96,8 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
                     return PAUSE
         if PAUSE_New.match_template_color(self.device.image, offset=(10, 10)):
             return PAUSE_New
-        if PAUSE_Iridescent_Fantasy.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Iridescent_Fantasy
+        if PAUSE_IridescentFantasy.match_luma(self.device.image, offset=(10, 10)):
+            return PAUSE_IridescentFantasy
         if PAUSE_Christmas.match_luma(self.device.image, offset=(10, 10)):
             return PAUSE_Christmas
         # PAUSE_New, PAUSE_Cyber, PAUSE_Neon look similar, check colors
@@ -110,29 +110,29 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
         # PAUSE_Pharaoh has random animation, assets should avoid the area in the middle and use match_luma
         if PAUSE_Pharaoh.match_luma(self.device.image, offset=(10, 10)):
             return PAUSE_Pharaoh
-        # PAUSE_Star may get detected as PAUSE_Nurse, should before it
-        if PAUSE_Star.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Star
-        if PAUSE_Nurse.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Nurse
-        # PAUSE_Devil is in red
-        if PAUSE_Devil.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Devil
-        # PAUSE_Seaside is in light blue
-        if PAUSE_Seaside.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Seaside
-        if PAUSE_Ninja.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Ninja
-        if PAUSE_ShadowPuppetry.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_ShadowPuppetry
+        # PAUSE_RadiantStars may get detected as PAUSE_GeneticOrigin, should before it
+        if PAUSE_RadiantStars.match_luma(self.device.image, offset=(10, 10)):
+            return PAUSE_RadiantStars
+        if PAUSE_GeneticOrigin.match_luma(self.device.image, offset=(10, 10)):
+            return PAUSE_GeneticOrigin
+        # PAUSE_DealWithTheDevil is in red
+        if PAUSE_DealWithTheDevil.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_DealWithTheDevil
+        # PAUSE_SeasideSplash is in light blue
+        if PAUSE_SeasideSplash.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_SeasideSplash
+        if PAUSE_NinjaCastle.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_NinjaCastle
+        if PAUSE_ShadowPictures.match_luma(self.device.image, offset=(10, 10)):
+            return PAUSE_ShadowPictures
         if PAUSE_MaidCafe.match_template_color(self.device.image, offset=(10, 10)):
             return PAUSE_MaidCafe
-        if PAUSE_Ancient.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Ancient
-        if PAUSE_SpringInn.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_SpringInn
-        if PAUSE_ElvenVine.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_ElvenVine
+        if PAUSE_AncientDynasty.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_AncientDynasty
+        if PAUSE_SpringtideInn.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_SpringtideInn
+        if PAUSE_ElderwoodIvy.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_ElderwoodIvy
         if PAUSE_GildedReverie.match_template_color(self.device.image, offset=(10, 10)):
             return PAUSE_GildedReverie
         if PAUSE_AzureCore.match_template_color(self.device.image, offset=(10, 10)):
@@ -141,12 +141,12 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
             return PAUSE_OldeRoyal
         if PAUSE_YoRHa.match_template_color(self.device.image, offset=(10, 10)):
             return PAUSE_YoRHa
-        if PAUSE_Ritual.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Ritual
-        if PAUSE_Bullet.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Bullet
-        if PAUSE_Angel.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Angel
+        if PAUSE_CandlelitRitual.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_CandlelitRitual
+        if PAUSE_BountiesAndBullets.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_BountiesAndBullets
+        if PAUSE_AngelsStage.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_AngelsStage
         return False
 
     def handle_combat_quit(self, offset=(20, 20), interval=3):
@@ -161,8 +161,8 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
             self.device.click(QUIT_New)
             timer.reset()
             return True
-        if QUIT_Iridescent_Fantasy.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Iridescent_Fantasy)
+        if QUIT_IridescentFantasy.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_IridescentFantasy)
             timer.reset()
             return True
         # Battle UI PAUSE_Neon uses QUIT_New
@@ -181,25 +181,25 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
             self.device.click(QUIT_Pharaoh)
             timer.reset()
             return True
-        if QUIT_Nurse.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Nurse)
+        if QUIT_GeneticOrigin.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_GeneticOrigin)
             timer.reset()
             return True
-        # Battle UI PAUSE_Devil uses QUIT_New
-        if QUIT_Seaside.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Seaside)
+        # Battle UI PAUSE_DealWithTheDevil uses QUIT_New
+        if QUIT_SeasideSplash.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_SeasideSplash)
             timer.reset()
             return True
-        if QUIT_Ninja.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Ninja)
+        if QUIT_NinjaCastle.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_NinjaCastle)
             timer.reset()
             return True
         if QUIT_MaidCafe.match_luma(self.device.image, offset=offset):
             self.device.click(QUIT_MaidCafe)
             timer.reset()
             return True
-        if QUIT_SpringInn.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_SpringInn)
+        if QUIT_SpringtideInn.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_SpringtideInn)
             timer.reset()
             return True
         if QUIT_GildedReverie.match_luma(self.device.image, offset=offset):
@@ -210,12 +210,12 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
             self.device.click(QUIT_YoRHa)
             timer.reset()
             return True
-        if QUIT_Ritual.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Ritual)
+        if QUIT_CandlelitRitual.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_CandlelitRitual)
             timer.reset()
             return True
-        if QUIT_Angel.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Angel)
+        if QUIT_AngelsStage.match_luma(self.device.image, offset=offset):
+            self.device.click(QUIT_AngelsStage)
             timer.reset()
             return True
         return False
