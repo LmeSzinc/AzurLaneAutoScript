@@ -73,6 +73,9 @@ Event2:
     Mode: normal
     AmbushEvade: true
 EventA:
+  Fleet:
+    FleetOrder:
+      option: [fleet1_mob_fleet2_boss, fleet1_boss_fleet2_mob, fleet1_all_fleet2_standby, fleet1_standby_fleet2_all, fleet1_clear_fleet2_boss, fleet2_clear_fleet1_boss]
   Scheduler:
     SuccessInterval: 30
     FailureInterval: 30
@@ -89,6 +92,9 @@ EventA:
     GetNewShip: false
     ReachLevel: 0
 EventB:
+  Fleet:
+    FleetOrder:
+      option: [fleet1_mob_fleet2_boss, fleet1_boss_fleet2_mob, fleet1_all_fleet2_standby, fleet1_standby_fleet2_all, fleet1_clear_fleet2_boss, fleet2_clear_fleet1_boss]
   Scheduler:
     SuccessInterval: 30
     FailureInterval: 30
@@ -105,6 +111,9 @@ EventB:
     GetNewShip: false
     ReachLevel: 0
 EventC:
+  Fleet:
+    FleetOrder:
+      option: [fleet1_mob_fleet2_boss, fleet1_boss_fleet2_mob, fleet1_all_fleet2_standby, fleet1_standby_fleet2_all, fleet1_clear_fleet2_boss, fleet2_clear_fleet1_boss]
   Scheduler:
     SuccessInterval: 30
     FailureInterval: 30
@@ -121,6 +130,9 @@ EventC:
     GetNewShip: false
     ReachLevel: 0
 EventD:
+  Fleet:
+    FleetOrder:
+      option: [fleet1_mob_fleet2_boss, fleet1_boss_fleet2_mob, fleet1_all_fleet2_standby, fleet1_standby_fleet2_all, fleet1_clear_fleet2_boss, fleet2_clear_fleet1_boss]
   Scheduler:
     SuccessInterval: 30
     FailureInterval: 30

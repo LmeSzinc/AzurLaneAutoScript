@@ -700,10 +700,18 @@ class AzurLaneConfig(ConfigUpdater, ManualConfig, GeneratedConfig, ConfigWatcher
     def SUBMARINE(self, value):
         self.override(Submarine_Fleet=value)
 
+    @property
+    def full_clear_mob_fleet(self):
+        # These orders use the actual in-game positions, without reversing indices.
+        return {'fleet1_clear_fleet2_boss': 1,
+                'fleet2_clear_fleet1_boss': 2}.get(self.Fleet_FleetOrder, 0)
+
     _fleet_boss = 0
 
     @property
     def FLEET_BOSS(self):
+        if self.full_clear_mob_fleet:
+            return 3 - self.full_clear_mob_fleet
         if self._fleet_boss:
             return self._fleet_boss
         if self.Fleet_Fleet2:

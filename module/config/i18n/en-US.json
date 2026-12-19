@@ -1028,6 +1028,8 @@
       "fleet1_mob_fleet2_boss": "fleet1_mob_fleet2_boss",
       "fleet1_boss_fleet2_mob": "fleet1_boss_fleet2_mob",
       "fleet1_all_fleet2_standby": "fleet1_all_fleet2_standby",
+      "fleet1_clear_fleet2_boss": "Fleet 1 clears all mobs, Fleet 2 fights the boss",
+      "fleet2_clear_fleet1_boss": "Fleet 2 clears all mobs, Fleet 1 fights the boss",
       "fleet1_standby_fleet2_all": "fleet1_standby_fleet2_all"
     }
   },

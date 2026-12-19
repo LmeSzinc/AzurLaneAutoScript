@@ -1,7 +1,7 @@
 from module.base.decorator import Config, cached_property
 from module.campaign.campaign_ui import CampaignUI
 from module.combat.auto_search_combat import AutoSearchCombat
-from module.exception import CampaignEnd, MapEnemyMoved, ScriptError
+from module.exception import CampaignEnd, MapEnemyMoved, RequestHumanTakeover, ScriptError
 from module.logger import logger
 from module.map.map import Map
 from module.map.map_base import CampaignMap
@@ -91,13 +91,44 @@ class CampaignBase(CampaignUI, Map, AutoSearchCombat):
 
         return result
 
+    def battle_split_clear(self):
+        """Keep the designated boss fleet idle until all detected mobs are gone."""
+        mobs = (self.map.select(is_enemy=True)
+                .add(self.map.select(is_siren=True))
+                .add(self.map.select(is_fortress=True))
+                .delete(self.map.select(is_boss=True)))
+        index = self.config.full_clear_mob_fleet if mobs.count else self.config.FLEET_BOSS
+        logger.info(f'Full clear: {mobs.count} mobs left, fleet {index}')
+        if self.fleet_current_index != index:
+            self.fleet_ensure(index=index)
+        if self.fleet_current_index != index:
+            logger.critical(f'Cannot switch to fleet {index} for full clear')
+            raise RequestHumanTakeover
+        if not mobs.count:
+            return self.clear_boss()
+
+        if self.battle_count >= 3:
+            self.pick_up_ammo()
+        self.clear_mechanism()
+        targets = self.select_grids(mobs)
+        if not targets:
+            logger.warning('No accessible mob for designated fleet')
+            return False
+        target = targets[0]
+        expected = 'fortress' if target.is_fortress else 'siren' if target.is_siren else ''
+        self.clear_chosen_enemy(target, expected=expected)
+        return True
+
     def execute_a_battle(self):
         logger.hr(f'{self.FUNCTION_NAME_BASE}{self.battle_count}', level=2)
         prev = self.battle_count
         result = False
         for _ in range(10):
             try:
-                result = self.battle_function()
+                if self.config.full_clear_mob_fleet:
+                    result = self.battle_split_clear()
+                else:
+                    result = self.battle_function()
                 break
             except MapEnemyMoved:
                 if self.battle_count > prev:
@@ -120,9 +151,21 @@ class CampaignBase(CampaignUI, Map, AutoSearchCombat):
         logger.hr(self.ENTRANCE, level=2)
 
         # Enter map
-        self.emotion.check_reduce(self._map_battle)
+        battles = self._map_battle
+        if self.config.full_clear_mob_fleet:
+            if not self.config.FLEET_2:
+                logger.critical('Full clear requires two fleets. Enable Fleet 2 in Event Daily.')
+                raise RequestHumanTakeover
+            battles = max(battles, sum(row.get(key, 0) for row in self.MAP.spawn_data
+                                       for key in ('enemy', 'siren', 'boss')))
+            self.config.MAP_CLEAR_ALL_THIS_TIME = True
+        self.emotion.check_reduce(battles)
         self.ENTRANCE.area = self.ENTRANCE.button
         self.enter_map(self.ENTRANCE, mode=self.config.Campaign_Mode)
+
+        if self.config.full_clear_mob_fleet and (self.map_is_auto_search or not self.config.FLEET_2):
+            logger.critical('Full clear requires two fleets and manual map navigation')
+            raise RequestHumanTakeover
 
         # Map init
         if not self.map_is_auto_search:

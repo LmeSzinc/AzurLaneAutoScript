@@ -219,9 +219,9 @@ class Emotion:
 
         method = self.config.Fleet_FleetOrder
 
-        if method == 'fleet1_mob_fleet2_boss':
+        if method in ('fleet1_mob_fleet2_boss', 'fleet1_clear_fleet2_boss'):
             battle = (battle - 1, 1)
-        elif method == 'fleet1_boss_fleet2_mob':
+        elif method in ('fleet1_boss_fleet2_mob', 'fleet2_clear_fleet1_boss'):
             battle = (1, battle - 1)
         elif method == 'fleet1_all_fleet2_standby':
             battle = (battle, 0)

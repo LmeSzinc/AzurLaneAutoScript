@@ -1028,6 +1028,8 @@
       "fleet1_mob_fleet2_boss": "一隊道中二隊Boss",
       "fleet1_boss_fleet2_mob": "一隊Boss二隊道中",
       "fleet1_all_fleet2_standby": "一隊全清二隊待機",
+      "fleet1_clear_fleet2_boss": "（三星）一隊清完所有小怪，二隊打Boss",
+      "fleet2_clear_fleet1_boss": "（三星）二隊清完所有小怪，一隊打Boss",
       "fleet1_standby_fleet2_all": "一隊待機二隊全清"
     }
   },

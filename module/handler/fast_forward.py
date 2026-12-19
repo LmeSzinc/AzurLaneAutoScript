@@ -198,6 +198,8 @@ class FastForwardHandler(AutoSearchHandler):
             and not self.__getattribute__(f'map_achieved_star_{self.config.STAR_REQUIRE_3}') \
             and (self.config.StopCondition_MapAchievement in ['map_3_stars', 'threat_safe'])
 
+        if self.config.full_clear_mob_fleet:
+            self.config.MAP_CLEAR_ALL_THIS_TIME = True
         self.map_show_info()
 
     def map_show_info(self):

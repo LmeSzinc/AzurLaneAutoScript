@@ -1028,6 +1028,8 @@
       "fleet1_mob_fleet2_boss": "fleet1_mob_fleet2_boss",
       "fleet1_boss_fleet2_mob": "fleet1_boss_fleet2_mob",
       "fleet1_all_fleet2_standby": "fleet1_all_fleet2_standby",
+      "fleet1_clear_fleet2_boss": "第一艦隊で雑魚を全滅、第二艦隊でボス戦",
+      "fleet2_clear_fleet1_boss": "第二艦隊で雑魚を全滅、第一艦隊でボス戦",
       "fleet1_standby_fleet2_all": "fleet1_standby_fleet2_all"
     }
   },
