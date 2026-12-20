@@ -21,6 +21,10 @@ from module.ship_manager.query import ShipQuerier
 
 CARD_HASH_GRIDS = CARD_GRIDS.crop(area=(30, 30, 110, 110), name="HASH")
 CARD_FLEET_GRIDS = CARD_GRIDS.crop(area=(0, 117, 35, 162), name="FLEET")
+if server.server == "jp":
+    CARD_INTIMACY_GRIDS = CARD_GRIDS.crop(area=(0, 50, 61, 70), name="INTIMACY")
+else:
+    CARD_INTIMACY_GRIDS = CARD_GRIDS.crop(area=(0, 51, 49, 69), name="INTIMACY")
 
 STATUS_BAR_HEIGHT = 21
 STATUS_EDGE_OFFSET = 2
@@ -221,6 +225,74 @@ class EmotionScanner(OcrBasedScanner[int]):
             buttons=self._grids.buttons,
             name="DOCK_EMOTION_OCR",
             threshold=self.ocr_threshold,
+            check_mask=True,
+        )
+
+
+class IntimacyDigit(_DockDigit):
+    def pre_process(self, image):
+        # Both white and pink affinity digits have a bright red channel.
+        red = image[:, :, 0].astype(np.float32)
+        if self.check_mask and self._is_masked(image, cv2.norm(image, cv2.NORM_INF)):
+            red = np.rint((red - self._color[0] * self._alpha) / (1 - self._alpha))
+
+        digits = np.clip((255 - red) * 255 / self.threshold, 0, 255).astype(np.uint8)
+        return cv2.copyMakeBorder(digits, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=255)
+
+
+class IntimacyScanner(OcrBasedScanner[int]):
+    """Resolve the affinity row once per dock layout."""
+
+    _row_offset = 22
+    _digit_left = int(CARD_EMOTION_GRIDS.origin[0] - CARD_GRIDS.origin[0])
+
+    def _init_grids(self) -> ButtonGrid:
+        self._layout_ready = False
+        return CARD_INTIMACY_GRIDS
+
+    @staticmethod
+    def _has_heart(icon: np.ndarray) -> bool:
+        if IntimacyDigit._is_masked(icon, cv2.norm(icon, cv2.NORM_INF)):
+            alpha = IntimacyDigit._alpha
+            color = np.asarray(IntimacyDigit._color, dtype=np.float32)
+            icon = np.clip(np.rint((icon - color * alpha) / (1 - alpha)), 0, 255)
+
+        # The pink center narrows towards the tip, leaving both lower corners dark.
+        def mean_at(x, y, w, h):
+            return cv2.mean(icon[y - h:y + h, x - w:x + w])
+
+        x, y = 11, 6
+        w, h = 6, 4
+        offset = 8
+        r, g, b, _ = mean_at(x, y, w, h)
+        if r - g < 45 or abs(g - b) > 40:
+            return False
+
+        left_r = mean_at(x - offset, y + offset, w // 2, h // 2)[0]
+        right_r = mean_at(x + offset, y + offset, w // 2, h // 2)[0]
+        return r - max(left_r, right_r) >= 100
+
+    def _init_layout(self, image: np.ndarray, slots: slice) -> None:
+        buttons = self._grids.buttons[slots]
+        hearts = sum(
+            self._has_heart(crop(image, button.area, copy=False)[:, :self._digit_left])
+            for button in buttons
+        )
+        top = 0 if hearts * 2 > len(buttons) else -self._row_offset
+        width, height = self._grids.button_shape
+        self._grids = self._grids.crop(area=(self._digit_left, top, width, top + height))
+        self._layout_ready = True
+
+    def _scan(self, image: np.ndarray, slots: slice) -> List[int]:
+        if not self._layout_ready:
+            self._init_layout(image, slots)
+        return super()._scan(image, slots)
+
+    def _init_ocr_model(self) -> IntimacyDigit:
+        return IntimacyDigit(
+            buttons=self._grids.buttons,
+            name="DOCK_INTIMACY_OCR",
+            threshold=192,
             check_mask=True,
         )
 

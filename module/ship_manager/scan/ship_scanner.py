@@ -15,7 +15,7 @@ from module.ship_manager.query import ShipQuerier
 from module.ship_manager.scan.locator import locate
 from module.ship_manager.scan.order import DEFAULT_PREFIX_LENGTH, Order, OrderPrior, resolve_order
 from module.ship_manager.scan.scanner import (
-    EmotionScanner, FleetScanner, GridScanner, HashScanner,
+    EmotionScanner, FleetScanner, GridScanner, HashScanner, IntimacyScanner,
     LevelDigit, LevelScanner, StatusScanner,
 )
 
@@ -35,7 +35,7 @@ class ShipScanner:
 
     It orchestrates low-level scanners, aligns their outputs by card grid,
     resolves ship identity from hash, and returns one Ship object per card.
-    Enable emotion and status as needed.
+    Enable emotion, intimacy and status as needed. Reset after layout changes.
     Set debug=True to log query diagnostics and unfiltered comparisons.
     """
 
@@ -48,6 +48,7 @@ class ShipScanner:
     SCANNER_CLASSES = {
         "level": LevelScanner,
         "emotion": EmotionScanner,
+        "intimacy": IntimacyScanner,
         "fleet": FleetScanner,
         "status": StatusScanner,
         "hashcode": HashScanner,
@@ -136,6 +137,9 @@ class ShipScanner:
         self._last_hashes = []
         self._no_change = 0
         self.reach_end = False
+        intimacy = self.sub_scanners.get("intimacy")
+        if intimacy is not None and "intimacy" in self.enabled_scanners:
+            intimacy.reset_grids(self._grids.origin - CARD_GRIDS.origin)
 
     def _has_unmount(self, image: np.ndarray) -> bool:
         if self.zone != "fleet":
@@ -294,6 +298,7 @@ class ShipScanner:
         base = {
             "level": level,
             "emotion": raw.get("emotion"),
+            "intimacy": raw.get("intimacy"),
             "fleet": raw.get("fleet"),
             "status": raw.get("status"),
             "button": raw.get("button"),

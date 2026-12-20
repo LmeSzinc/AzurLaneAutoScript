@@ -42,6 +42,7 @@ class Ship:
     nationality: str = field(default=UNKNOWN, init=False)
     level: Optional[int] = None
     emotion: Optional[int] = None
+    intimacy: Optional[int] = None
     fleet: Optional[int] = None
     status: Optional[str] = None
     button: Any = field(default=None, repr=False)
@@ -72,6 +73,7 @@ class Ship:
             "nationality",
             "level",
             "emotion",
+            "intimacy",
             "fleet",
             "status",
             "button",

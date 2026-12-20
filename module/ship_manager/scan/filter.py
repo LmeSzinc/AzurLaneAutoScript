@@ -14,7 +14,7 @@ LEGACY_FREE_STATUSES = frozenset({
     "free", "support", "challenge", "exercise", "opsi", "hard", "rest", "train", "tactics", "secretary",
 })
 
-_MATCH_BOUNDS = {"level": (1, 125), "emotion": (0, 150), "fleet": (0, 6)}
+_MATCH_BOUNDS = {"level": (1, 125), "emotion": (0, 150), "intimacy": (0, 200), "fleet": (0, 6)}
 _MATCH_ID_FIELDS = {
     "rarity": "rarity_id", "type": "type_ids", "nationality": "nationality_id",
 }
@@ -64,12 +64,12 @@ def _compile_condition(expected, *, multiple_value: bool = False) -> Callable[[A
 
 def compile_ship_filter(
     *, ship_id=None, rarity=None, type=None, nationality=None,
-    level=None, emotion=None, fleet=None, status=None,
+    level=None, emotion=None, intimacy=None, fleet=None, status=None,
 ) -> Callable[[Ship], bool]:
     """Compile explicit conditions once for use with filter() or comprehensions.
 
     None and empty lists/sets mean unrestricted. Nonempty lists/sets mean OR;
-    tuples are inclusive integer ranges only for level, emotion and fleet.
+    tuples are inclusive integer ranges only for level, emotion, intimacy and fleet.
     Classification aliases use query_filter's case-insensitive maps, without
     reading its context: cv means CV + CVL, cv_only means CV, cvl means CVL.
     Ship types match by nonempty intersection: unresolved switchable types
@@ -87,7 +87,7 @@ def compile_ship_filter(
     conditions = {
         "ship_id": ship_id, "rarity": rarity, "type": type,
         "nationality": nationality, "level": level,
-        "emotion": emotion, "fleet": fleet, "status": status,
+        "emotion": emotion, "intimacy": intimacy, "fleet": fleet, "status": status,
     }
     compiled = []
     for key, expected in conditions.items():
