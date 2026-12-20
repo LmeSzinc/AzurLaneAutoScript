@@ -26,31 +26,14 @@ def load_samples(source, grids, rows, padding):
                         'Level grid outside image: {} row={} column={}'.format(path, row, column)
                     )
 
-                level = image[top:bottom, left:right]
                 search_top = max(0, top - padding)
                 search_bottom = min(image.shape[0], bottom + padding)
                 search = image[search_top:search_bottom, left:right].astype(np.float32)
-                samples.append((level, search))
+                samples.append(search)
 
     if not samples:
         raise ValueError('No input images')
     return samples
-
-
-def create_seed(samples, ocr, is_jp):
-    width = 23 if is_jp else 17
-    for level, _ in samples:
-        digits = ocr.pre_process(level.copy())
-        if digits.shape == (1, 1):
-            continue
-
-        # JP preprocessing adds a two-pixel border around the digit image.
-        digit_width = digits.shape[1] - (4 if is_jp else 0)
-        left = level.shape[1] - digit_width - width
-        if 0 <= left and left + width <= level.shape[1]:
-            return level[:, left:left + width].astype(np.float32)
-
-    raise ValueError('LevelOcr could not locate L in any level grid')
 
 
 def refine_template(template, samples, threshold, max_rounds):
@@ -62,7 +45,7 @@ def refine_template(template, samples, threshold, max_rounds):
     for _ in range(max_rounds):
         crops = []
         positions = []
-        for _, image in samples:
+        for image in samples:
             result = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
             _, score, _, position = cv2.minMaxLoc(result)
             if not np.isfinite(score) or score <= threshold:
@@ -107,11 +90,11 @@ def main():
     # Select the server before importing server-dependent grids.
     import module.config.server as server
     server.server = args.server
-    from module.combat.level import LevelOcr
     from module.retire.dock import CARD_LEVEL_GRIDS
+    from module.ship_manager.assets import TEMPLATE_LEVEL
 
     samples = load_samples(args.input, CARD_LEVEL_GRIDS, args.rows, args.vertical_padding)
-    seed = create_seed(samples, LevelOcr(buttons=[]), args.server == 'jp')
+    seed = TEMPLATE_LEVEL.image.astype(np.float32)
     template = refine_template(seed, samples, args.threshold, args.max_rounds)
 
     output = root / 'assets' / args.server / 'ship_manager' / 'TEMPLATE_LEVEL.png'

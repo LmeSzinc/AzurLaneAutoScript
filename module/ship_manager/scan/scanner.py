@@ -1,5 +1,7 @@
+import re
+import string
 from abc import ABCMeta, abstractmethod
-from typing import Dict, Generic, List, Tuple, TypeVar, Union
+from typing import Dict, Generic, Iterator, List, Tuple, TypeVar, cast
 
 import cv2
 import numpy as np
@@ -8,31 +10,25 @@ import module.config.server as server
 from module.base.button import ButtonGrid
 from module.base.template import Template
 from module.base.utils import crop, extract_letters
-from module.combat.level import LevelOcr
 from module.exception import ScriptError
-from module.ocr.ocr import Digit
+from module.ocr.ocr import Digit, Ocr
 from module.retire.dock import CARD_EMOTION_GRIDS, CARD_GRIDS, CARD_LEVEL_GRIDS
 from module.ship_manager.assets import *
 from module.ship_manager.image_hash import ImageHash
+from module.ship_manager.model import UNKNOWN
 from module.ship_manager.query import ShipQuerier
 
 
-def expand_grid(grid, left=0, top=0, right=0, bottom=0, name=None):
-    """
-    Expand or shrink each button area of an existing ButtonGrid.
+CARD_HASH_GRIDS = CARD_GRIDS.crop(area=(30, 30, 110, 110), name="HASH")
+CARD_FLEET_GRIDS = CARD_GRIDS.crop(area=(0, 117, 35, 162), name="FLEET")
 
-    Positive values expand outward.
-    Negative values shrink inward.
-    """
-    if name is None:
-        name = grid._name
-
-    w, h = grid.button_shape
-
-    return grid.crop(
-        area=(-left, -top, w + right, h + bottom),
-        name=name
-    )
+STATUS_BAR_HEIGHT = 21
+STATUS_EDGE_OFFSET = 2
+# Search y=126..138 with room to sample outside both edges.
+CARD_STATUS_GRIDS = CARD_GRIDS.crop(
+    area=(0, 126 - STATUS_EDGE_OFFSET, 96, 138 + STATUS_BAR_HEIGHT + STATUS_EDGE_OFFSET),
+    name="STATUS",
+)
 
 
 T = TypeVar("T")
@@ -50,15 +46,12 @@ class GridScanner(Generic[T], metaclass=ABCMeta):
     def _scan(self, image: np.ndarray, slots: slice) -> List[T]:
         raise NotImplementedError
 
-    def _normalize(self, results: List[T]) -> List[T]:
-        return results
-
     def scan(self, image: np.ndarray, slots: slice = slice(None)) -> List[T]:
         expected = len(self._grids.buttons[slots])
         if not expected:
             return []
 
-        results = self._normalize(self._scan(image, slots))
+        results = self._scan(image, slots)
         if len(results) != expected:
             raise ScriptError(
                 f"{self.__class__.__name__}: "
@@ -70,14 +63,18 @@ class GridScanner(Generic[T], metaclass=ABCMeta):
     def move(self, vector: Tuple[int, int]) -> None:
         self._grids = self._grids.move(vector)
 
+    def reset_grids(self, vector: np.ndarray) -> None:
+        """Rebuild the initial layout at the current card offset."""
+        self._grids = self._init_grids().move(vector)
+
 
 class OcrBasedScanner(GridScanner[T], metaclass=ABCMeta):
     def __init__(self) -> None:
         super().__init__()
-        self._ocr_model: Union[LevelOcr, Digit] = self._init_ocr_model()
+        self._ocr_model: Digit = self._init_ocr_model()
 
     @abstractmethod
-    def _init_ocr_model(self) -> Union[LevelOcr, Digit]:
+    def _init_ocr_model(self) -> Digit:
         raise NotImplementedError
 
     def _scan(self, image: np.ndarray, slots: slice) -> List[T]:
@@ -122,106 +119,117 @@ class TemplateBasedScanner(GridScanner[T], metaclass=ABCMeta):
         ]
 
 
-class LevelScanner(OcrBasedScanner[int]):
-    ocr_threshold: int = 64
+class _DockDigit(Digit):
+    # Disabled cards have an RGBA (38, 36, 50, 217) overlay.
+    _color, _alpha = (38, 36, 50), 217 / 255
+    _mask_threshold_offset = 0
 
-    def _init_grids(self) -> ButtonGrid:
-        return expand_grid(
-            grid=CARD_LEVEL_GRIDS,
-            top=1,
-            bottom=-1,
-            right=-5
-        )
+    def __init__(self, buttons, *, check_mask=False, **kwargs):
+        super().__init__(buttons, **kwargs)
+        self.check_mask = check_mask
 
-    def _init_ocr_model(self) -> LevelOcr:
-        return LevelOcr(
-            buttons=self._grids.buttons,
-            name="DOCK_LEVEL_OCR",
-            threshold=self.ocr_threshold,
-        )
+    @classmethod
+    def _is_masked(cls, image, peak):
+        # Allow for RGB565 quantization in the screenshot pipeline.
+        tolerance = 4
+        upper = round(max(cls._color) * cls._alpha + 255 * (1 - cls._alpha)) + tolerance
+        return peak <= upper and image.min() >= round(min(cls._color) * cls._alpha) - tolerance
 
-    def _normalize(self, results: List[int]) -> List[int]:
-        """
-        Only context-free normalization should be done here.
+    def pre_process(self, image):
+        if self.check_mask and self._is_masked(image, cv2.norm(image, cv2.NORM_INF)):
+            scale = 1 - self._alpha
+            letter = tuple(round(c * self._alpha + base * scale) for c, base in zip(self._color, self.letter))
+            threshold = round(self.threshold * scale) + self._mask_threshold_offset
+            return extract_letters(image, letter=letter, threshold=threshold)
+        return super().pre_process(image)
 
-        Context-aware fixes, such as 20 -> 120 using neighboring ships,
-        should be done in ShipScanner._finalize_scan_results().
-        """
-        return [self._normalize_level_context_free(level) for level in results]
 
-    @staticmethod
-    def _normalize_level_context_free(level: int) -> int:
-        if 1 <= level <= 125:
-            return level
+class LevelDigit(_DockDigit):
+    """Read the complete white level label without locating or cutting off 'Lv'."""
+
+    @classmethod
+    def is_fading(cls, image):
+        peak = cv2.norm(image, cv2.NORM_INF)
+        return peak < 224 and not cls._is_masked(image, peak)
+
+    def __init__(self, buttons, name="DOCK_LEVEL_OCR", *, threshold=224, check_mask=False):
+        super().__init__(buttons, threshold=threshold, name=name, check_mask=check_mask)
+
+    def after_process(self, result: str) -> int:
+        level = super().after_process(result)
 
         # Common OCR noise: 120 -> 1201, 100 -> 1001.
-        text = str(level)
-        if len(text) >= 4 and text.endswith("1"):
-            candidate = int(text[:-1])
-            if 1 <= candidate <= 125:
-                return candidate
-
+        if 1001 <= level <= 1251 and level % 10 == 1:
+            return level // 10
         return level
 
 
-class EmotionDigit(Digit):
-    def pre_process(self, image):
-        if server.server == "jp":
-            image_gray = extract_letters(
-                image, letter=(255, 255, 255), threshold=self.threshold,
-            )
-            right_side = np.nonzero(image_gray[0:16, :].max(axis=0) > 192)[-1]
-            if right_side.size:
-                for i, col in enumerate(right_side):
-                    if i < col:
-                        break
-                image = image[:, :i]
-        return super().pre_process(image)
+class LevelScanner(OcrBasedScanner[int]):
+    def _init_grids(self) -> ButtonGrid:
+        return CARD_LEVEL_GRIDS
 
-    def after_process(self, result):
-        # Legacy correction for OCR noise on Downes' hair.
-        if result in ("044", "D44"):
-            result = "0"
-        return super().after_process(result)
+    def _init_ocr_model(self) -> LevelDigit:
+        return LevelDigit(self._grids.buttons, check_mask=True)
+
+    def _scan(self, image: np.ndarray, slots: slice) -> List[int]:
+        levels = super()._scan(image, slots)
+        if server.server != "jp" or 0 not in levels:
+            return levels
+
+        # Only ShipScanner has confirmed that these slots are occupied.
+        buttons = self._grids.buttons[slots]
+        missing = [i for i, level in enumerate(levels) if level == 0]
+        crops = [crop(image, buttons[i].area, copy=False) for i in missing]
+        model = self._ocr_model
+        threshold = model.threshold
+        try:
+            model.threshold = 128
+            results = cast(List[int], model.ocr(crops, direct_ocr=True))
+        finally:
+            model.threshold = threshold
+
+        for i, level in zip(missing, results):
+            if 1 <= level <= 125:
+                levels[i] = level
+        return levels
+
+
+class EmotionDigit(_DockDigit):
+    # Match the masked level threshold (29 + 4 = 33) while keeping morale at 192.
+    _mask_threshold_offset = 4
+
+    def after_process(self, result: str) -> int:
+        # Morale has no leading zeros. Portrait details can add digits after a lone 0.
+        if result.startswith(("0", "D")):
+            return 0
+
+        emotion = super().after_process(result)
+        # Only strip a trailing 1 when the reading exceeds the morale cap.
+        if 150 < emotion <= 1501 and emotion % 10 == 1:
+            return emotion // 10
+        return emotion
 
 
 class EmotionScanner(OcrBasedScanner[int]):
-    ocr_threshold: int = 176
+    ocr_threshold: int = 192
 
     def _init_grids(self) -> ButtonGrid:
         return CARD_EMOTION_GRIDS
 
     def _init_ocr_model(self) -> Digit:
-        kwargs = {"letter": (201, 201, 201)} if server.server == "jp" else {}
         return EmotionDigit(
             buttons=self._grids.buttons,
             name="DOCK_EMOTION_OCR",
             threshold=self.ocr_threshold,
-            **kwargs,
+            check_mask=True,
         )
-
-    def _normalize(self, results: List[int]) -> List[int]:
-        return [self._normalize_emotion(emotion) for emotion in results]
-
-    @staticmethod
-    def _normalize_emotion(emotion: int) -> int:
-        if 0 <= emotion <= 150:
-            return emotion
-
-        text = str(emotion)
-        if len(text) >= 3 and text.endswith('1'):
-            candidate = int(text[:-1])
-            if 0 <= candidate <= 150:
-                return candidate
-
-        return emotion
 
 
 class FleetScanner(TemplateBasedScanner[int]):
     similarity: float = 0.75
 
     def _init_grids(self) -> ButtonGrid:
-        return CARD_GRIDS.crop(area=(0, 117, 35, 162), name="FLEET")
+        return CARD_FLEET_GRIDS
 
     def _init_templates(self) -> Dict[Template, int]:
         return {
@@ -255,23 +263,125 @@ class FleetScanner(TemplateBasedScanner[int]):
         return 0
 
 
-class StatusScanner(TemplateBasedScanner[str]):
-    similarity: float = 0.80
+class StatusOcr(Ocr):
+    def __init__(self):
+        lang = "cnocr" if server.server in ("cn", "en") else server.server
+        super().__init__([], lang=lang, threshold=255, name="DOCK_STATUS_OCR")
 
-    def _init_grids(self) -> ButtonGrid:
-        # Status labels start at y=131 (135 on JP) and are 21 px high.
-        width = CARD_GRIDS.button_shape[0]
-        return CARD_GRIDS.crop(area=(0, 122, width, 166), name="STATUS")
+    def pre_process(self, image):
+        if self.lang == "jp":
+            image = cv2.resize(image, None, fx=1.4, fy=1, interpolation=cv2.INTER_CUBIC)
+        return super().pre_process(image)
 
-    def _init_templates(self) -> Dict[Template, str]:
-        return {
-            TEMPLATE_IN_BATTLE: "battle",
-            TEMPLATE_IN_COMMISSION: "commission",
-            TEMPLATE_IN_EVENT_FLEET: "in_event_fleet",
+
+class StatusScanner(GridScanner[str]):
+    # The two horizontal edges carry the banner color even where text covers its center.
+    _COLORS = {
+        "red": (230, 100, 85),
+        "green": (75, 190, 130),
+        "purple": (160, 85, 215),
+        "blue": (90, 133, 215),
+        "cyan": (95, 203, 215),
+    }
+    _COLOR_NAMES = tuple(_COLORS)
+    _COLOR_RGB = np.array(list(_COLORS.values()), dtype=np.int16)
+
+    # Only match distinctive fragments. JP support and event labels also end in 出撃中.
+    _KEYWORDS = {
+        "red": {
+            #                  CN       EN               JP              TW
+            "battle":         ("^已出", "engag",         "^出撃",        "^已出"),
+            "in_event_fleet": ("^活动", "event",         "^イ.*ント",    "^活動"),
+            "support":        ("^支援", "supp",          "^支援",        "^支援"),
+            "challenge":      ("^限界", "chall",         "^チャ",        "挑戰|^特殊"),
+            "exercise":       ("^演习", "exer",          "^演習",        "^演習"),
+            "opsi":           ("^大型", "oper|peration", "^セイ",        "^大型"),
+            "hard":           ("^困难", "hard",          "^[ハ八]ー.*編", "^困難"),
+        },
+        "purple": {
+            "rest":           ("休息",  "rest",          "休憩",         "休息"),
+            "train":          ("训练",  "train",         "訓練",         "訓練"),
+        },
+        "blue": {
+            "tactics":        ("进修",  "study",         "術学",         "進修"),
+        },
+        "cyan": {
+            "secretary":      ("秘书",  "secre",         "秘書",         "秘書"),
+        },
+    }
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._ocr_model = StatusOcr()
+        region = ("cn", "en", "jp", "tw").index(server.server)
+        self._patterns = {
+            color: [(status, re.compile(words[region])) for status, words in statuses.items()]
+            for color, statuses in self._KEYWORDS.items()
         }
 
-    def _post_match(self, image: np.ndarray) -> str:
-        return "free"
+    def _init_grids(self) -> ButtonGrid:
+        return CARD_STATUS_GRIDS
+
+    def _find_banner_edges(self, strips: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """Return card indices and possible top rows of a horizontal banner."""
+        min_contrast = 32
+        min_columns = 32
+        count, height, width = strips.shape[:3]
+        offset = STATUS_EDGE_OFFSET
+        rows = strips.reshape((count, height, -1))
+        diff = cv2.absdiff(rows[:, offset:], rows[:, :-offset])
+        flat = cv2.inRange(diff.reshape((-1, width, 3)), (0, 0, 0), (min_contrast,) * 3)
+        edges = flat.reshape((count, height - offset, width)) == 0
+
+        # Compare the first and last banner rows to the portrait just outside them.
+        gap = STATUS_BAR_HEIGHT - 1 + offset
+        paired = edges[:, :-gap] & edges[:, gap:]
+        indices, above = np.nonzero(np.count_nonzero(paired, axis=2) >= min_columns)
+        return indices, above + offset
+
+    def _locate_banners(self, cards: List[np.ndarray]) -> Iterator[Tuple[int, int, str]]:
+        # Use the left edge of short banners and sample color before the fade.
+        edge_width, color_width = 40, 24
+        max_error = 24
+        strips = np.stack([card[:, :edge_width] for card in cards])
+        indices, tops = self._find_banner_edges(strips)
+        if not len(indices):
+            return
+
+        # A two-pixel difference can flag adjacent rows. Pick the best color fit per card.
+        gap = STATUS_BAR_HEIGHT - 1
+        samples = strips[indices[:, None], tops[:, None] + (0, gap), :color_width]
+        errors = np.abs(samples[:, None] - self._COLOR_RGB[:, None, None]).mean(axis=(2, 3, 4))
+        best = {}
+        for row, color in zip(*np.nonzero(errors < max_error)):
+            i = indices[row]
+            score = errors[row, color]
+            if i not in best or score < best[i][0]:
+                best[i] = score, tops[row], self._COLOR_NAMES[color]
+        for i, (_, top, name) in best.items():
+            yield i, top, name
+
+    def _classify(self, color: str, text: str) -> str:
+        text = "".join(text.lower().split()).lstrip(string.punctuation)
+        hits = [name for name, pattern in self._patterns[color] if pattern.search(text)]
+        return hits[0] if len(hits) == 1 else UNKNOWN
+
+    def _scan(self, image: np.ndarray, slots: slice) -> List[str]:
+        cards = [crop(image, button.area, copy=False) for button in self._grids.buttons[slots]]
+        results = ["free"] * len(cards)
+        pending = []
+        for i, top, color in self._locate_banners(cards):
+            if color == "green":
+                results[i] = "commission"
+            else:
+                pending.append((i, top, color))
+
+        if pending:
+            lines = [cards[i][top:top + STATUS_BAR_HEIGHT] for i, top, _ in pending]
+            texts = self._ocr_model.ocr(lines, direct_ocr=True)
+            for (i, _, color), text in zip(pending, texts):
+                results[i] = self._classify(color, text)
+        return results
 
 
 class HashScanner(GridScanner[ImageHash]):
@@ -282,7 +392,7 @@ class HashScanner(GridScanner[ImageHash]):
 
     @staticmethod
     def _init_grids() -> ButtonGrid:
-        return CARD_GRIDS.crop(area=(30, 30, 110, 110), name="HASH")
+        return CARD_HASH_GRIDS
 
     @staticmethod
     def pre_process(
@@ -311,7 +421,7 @@ class HashScanner(GridScanner[ImageHash]):
         count = len(current)
         if not count:
             return True
-        diff = cv2.absdiff(previous.reshape(count, -1), current.reshape(count, -1))
+        diff = cv2.absdiff(previous.reshape((count, -1)), current.reshape((count, -1)))
         return bool((diff.mean(axis=1) <= threshold).all())
 
     def _scan(self, image: np.ndarray, slots: slice) -> List[ImageHash]:

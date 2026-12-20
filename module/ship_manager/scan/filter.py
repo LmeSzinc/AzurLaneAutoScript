@@ -9,6 +9,11 @@ from module.ship_manager.query.filter import normalize_query_filter
 MULTIPLE = (list, set, frozenset)
 RANGE = tuple
 
+# Gems farming and retirement only excluded battle, commission and event fleet.
+LEGACY_FREE_STATUSES = frozenset({
+    "free", "support", "challenge", "exercise", "opsi", "hard", "rest", "train", "tactics", "secretary",
+})
+
 _MATCH_BOUNDS = {"level": (1, 125), "emotion": (0, 150), "fleet": (0, 6)}
 _MATCH_ID_FIELDS = {
     "rarity": "rarity_id", "type": "type_ids", "nationality": "nationality_id",
@@ -30,7 +35,7 @@ def _validate_limit(name: str, expected) -> None:
     items = expected if isinstance(expected, (RANGE,) + MULTIPLE) else (expected,)
     if isinstance(expected, RANGE):
         if bounds is None:
-            raise ScriptError(f"{name}: ranges are only supported for level, emotion and fleet")
+            raise ScriptError(f"{name}: ranges are only supported for {', '.join(_MATCH_BOUNDS)}")
         try:
             _validate_range(expected)
         except ScriptError as exc:

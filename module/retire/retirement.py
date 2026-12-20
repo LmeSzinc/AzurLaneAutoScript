@@ -10,7 +10,7 @@ from module.retire.enhancement import Enhancement
 from module.retire.setting import QuickRetireSettingHandler
 from module.ship_manager.data import ShipInfo
 from module.ship_manager.query import query_filter
-from module.ship_manager.scan import ShipScanner, compile_ship_filter
+from module.ship_manager.scan import LEGACY_FREE_STATUSES, ShipScanner, compile_ship_filter
 from module.ui.scroll import Scroll
 
 CARD_GRIDS = ButtonGrid(
@@ -325,7 +325,7 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
     def retire_gems_farming_flagships(self, keep_one=True) -> int:
         """
         Retire abandoned flagships of GemsFarming.
-        Common CV whose level > 1, fleet is none and status is free
+        Common CV whose level > 1, not in a fleet, battle, commission or event fleet
         will be regarded as targets.
         """
         logger.info('Retire abandoned flagships of GemsFarming')
@@ -344,7 +344,7 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
             ship_info=ShipInfo('gems_farming'),
         )
         matches = compile_ship_filter(
-            rarity='common', fleet=0, status='free', level=(2, 100))
+            rarity='common', fleet=0, status=LEGACY_FREE_STATUSES, level=(2, 100))
 
         total = 0
         _ = self._have_kept_cv

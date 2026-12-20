@@ -71,7 +71,7 @@ class DockScanDaemon(DaemonBase, Dock):
         if DOCK_SCROLL.appear(main=self):
             DOCK_SCROLL.set_top(main=self)
         self.handle_dock_cards_loading(skip_first_screenshot=False)
-        scanner = ShipScanner(enable_scanners={'level'})
+        scanner = ShipScanner()
         if filters['index'] == 'all':
             return scanner.multi_scan(self, delay=self.config.DockScan_Delay, level_order='desc')
         # Recognition priors mirror the UI categories, not individual target codes.

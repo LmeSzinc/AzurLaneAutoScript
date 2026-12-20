@@ -16,7 +16,7 @@ from module.retire.assets import *
 from module.retire.dock import DOCK_SCROLL, Dock
 from module.ship_manager.data import ShipInfo
 from module.ship_manager.query import query_filter
-from module.ship_manager.scan import ShipScanner, compile_ship_filter
+from module.ship_manager.scan import LEGACY_FREE_STATUSES, ShipScanner, compile_ship_filter
 from module.ui.assets import BACK_ARROW
 from module.ui.page import page_fleet
 
@@ -322,7 +322,11 @@ class GemsFarming(CampaignRun, Dock):
         Predicates are tried in priority order. Query priors are supplied by
         the caller; business filtering never changes the scanner's cache.
         """
-        scanner = ShipScanner(zone='fleet', ship_info=ShipInfo('gems_farming'))
+        scanner = ShipScanner(
+            zone='fleet',
+            enable_scanners={'level', 'fleet', 'emotion', 'status'},
+            ship_info=ShipInfo('gems_farming'),
+        )
         if DOCK_SCROLL.appear(main=self):
             DOCK_SCROLL.set_top(main=self)
 
@@ -360,7 +364,7 @@ class GemsFarming(CampaignRun, Dock):
         ship_id = None if cv == 'any' else COMMON_CV_IDS[cv]
         conditions = dict(
             ship_id=ship_id, level=(1, max_level),
-            emotion=(min_emotion, 150), status='free',
+            emotion=(min_emotion, 150), status=LEGACY_FREE_STATUSES,
         )
         in_fleet = compile_ship_filter(fleet=self.fleet_to_attack_index, **conditions)
         available = compile_ship_filter(fleet=0, **conditions)
@@ -486,7 +490,7 @@ class GemsFarming(CampaignRun, Dock):
         matches = compile_ship_filter(
             ship_id=COMMON_DD_IDS.get(self.config.GemsFarming_CommonDD),
             level=self.max_level, emotion=(min_emotion, 150),
-            fleet=[0, self.fleet_to_attack_index], status='free',
+            fleet=[0, self.fleet_to_attack_index], status=LEGACY_FREE_STATUSES,
         )
         nationality = None if faction == 'all' else faction
         with query_filter(type='dd', rarity='common', nationality=nationality):

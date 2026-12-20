@@ -5,7 +5,6 @@ from module.base.button import Button, ButtonGrid
 from module.base.filter import Filter
 from module.base.timer import Timer
 from module.base.utils import *
-from module.combat.level import LevelOcr
 from module.config.utils import get_server_next_update
 from module.exception import ScriptError
 from module.handler.assets import GET_MISSION, MISSION_POPUP_ACK, MISSION_POPUP_GO, POPUP_CANCEL, POPUP_CONFIRM
@@ -14,6 +13,7 @@ from module.map.map_grids import SelectedGrids
 from module.ocr.ocr import DigitCounter, Duration, Ocr
 from module.retire.assets import DOCK_CHECK, DOCK_EMPTY, SHIP_CONFIRM
 from module.retire.dock import CARD_GRIDS, CARD_LEVEL_GRIDS, Dock
+from module.ship_manager.scan.scanner import LevelDigit
 from module.tactical.assets import *
 from module.ui.assets import BACK_ARROW, REWARD_CHECK, REWARD_GOTO_TACTICAL, TACTICAL_CHECK, TACTICAL_CHECK_2
 from module.ui.page import page_reward, page_tactical
@@ -644,7 +644,7 @@ class RewardTacticalClass(Dock):
         # [12, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         # Wait until they turn into
         # [120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120]
-        level_ocr = LevelOcr(CARD_LEVEL_GRIDS.buttons, name='DOCK_LEVEL_OCR', threshold=64)
+        level_ocr = LevelDigit(CARD_LEVEL_GRIDS.buttons)
         list_level = []
         for _ in self.loop(timeout=1):
             list_level = level_ocr.ocr(self.device.image)

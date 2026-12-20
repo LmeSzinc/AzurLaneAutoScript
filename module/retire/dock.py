@@ -23,11 +23,11 @@ CARD_GRIDS = ButtonGrid(
     origin=(93, 76), delta=(164 + 2 / 3, 226 + 2 / 3), button_shape=(138, 204), grid_shape=(7, 2), name='CARD')
 CARD_RARITY_GRIDS = CARD_GRIDS.crop(area=(0, 0, 138, 5), name='RARITY')
 if server.server != 'jp':
-    CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(77, 5, 138, 27), name='LEVEL')
+    CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(77, 4, 133, 26), name='LEVEL')
     CARD_EMOTION_GRIDS = CARD_GRIDS.crop(area=(23, 29, 48, 52), name='EMOTION')
 else:
-    CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(74, 5, 136, 27), name='LEVEL')
-    CARD_EMOTION_GRIDS = CARD_GRIDS.crop(area=(21, 29, 71, 48), name='EMOTION')
+    CARD_LEVEL_GRIDS = CARD_GRIDS.crop(area=(74, 4, 131, 26), name='LEVEL')
+    CARD_EMOTION_GRIDS = CARD_GRIDS.crop(area=(27, 28, 61, 48), name='EMOTION')
 
 DOCK_SCROLL = Scroll(DOCK_SCROLL, color=(247, 211, 66), name='DOCK_SCROLL')
 
@@ -315,7 +315,7 @@ class Dock(Equipment):
             if self.appear(DOCK_CHECK, offset=(20, 20), interval=3):
                 if non_npc:
                     # Check NPC
-                    if DOCK_FIRST_NPC.match_luma(self.device.image, offset=(20, 20)):
+                    if DOCK_FIRST_NPC.match_luma(self.device.image, offset=(-20, -20, 20, 45)):
                         logger.info('First ship is NPC, select second')
                         button = CARD_GRIDS[(1, 0)]
                         # Check if there's second ship

@@ -3,11 +3,11 @@ from typing import Dict, List, Optional, Set, Tuple
 import numpy as np
 
 from module.base.timer import Timer
-from module.base.utils import random_rectangle_point
+from module.base.utils import crop, random_rectangle_point
 from module.exception import GameStuckError, ScriptError
 from module.logger import logger
 from module.retire.assets import DOCK_EMPTY, DOCK_FIRST_NPC, DOCK_UNMOUNT
-from module.retire.dock import CARD_GRIDS
+from module.retire.dock import CARD_GRIDS, CARD_LEVEL_GRIDS
 from module.ship_manager.data import ShipInfo
 from module.ship_manager.image_hash import ImageHash
 from module.ship_manager.model import UNKNOWN, Ship
@@ -15,7 +15,8 @@ from module.ship_manager.query import ShipQuerier
 from module.ship_manager.scan.locator import locate
 from module.ship_manager.scan.order import DEFAULT_PREFIX_LENGTH, Order, OrderPrior, resolve_order
 from module.ship_manager.scan.scanner import (
-    EmotionScanner, FleetScanner, GridScanner, HashScanner, LevelScanner, StatusScanner,
+    EmotionScanner, FleetScanner, GridScanner, HashScanner,
+    LevelDigit, LevelScanner, StatusScanner,
 )
 
 # Observed level OCR errors resolved using the surrounding level order.
@@ -34,6 +35,7 @@ class ShipScanner:
 
     It orchestrates low-level scanners, aligns their outputs by card grid,
     resolves ship identity from hash, and returns one Ship object per card.
+    Enable emotion and status as needed.
     Set debug=True to log query diagnostics and unfiltered comparisons.
     """
 
@@ -94,25 +96,32 @@ class ShipScanner:
         self.reach_end: bool = False
 
         self.querier = ShipQuerier(ship_info=ship_info)
-        self.sub_scanners: Dict[str, GridScanner] = {
-            name: scanner_cls()
-            for name, scanner_cls in self.SCANNER_CLASSES.items()
-            if name != "hashcode"
-        }
         self.hash_scanner = HashScanner(self.querier)
-        self.sub_scanners["hashcode"] = self.hash_scanner
-
+        self.sub_scanners: Dict[str, GridScanner] = {"hashcode": self.hash_scanner}
+        self.enabled_scanners = {"hashcode"}
+        # Fading detection needs the level grid even when OCR is disabled.
+        self._level_grids = CARD_LEVEL_GRIDS
         if enable_scanners is None:
-            self.enabled_scanners = set(self.SCANNER_CLASSES)
-        else:
-            self.enabled_scanners = set(enable_scanners) & self.SCANNER_CLASSES.keys()
+            enable_scanners = {"level", "fleet"}
+        self.enable(*enable_scanners)
 
-        self.enabled_scanners.add("hashcode")
+    def _get_scanner(self, name: str) -> GridScanner:
+        if name not in self.sub_scanners:
+            scanner = self.SCANNER_CLASSES[name]()
+            scanner.move(tuple(self._grids.origin - CARD_GRIDS.origin))
+            self.sub_scanners[name] = scanner
+        return self.sub_scanners[name]
 
     def enable(self, *names: str) -> None:
-        self.enabled_scanners.update(
-            set(names) & self.SCANNER_CLASSES.keys()
-        )
+        for name in names:
+            if name not in self.SCANNER_CLASSES or name in self.enabled_scanners:
+                continue
+            scanner = self.sub_scanners.get(name)
+            if scanner is not None:
+                scanner.reset_grids(self._grids.origin - CARD_GRIDS.origin)
+            if name == "level":
+                self._level_grids = self._get_scanner(name)._grids
+            self.enabled_scanners.add(name)
 
     def disable(self, *names: str) -> None:
         self.enabled_scanners.difference_update(names)
@@ -135,6 +144,14 @@ class ShipScanner:
         # The same button is used for clicks in hard mode.
         DOCK_UNMOUNT.clear_offset()
         return matched
+
+    def _levels_ready(self, image: np.ndarray) -> bool:
+        # Later cards usually finish fading last. Check the tail first.
+        buttons = self._level_grids.buttons
+        for i in reversed(range(self._occupied_slots)):
+            if LevelDigit.is_fading(crop(image, buttons[i].area, copy=False)):
+                return i == 0 and self._has_unmount(image)
+        return True
 
     def _wait_loaded(
         self, image: np.ndarray, *, device=None, stable: bool = False,
@@ -159,7 +176,17 @@ class ShipScanner:
                 return image, []
 
             timed_out = loading_timeout.reached()
-            if self._locate(image):
+            if not self._locate(image):
+                # The remove button can appear before the cards finish loading.
+                has_unmount = self._has_unmount(image)
+                if has_unmount and (device is None or unmount_only):
+                    return image, []
+                unmount_only = has_unmount
+                loading_reason = "Could not locate dock cards using the Lv template"
+            elif not self._levels_ready(image):
+                unmount_only = False
+                loading_reason = "Dock level labels are still fading in"
+            else:
                 unmount_only = False
                 slots = slice(self._occupied_slots)
                 source = image
@@ -174,14 +201,6 @@ class ShipScanner:
                 if not self.querier.has_loading_cards(hashes):
                     return image, hashes
                 loading_reason = "Dock cards are still loading"
-            else:
-                # The remove button can appear before the cards finish loading.
-                has_unmount = self._has_unmount(image)
-                if has_unmount and (device is None or unmount_only):
-                    return image, []
-                unmount_only = has_unmount
-                loading_reason = "Could not locate dock cards using the Lv template"
-
             previous = None
             if device is None:
                 logger.warning(loading_reason)
@@ -223,7 +242,7 @@ class ShipScanner:
             self.querier.resolve(hashcode, match[0]) if match is not None else None
             for hashcode, match in zip(hashes[slots], matches)
         ]
-        sub_results = self._scan_sub_scanners(image, slots, len(hashes) - start)
+        sub_results = self._scan_sub_scanners(image, slots)
         sub_results["hashcode"] = hashes[slots]
         ships = self._assemble_ships(sub_results, slots, infos)
 
@@ -238,14 +257,19 @@ class ShipScanner:
     def _move(self, vector: Tuple[int, int]) -> None:
         self._grids = self._grids.move(vector)
 
-        for scanner in self.sub_scanners.values():
-            scanner.move(vector)
+        for name, scanner in self.sub_scanners.items():
+            if name in self.enabled_scanners:
+                scanner.move(vector)
 
-    def _scan_sub_scanners(self, image: np.ndarray, slots: slice, count: int) -> Dict[str, List]:
+        if "level" in self.enabled_scanners:
+            self._level_grids = self.sub_scanners["level"]._grids
+        else:
+            self._level_grids = self._level_grids.move(vector)
+
+    def _scan_sub_scanners(self, image: np.ndarray, slots: slice) -> Dict[str, List]:
         return {
-            name: scanner.scan(image, slots) if name in self.enabled_scanners else [None] * count
-            for name, scanner in self.sub_scanners.items()
-            if name != "hashcode"
+            name: self._get_scanner(name).scan(image, slots)
+            for name in self.enabled_scanners if name != "hashcode"
         }
 
     def _assemble_ships(
@@ -357,19 +381,21 @@ class ShipScanner:
             Fleet matching is limited to 1 NPC + 42 fleet members.
         """
         self.reset()
-        has_npc = None
+        has_npc = False
         fleet_enabled = "fleet" in self.enabled_scanners
 
         try:
             while True:
                 image = main.device.screenshot()
-                if has_npc is None:
-                    has_npc = DOCK_FIRST_NPC.match_luma(image, offset=(20, 20))
-
                 if len(self._results) >= DEFAULT_PREFIX_LENGTH - 1:
                     self.disable("fleet")
 
-                self.scan(image, cached=True, device=main.device)
+                first_page = not self._results
+                ships = self.scan(image, cached=True, device=main.device)
+                if first_page and ships:
+                    # scan() may have refreshed the frame during loading or identity checks.
+                    # Each visible morale or affinity row shifts the NPC badge down.
+                    has_npc = DOCK_FIRST_NPC.match_luma(main.device.image, offset=(-20, -20, 20, 45))
 
                 if self.reach_end:
                     break
@@ -438,7 +464,7 @@ class ShipScanner:
     ) -> Tuple[int, OrderPrior]:
         """Derive dock ordering constraints from fleet observations.
 
-        The first screenshot establishes whether the NPC boundary exists.
+        The first accepted page establishes whether the NPC boundary exists.
         Missing or inconsistent fleet readings permit one unknown fleet end.
         Observations beyond the fleet prefix cannot introduce boundaries.
         """
