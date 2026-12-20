@@ -106,5 +106,10 @@ class ShipInfo:
     def get_ship(self, ship_id):
         return self.ship_data.get(str(ship_id))
 
+    @staticmethod
+    def is_research(code: int) -> bool:
+        """PR and DR ships share the 2xxxx collection code range."""
+        return code // 10000 == 2
+
     def iter_ships(self):
         return iter(self.ship_data.values())

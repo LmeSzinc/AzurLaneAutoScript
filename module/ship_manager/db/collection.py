@@ -14,7 +14,7 @@ def infer_full_star(ship_id: int, level: Optional[int], ship_info: Optional[Ship
     definition = (ship_info if ship_info is not None else ShipInfo()).get_ship(ship_id)
     if definition is None:
         return None
-    if (definition['code'] // 10000 == 2
+    if (ShipInfo.is_research(definition['code'])
             or definition['nationality'] == 97
             or definition['rarity'] == 6):
         return None

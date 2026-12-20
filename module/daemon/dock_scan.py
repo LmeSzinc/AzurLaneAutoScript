@@ -15,6 +15,15 @@ from module.ship_manager.scan import ShipScanner
 from module.ui.page import page_dock, page_main
 
 
+def _breakthrough_codes(ships):
+    # Research ships gain stars through development and never appear in Can Limit Break.
+    for ship in ships:
+        if ship.code is None or ship.level is None or not 70 <= ship.level <= 125:
+            continue
+        if not ShipInfo.is_research(ship.code):
+            yield ship.code
+
+
 class DockScanDaemon(DaemonBase, Dock):
     def _fast_scan_filters(self, collection):
         language = server.server.upper()
@@ -80,10 +89,8 @@ class DockScanDaemon(DaemonBase, Dock):
 
     @staticmethod
     def _needs_full_star_confirmation(collection, ships):
-        for ship in ships:
-            if ship.code is None or ship.level is None or not 70 <= ship.level <= 125:
-                continue
-            progress = collection.get(ship.code)
+        for code in _breakthrough_codes(ships):
+            progress = collection.get(code)
             if progress is not None and progress.full_star is not True:
                 return True
         return False
@@ -94,11 +101,8 @@ class DockScanDaemon(DaemonBase, Dock):
                for ship in breakable):
             logger.warning('Incomplete breakthrough observations; skip full-star confirmation')
             return 0
-        current = Counter(
-            ship.code for ship in ships
-            if ship.code is not None and ship.level is not None and 70 <= ship.level <= 125
-        )
-        pending = Counter(ship.code for ship in breakable if ship.level >= 70)
+        current = Counter(_breakthrough_codes(ships))
+        pending = Counter(_breakthrough_codes(breakable))
         for code, count in pending.items():
             if count > current[code]:
                 logger.warning('Breakthrough count exceeds the full scan for code {}'.format(code))
