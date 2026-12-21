@@ -21,6 +21,43 @@ NAME_TO_SERIES = {
 }
 
 
+def event_shop_redirect(value):
+    """Merge legacy event shop filters at their first priority position."""
+    if value == '':
+        from module.config.config_generated import GeneratedConfig
+        return GeneratedConfig.EventShop_CustomFilter
+    if not isinstance(value, str):
+        return value
+
+    # Keep the original separators and line breaks between the remaining items.
+    parts = re.split(r'(\s*[>＞﹥›˃ᐳ❯]\s*)', value)
+    separator = parts[1] if len(parts) > 1 else ' > '
+    seen = set()
+    changed = False
+    for i in range(0, len(parts), 2):
+        key = ''.join(parts[i].split()).lower()
+        if key == 'equipssr':
+            # The old filter also matched 135 pt equipment design plans.
+            names = ('EventItem', 'GearDesignPlan')
+        elif key in ('equipur', 'eventitem'):
+            names = ('EventItem',)
+        elif key == 'geardesignplan':
+            names = ('GearDesignPlan',)
+        elif re.fullmatch(r'(pr|dr)(s[1-9])?', key):
+            names = (key[:2].upper(),)
+        else:
+            continue
+        if key != names[0].lower():
+            changed = True
+        remaining = [name for name in names if name not in seen]
+        if remaining:
+            parts[i] = separator.join(remaining)
+            seen.update(remaining)
+        else:
+            parts[i - 1] = parts[i] = ''
+    return ''.join(parts) if changed else value
+
+
 def bp_redirect(value):
     """
     Redirects shop filter old format for research blueprints
