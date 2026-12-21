@@ -1,7 +1,7 @@
 from module.base.base import ModuleBase
 from module.base.timer import Timer
 from module.base.utils import color_bar_percentage
-from module.combat_ui.assets import *
+from module.combat_ui.assets import PAUSE
 from module.exercise.assets import *
 from module.logger import logger
 
@@ -61,46 +61,10 @@ class HpDaemon(ModuleBase):
         if pause == PAUSE:
             self.attacker_hp = self._calculate_hp(image, area=ATTACKER_HP_AREA.area, reverse=True)
             self.defender_hp = self._calculate_hp(image, area=DEFENDER_HP_AREA.area, reverse=False)
-        elif pause in [
-            PAUSE_New,
-            PAUSE_IridescentFantasy,
-            PAUSE_Neon,
-            PAUSE_Christmas,
-            PAUSE_Cyber,
-            PAUSE_HolyLight,
-            PAUSE_Pharaoh,
-            PAUSE_GeneticOrigin,
-            PAUSE_DealWithTheDevil,
-            PAUSE_SeasideSplash,
-            PAUSE_RadiantStars,
-            PAUSE_NinjaCastle,
-            PAUSE_ShadowPictures,
-            PAUSE_MaidCafe,
-            PAUSE_AncientDynasty,
-            PAUSE_SpringtideInn,
-            PAUSE_ElderwoodIvy,
-            PAUSE_GildedReverie,
-            PAUSE_AzureCore,
-            PAUSE_OldeRoyal,
-            PAUSE_YoRHa,
-            PAUSE_CandlelitRitual,
-            PAUSE_BountiesAndBullets,
-            PAUSE_AngelsStage,
-            PAUSE_NaturalFlow,
-            PAUSE_InkAndBamboo,
-            PAUSE_WinterSale,
-            PAUSE_BlackFriday,
-            PAUSE_CelebratorySale,
-            PAUSE_ShoppingSeason,
-            PAUSE_TimelessJazz,
-            PAUSE_ChocolateTidings,
-        ]:
+        else:
+            # All other battle UI themes share the new HP bar layout
             self.attacker_hp = self._calculate_hp(image, area=ATTACKER_HP_AREA_New.area, reverse=True)
             self.defender_hp = self._calculate_hp(image, area=DEFENDER_HP_AREA_New.area, reverse=True)
-        else:
-            logger.warning(f'_at_low_hp received unknown pause: {pause}')
-            self.attacker_hp = self._calculate_hp(image, area=ATTACKER_HP_AREA.area, reverse=True)
-            self.defender_hp = self._calculate_hp(image, area=DEFENDER_HP_AREA.area, reverse=False)
 
         # Opponent died or HP bar get covered
         if self.defender_hp < 0.01:
