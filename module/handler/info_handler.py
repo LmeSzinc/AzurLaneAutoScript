@@ -258,7 +258,8 @@ class InfoHandler(ModuleBase):
         Returns:
             bool:
         """
-        if self.appear(GET_ITEMS_SHIP_1, offset=5, interval=2):
+        # Popup title is higher when getting 2 rows of ships
+        if self.appear(GET_ITEMS_SHIP_1, offset=(-5, -150, 5, 5), interval=2):
             if drop:
                 drop.handle_add(self)
             self.device.click(GET_ITEMS_SHIP_1)
