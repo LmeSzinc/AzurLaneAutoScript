@@ -102,6 +102,8 @@ class DroidCast(Uiautomator2):
     _droidcast_port: int = 0
     droidcast_width: int = 0
     droidcast_height: int = 0
+    # Emulator may freeze for seconds under heavy load, restarting DroidCast makes it worse
+    _droidcast_timeout: int = 10
 
     @cached_property
     def droidcast_session(self):
@@ -196,7 +198,7 @@ class DroidCast(Uiautomator2):
             if not self.droidcast_width or not self.droidcast_height:
                 self._droidcast_update_resolution()
 
-        resp = self.droidcast_session.get(self.droidcast_url(), timeout=3)
+        resp = self.droidcast_session.get(self.droidcast_url(), timeout=self._droidcast_timeout)
 
         if resp.status_code == 404:
             raise DroidCastVersionIncompatible('DroidCast server does not have /preview')
@@ -235,7 +237,7 @@ class DroidCast(Uiautomator2):
 
         rotate = self.is_mumu_over_version_356 and self.orientation == 1
 
-        image = self.droidcast_session.get(self.droidcast_raw_url(), timeout=3).content
+        image = self.droidcast_session.get(self.droidcast_raw_url(), timeout=self._droidcast_timeout).content
         # DroidCast_raw returns a RGB565 bitmap
 
         try:
