@@ -140,4 +140,6 @@ class CombatUI(ModuleBase):
             return QUIT_CandlelitRitual
         if QUIT_AngelsStage.match_luma(self.device.image, offset=offset):
             return QUIT_AngelsStage
+        if QUIT_ChocolateTidings.match_luma(self.device.image, offset=offset):
+            return QUIT_ChocolateTidings
         return None
