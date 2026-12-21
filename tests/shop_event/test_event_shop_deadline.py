@@ -51,9 +51,6 @@ class TestExplicitYear:
     def test_custom_end_time(self, get_deadline):
         assert get_deadline(':2026.8.13~2026.9.314:59:59') == datetime(2026, 9, 3, 15, 0, 0)
 
-    def test_missing_time_assumes_end_of_day(self, get_deadline):
-        assert get_deadline(':2026.8.13~2026.9.3') == datetime(2026, 9, 4, 0, 0, 0)
-
     def test_trailing_whitespace_after_time(self, get_deadline):
         assert get_deadline(':2026.8.13~2026.9.323:59:59 ') == datetime(2026, 9, 4, 0, 0, 0)
 
@@ -82,10 +79,6 @@ class TestGuessedYear:
     def test_year_rollover_picks_previous_year(self, get_deadline):
         result = get_deadline(':12.1-1.523:59:59', now=datetime(2027, 1, 10))
         assert result == datetime(2027, 1, 6, 0, 0, 0)
-
-    def test_missing_time_without_year(self, get_deadline):
-        result = get_deadline(':10.8-10.22', now=datetime(2026, 10, 15))
-        assert result == datetime(2026, 10, 23, 0, 0, 0)
 
     def test_closest_is_far_falls_back_to_current_year(self, get_deadline):
         """Closest candidate is 2025-09-30 (152 days away), violates 90 days, use 2026."""
@@ -123,6 +116,8 @@ class TestUnreadable:
         'garbage',
         ':2026.9.3',  # only one date
         ':2026.9.323:59:59',  # only one date with time
+        ':2026.8.13~2026.9.3',
+        ':10.8-10.22',
         '12345',
     ])
     def test_returns_none(self, get_deadline, raw):

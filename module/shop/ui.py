@@ -5,7 +5,7 @@ from module.logger import logger
 from module.shop.assets import *
 from module.ui.assets import ACADEMY_GOTO_MUNITIONS, SHOP_BACK_ARROW
 from module.ui.navbar import Navbar
-from module.ui.page import page_academy, page_munitions
+from module.ui.page import page_academy, page_munitions, page_shop
 from module.ui.switch import Switch
 from module.ui.ui import UI
 
@@ -55,6 +55,7 @@ class ShopUI(UI):
         switch = Switch('shop_nav_250814', is_selector=True, offset=(20, 20))
         switch.add_state(NAV_GENERAL, check_button=NAV_GENERAL)
         switch.add_state(NAV_MONTHLY, check_button=NAV_MONTHLY)
+        switch.add_state(NAV_EVENT, check_button=NAV_EVENT)
         return switch
 
     @cached_property
@@ -119,15 +120,13 @@ class ShopUI(UI):
 
     def ui_goto_shop(self):
         """
-        Goes to page_munitions
-        This route guarantees start
-        in general shop
-
         Pages:
             in: Any
             out: page_munitions
         """
-        if self.ui_get_current_page() == page_munitions:
+        # The shop title can match before the munitions page check.
+        page = self.ui_get_current_page()
+        if page == page_munitions or (page == page_shop and self.shop_nav_250814.appear(main=self)):
             logger.info(f'Already at {page_munitions}')
             return
 
