@@ -110,6 +110,22 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
         # PAUSE_Pharaoh has random animation, assets should avoid the area in the middle and use match_luma
         if PAUSE_Pharaoh.match_luma(self.device.image, offset=(10, 10)):
             return PAUSE_Pharaoh
+        if PAUSE_NaturalFlow.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_NaturalFlow
+        if PAUSE_InkAndBamboo.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_InkAndBamboo
+        if PAUSE_WinterSale.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_WinterSale
+        if PAUSE_BlackFriday.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_BlackFriday
+        if PAUSE_CelebratorySale.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_CelebratorySale
+        if PAUSE_ShoppingSeason.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_ShoppingSeason
+        if PAUSE_TimelessJazz.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_TimelessJazz
+        if PAUSE_ChocolateTidings.match_template_color(self.device.image, offset=(10, 10)):
+            return PAUSE_ChocolateTidings
         # PAUSE_RadiantStars may get detected as PAUSE_GeneticOrigin, should before it
         if PAUSE_RadiantStars.match_luma(self.device.image, offset=(10, 10)):
             return PAUSE_RadiantStars
