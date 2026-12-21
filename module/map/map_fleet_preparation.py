@@ -89,6 +89,21 @@ class FleetOperator:
                             f'please prepare your fleet "{str(self)}" in game before running Alas')
             raise HardNotSatisfied
 
+    def is_empty(self):
+        """
+        in_use() can't tell empty hard fleets, ship type labels on empty slots look like ships.
+        Check the plus sign on the first slot instead.
+
+        Returns:
+            bool: If the first slot is empty. Call is_hard() first, it locates ADVICE.
+        """
+        x1, y1, x2, y2 = self._advice.button
+        x, y = (x1 + x2) // 2 - 618, (y1 + y2) // 2 - 5
+        image = rgb2gray(self.main.device.image).astype(float)
+        arms = np.concatenate([image[y, x - 12:x + 13], image[y - 12:y + 13, x]])
+        corners = image[[y - 9, y - 9, y + 9, y + 9], [x - 9, x + 9, x - 9, x + 9]]
+        return bool(arms.min() > 110 and corners.max() < 120)
+
     def clear(self):
         """
         Clear chosen fleet.
@@ -125,6 +140,19 @@ class FleetOperator:
             # Click
             if click_timer.reached():
                 main.device.click(self._choose)
+                click_timer.reset()
+
+    def recommend_hard(self):
+        """
+        Recommend an empty hard fleet, ends when its first slot is filled
+        """
+        main = self.main
+        click_timer = Timer(3, count=6)
+        for _ in main.loop():
+            if not self.is_empty():
+                break
+            if click_timer.reached():
+                main.device.click(self._advice)
                 click_timer.reset()
 
     def update_options(self):
@@ -311,6 +339,12 @@ class FleetPreparation(InfoHandler):
         submarine = FleetOperator(
             choose=SUBMARINE_CHOOSE, advice=SUBMARINE_ADVICE, bar=SUBMARINE_BAR, clear=SUBMARINE_CLEAR,
             in_use=SUBMARINE_IN_USE, hard_satisfied=SUBMARINE_HARD_SATIESFIED, main=self)
+
+        # Fill empty fleets in hard mode, fleets set by user are kept
+        for fleet, index in ((fleet_1, self.config.Fleet_Fleet1), (fleet_2, self.config.Fleet_Fleet2)):
+            if index and fleet.is_hard() and fleet.is_empty():
+                logger.info(f'{fleet} is empty, recommend fleet')
+                fleet.recommend_hard()
 
         # Check if ship is prepared in hard mode
         h1, h2, h3 = fleet_1.is_hard_satisfied(), fleet_2.is_hard_satisfied(), submarine.is_hard_satisfied()
