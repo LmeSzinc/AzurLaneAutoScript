@@ -71,6 +71,7 @@ class Device(Screenshot, Control, AppControl, Input):
     stuck_long_wait_list = ['BATTLE_STATUS_S', 'PAUSE', 'LOGIN_CHECK', 'TEMPLATE_MANJUU']
 
     def __init__(self, *args, **kwargs):
+        self.stuck_detection_enabled = True
         for trial in range(4):
             try:
                 super().__init__(*args, **kwargs)
@@ -244,6 +245,9 @@ class Device(Screenshot, Control, AppControl, Input):
         Raises:
             GameStuckError:
         """
+        if not self.stuck_detection_enabled:
+            return False
+
         reached = self.stuck_timer.reached()
         reached_long = self.stuck_timer_long.reached()
 
@@ -301,6 +305,9 @@ class Device(Screenshot, Control, AppControl, Input):
         Raises:
             GameTooManyClickError:
         """
+        if not self.stuck_detection_enabled:
+            return False
+
         count = collections.Counter(self.click_record).most_common(2)
         if count[0][1] >= 12:
             show_function_call()
@@ -320,12 +327,7 @@ class Device(Screenshot, Control, AppControl, Input):
         Disable stuck detection and its handler. Usually uses in semi auto and debugging.
         """
         logger.info('Disable stuck detection')
-
-        def empty_function(*arg, **kwargs):
-            return False
-
-        self.click_record_check = empty_function
-        self.stuck_record_check = empty_function
+        self.stuck_detection_enabled = False
 
     def app_start(self):
         if not self.config.Error_HandleError:

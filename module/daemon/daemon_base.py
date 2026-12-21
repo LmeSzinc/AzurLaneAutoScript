@@ -17,15 +17,12 @@ class DaemonBase(ModuleBase):
         @wraps(method)
         def wrapped(self, *args, **kwargs):
             device = self.device
-            checks = ('click_record_check', 'stuck_record_check')
-            previous = {name: device.__dict__[name] for name in checks if name in device.__dict__}
+            previous = device.stuck_detection_enabled
             try:
                 device.disable_stuck_detection()
                 return method(self, *args, **kwargs)
             finally:
-                for name in checks:
-                    device.__dict__.pop(name, None)
-                device.__dict__.update(previous)
+                device.stuck_detection_enabled = previous
                 device.click_record_clear()
                 device.stuck_record_clear()
 
