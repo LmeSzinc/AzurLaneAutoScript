@@ -279,7 +279,8 @@ class IslandDock(IslandUI):
             if self.is_button_selected(current, color=(19, 181, 231)):
                 logger.info(f'Button {button.name} is selected')
                 return True
-            if self.appear(ISLAND_DOCK_CHECK, offset=(20, 20), interval=1):
+            # A second tap deselects the card, wait longer than game lag before tapping again
+            if self.appear(ISLAND_DOCK_CHECK, offset=(20, 20), interval=3):
                 self.device.click(target)
         logger.warning(f'Failed to select dock button {button.name}')
         return False
