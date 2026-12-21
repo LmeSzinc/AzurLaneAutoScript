@@ -89,37 +89,28 @@ class ResearchSelector(ResearchUI):
 
     @Config.when(SERVER='jp')
     def research_detect(self):
-        """
-        We do not need a screenshot here actually. 'image' is a null argument.
-        Adding this argument is just to eusure all "research_detect" have the same arguments.
-        """
-        projects = []
-        proj_sorted = []
+        self.device.click_record_clear()
+        self.research_goto_detail(3)
 
-        for _ in range(5):
-            self.device.click_record_clear()
-            """
-            Every time entering the 4th(mid-right) entrance,
-            all research subjects shift 1 position from right to left.
-            """
-            self.research_goto_detail(3)
-            """
-            'image' is a null argument as described above.
-            What we need here is the current screen 'self.device.image'.
-            """
+        projects = []
+        for pos in range(5):
+            if pos:
+                self.device.click(DETAIL_NEXT)
+                # Wait for the old header to disappear and the next detail to load.
+                switching = False
+                for _ in self.loop(skip_first=False):
+                    if not self.appear(RESEARCH_COST_CHECKER, offset=(20, 20)):
+                        switching = True
+                    elif switching:
+                        break
             project = self._research_jp_detect()
             logger.attr('Project', project)
             projects.append(project)
-            self.research_detail_quit()
-        """
-        page_research should remain the same as before.
-        Since we entered the 4th entrance first,
-        the indexes from left to right are (2, 3, 4, 0, 1).
-        """
-        for pos in range(5):
-            proj_sorted.append(projects[(pos + 2) % 5])
 
-        self.projects = proj_sorted
+        self.research_detail_quit()
+        # Starting at the fourth card visits positions 4, 5, 1, 2, 3.
+        # The last card is centered when the detail closes, restoring the initial order.
+        self.projects = projects[2:] + projects[:2]
 
     @Config.when(SERVER=None)
     def research_detect(self):

@@ -61,18 +61,25 @@ class MissionHandler(GlobeOperation, ZoneManager):
                 if confirm_timer.reached():
                     logger.info('No OS mission found.')
                     break
-            elif self.is_in_os_mission() \
-                    and self.match_template_color(MISSION_CHECKOUT, offset=(20, 20)):
-                # Found one mission.
-                logger.info('Found at least one OS missions.')
-                break
+            elif self.is_in_os_mission():
+                if self.match_template_color(MISSION_CHECKOUT, offset=(20, 20)):
+                    # Found one mission.
+                    logger.info('Found at least one OS missions.')
+                    break
+                # When hoarding a lots missions that consumes purple coins, check MISSION_MONTHLY_BOSS also
+                if self.appear(MISSION_MONTHLY_BOSS, offset=(-20, -20, 20, 400)):
+                    # If monthly BOSS hasn't been killed, there is always a task.
+                    logger.info('Found BOSS mission.')
+                    break
             else:
                 confirm_timer.reset()
 
             # Click
-            if self.appear_then_click(MISSION_ENTER, offset=(200, 5), interval=5):
-                confirm_timer.reset()
-                continue
+            if self.is_in_map():
+                self.wait_os_map_buttons()
+                if self.appear_then_click(MISSION_ENTER, offset=(200, 5), interval=5):
+                    confirm_timer.reset()
+                    continue
             if self.appear_then_click(MISSION_FINISH, offset=(20, 20), interval=2):
                 confirm_timer.reset()
                 continue

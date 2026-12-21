@@ -7,7 +7,7 @@ from module.base.base import ModuleBase
 from module.base.button import ButtonGrid
 from module.base.decorator import cached_property
 from module.base.timer import Timer
-from module.base.utils import area_offset, color_mask, rgb2luma
+from module.base.utils import area_offset, color_mask, random_rectangle_vector, rgb2luma
 from module.combat.assets import GET_ITEMS_1
 from module.island.assets import *
 from module.logger import logger
@@ -216,6 +216,31 @@ class NestedNavbar:
 
 
 class IslandUI(UI):
+    def island_list_drag(self, grid, viewport, box, dy, name, adb_distance):
+        """Bring the first unread row fully into view, dragging in the panel margin."""
+        rows = grid.grid_shape[1]
+        if not rows:
+            return
+        pitch = grid.delta[1]
+        if dy < 0:
+            next_top = grid.origin[1] + rows * pitch
+            available = next_top - viewport[1]
+        else:
+            next_bottom = grid.origin[1] - pitch + grid.button_shape[1]
+            available = viewport[3] - next_bottom
+
+        distance = abs(dy)
+        hold = 0.55
+        if self.device.config.Emulator_ControlMethod in ('ADB', 'Hermit'):
+            # These backends release before tapping the endpoint to stop the scroll.
+            hold, distance = 0, adb_distance
+        # Leave a quarter row of travel for rounding and motion after release.
+        distance = int(min(distance, available - pitch / 4))
+        vector = (0, -distance if dy < 0 else distance)
+        start, end = random_rectangle_vector(vector, box=box, padding=0)
+        self.device.drag(start, end, point_random=(0, 0, 0, 0), shake=(0, 0), shake_random=(0, 0, 0, 0),
+                         hold_duration=hold, name=name)
+
     def ui_back(self, check_button, appear_button=None, offset=(30, 30), retry_wait=10, skip_first_screenshot=False):
         return self.ui_click(
             click_button=BACK_ARROW_WHITE,
@@ -247,17 +272,20 @@ class IslandUI(UI):
                 count = 0
         return False
 
+    def is_island_get_items(self, interval=0):
+        return self.appear(GET_ITEMS_1, offset=(20, 20), interval=interval) or self.has_white_band()
+
     def handle_island_get_items(self):
-        if self.appear(GET_ITEMS_1, offset=(20, 20), interval=3):
-            self.device.click(ISLAND_CLICK_SAFE_AREA)
-            return True
-        if self.has_white_band():
+        if self.is_island_get_items(interval=3):
             self.device.click(ISLAND_CLICK_SAFE_AREA)
             return True
         return False
 
+    def is_island_level_up(self, interval=0):
+        return self.appear(ISLAND_LEVEL_UP, offset=(20, 20), interval=interval)
+
     def handle_island_level_up(self):
-        if self.appear(ISLAND_LEVEL_UP, offset=(20, 20), interval=3):
+        if self.is_island_level_up(interval=3):
             self.device.click(ISLAND_CLICK_SAFE_AREA)
             return True
         return False

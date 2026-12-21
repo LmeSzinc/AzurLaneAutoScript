@@ -1,3 +1,4 @@
+import re
 from typing import List
 import module.config.server as server
 from module.logger import logger
@@ -30,6 +31,24 @@ class CounterOcr(Ocr):
         result = result.replace('B', '8')
         return result
 
+    @staticmethod
+    def format_result(result):
+        """
+        Format one OCR result of a counter into [current, total].
+
+        Args:
+            result (str): OCR result such as `14/15`.
+
+        Returns:
+            list[int]: [current, total], or [0, 0] if the result is invalid.
+        """
+        match = re.search(r'(\d+)/(\d+)', result)
+        if not match:
+            logger.warning(f'Unexpected ocr result: {result}')
+            return [0, 0]
+
+        return [int(digit) for digit in match.groups()]
+
     def ocr(self, image, direct_ocr=False):
         """
         Do OCR on a counter, such as `14/15`, and returns 14, 15
@@ -43,32 +62,8 @@ class CounterOcr(Ocr):
         """
         result_list = super().ocr(image, direct_ocr=direct_ocr)
         if isinstance(result_list, list):
-            parsed = []
-            for i in result_list:
-                if not i or '/' not in i:
-                    logger.warning(f'Invalid OCR result format: {i}')
-                    parsed.append([0, 0])
-                    continue
-
-                parts = i.split('/')
-                if len(parts) != 2:
-                    logger.warning(f'Invalid counter format: {i}')
-                    parsed.append([0, 0])
-                    continue
-                parsed.append([int(j) for j in parts])
-
-            return parsed
-        else:
-            if not result_list or '/' not in result_list:
-                logger.warning(f'Invalid OCR result: {result_list}')
-                return [0, 0]
-
-            parts = result_list.split('/')
-            if len(parts) != 2:
-                logger.warning(f'Invalid counter format: {result_list}')
-                return [0, 0]
-
-            return [int(i) for i in parts]
+            return [self.format_result(result) for result in result_list]
+        return self.format_result(result_list)
 
 
 COUNTER_OCR = CounterOcr([], threshold=96, name='Counter_ocr')
@@ -76,6 +71,58 @@ if server.server in ['jp']:
     PRICE_OCR = PriceOcr([], letter=(245, 214, 58), threshold=32, name='Price_ocr')
 else:
     PRICE_OCR = PriceOcr([], letter=(255, 223, 57), threshold=32, name='Price_ocr')
+
+# Prices of the items sold in the port shops of Operation Siren, key: item name, value: price.
+# Used to restore the items covered by a button at the bottom right corner of the shop,
+# only the items from the 4th one in the last row are covered, see `PortShopItem.postprocess()`.
+OS_SHOP_ITEMS = {
+    # NY City
+    'LoggerObscureT2': 1000,
+    'LoggerObscureT3': 3000,
+    'LoggerObscureT4': 9000,
+    'LoggerObscureT5': 15000,
+    'LoggerObscureT6': 30000,
+    'LoggerAbyssalT4': 36000,
+    'LoggerAbyssalT5': 60000,
+    'LoggerAbyssalT6': 100000,
+    'TuningSampleOffence': 10,
+    'TuningSampleSurvival': 10,
+    'TuningSampleCombat': 10,
+    'TuningOffenseT2': 20,
+    'TuningSurvivalT2': 20,
+    'TuningCombatT2': 20,
+    'EnergyStorageDevice': 500,
+    # Liverpool
+    'ActionPoint20': 1000,
+    'ActionPoint50': 2500,
+    'ActionPoint100': 5000,
+    'DevelopmentMaterialT1': 1,
+    'DevelopmentMaterialT2': 5,
+    'DevelopmentMaterialT3': 20,
+    'PurpleCoins': 100,
+    # Gibraltar
+    'CrystallizedHeatResistantSteel': 5,
+    'NanoceramicAlloy': 5,
+    'NeuroplasticProstheticArm': 5,
+    'SupercavitationGenerator': 5,
+    'METARedBookT1': 1,
+    'METARedBookT2': 5,
+    # St. Petersburg
+    'RepairPack': 150,
+    'RepairPack2': 500,
+    'RepairPackTriple': 250,
+    'RepairPackTriple2': 750,
+    'RepairPackFull': 1000,
+    'RepairPackFull2': 2500,
+    'GearDesignPlanT2': 50,
+    'GearDesignPlanT3': 300,
+    'OrdnanceTestingReportT1': 20,
+    'OrdnanceTestingReportT2': 100,
+    'OrdnanceTestingReportT3': 500,
+    'PlateRandomT4': 20,
+    'GearPartPrototype': 100,
+    'GearPartSpecialized': 300,
+}
 
 
 class OSShopItem(Item):
@@ -129,6 +176,42 @@ class OSShopItem(Item):
         return id(self) == id(other)
 
 
+class PortShopItem(OSShopItem):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.grid_row = -1
+        self.grid_col = -1
+        self.grid_rows = -1
+
+    def postprocess(self):
+        """
+        Fix wrong OCR results of the port shop, where the item is partially covered by
+        the button added in game update. The button is at the bottom right corner,
+        so only the 4th and 5th items in the last row are covered.
+        Price is either read as 0 or truncated to its leading digits, such as 500 read as 5.
+        Restore it by the price of the item name.
+
+        Returns:
+            PortShopItem:
+        """
+        if self.grid_row != self.grid_rows - 1 or self.grid_col < 3:
+            return self
+
+        price = OS_SHOP_ITEMS.get(self.name)
+        if price is None:
+            if self.price <= 0:
+                logger.warning(f'Item {self.name} price {self.price}, no reference data')
+            return self
+
+        # A covered price is read as 0, or as the leading digits of the real price
+        if self.price != price and (self.price <= 0 or (
+                price > 100 and str(price).startswith(str(self.price)))):
+            logger.info(f'Item {self.name} price {self.price} is revised to {price}, by item name')
+            self.price = price
+
+        return self
+
+
 class OSShopItemGrid(ItemGrid):
     item_class = OSShopItem
 
@@ -164,3 +247,25 @@ class OSShopItemGrid(ItemGrid):
                 i.scroll_pos = scroll_pos
 
         return self.items
+
+
+class PortShopItemGrid(OSShopItemGrid):
+    item_class = PortShopItem
+
+    def _load_image(self, image):
+        """
+        Same as `ItemGrid._load_image()`, but records the position in grid,
+        which is used by `PortShopItem.postprocess()`.
+
+        Args:
+            image (np.ndarray):
+        """
+        self.items = []
+        column = self.grids.grid_shape[0]
+        for index, button in enumerate(self.grids.buttons):
+            item = self.item_class(image, button)
+            if item.is_valid:
+                item.grid_row = index // column
+                item.grid_col = index % column
+                item.grid_rows = self.grids.grid_shape[1]
+                self.items.append(item)

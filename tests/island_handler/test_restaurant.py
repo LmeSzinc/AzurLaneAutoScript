@@ -1,12 +1,195 @@
 """Restaurant recognition goldens, sell-plan reporting, and item formatting."""
 from types import SimpleNamespace
 
+import cv2
+import numpy as np
+import pytest
+
 from module.island.utils import item_name
+from module.island_handler.assets import (
+    ISLAND_RESTAURANT_SCROLL_BOTTOM,
+    ISLAND_RESTAURANT_SCROLL_TOP,
+)
 from module.island_handler.restaurant import IslandRestaurant, restaurant_item_log_text
 from module.testing.screenshot import image
 
 
+def menu_endpoint_frames(original):
+    frames = []
+    for at_bottom, marker in enumerate((ISLAND_RESTAURANT_SCROLL_TOP, ISLAND_RESTAURANT_SCROLL_BOTTOM)):
+        frame = original.copy()
+        if at_bottom:
+            frame[203:411, 583:1023] = (243, 243, 246)
+            frame[227:411, 583:1023] = original[203:387, 583:1023]
+        frame[197:417, 1036:1047] = (243, 243, 246)
+        frame[207:407, 1040:1043] = (95, 95, 95)
+        other = ISLAND_RESTAURANT_SCROLL_TOP if at_bottom else ISLAND_RESTAURANT_SCROLL_BOTTOM
+        left, top, right, bottom = other.area
+        frame[top:bottom, left:right] = (210, 210, 210)
+        marker.ensure_template()
+        left, top, right, bottom = marker.area
+        frame[top:bottom, left:right] = marker.image
+        frames.append(frame)
+    return frames
+
+
 class TestMenuJP:
+    @pytest.mark.parametrize('dx', [0, 150])
+    @pytest.mark.parametrize('background,track,expected', [
+        (220, 95, True),
+        (220, 145, True),
+        (220, 220, False),
+        (145, 145, False),
+    ])
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_scrollable_track_is_darker_than_its_surrounding_panel(
+            self, main: IslandRestaurant, dx, background, track, expected):
+        frame = main.device.image.copy()
+        frame[207:407, 1036:1047] = background
+        frame[207:407, 1040:1043] = track
+        main.device.image = np.roll(frame, dx, axis=1)
+        main._restaurant_offset_x = dx
+
+        assert main.restaurant_menu_scrollable() is expected
+
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_single_page_menu_is_scanned_once(self, main: IslandRestaurant):
+        scans = []
+        item = SimpleNamespace(name='single-page')
+        main.loop = lambda **kwargs: [main.device.image]
+
+        def scan(grid):
+            scans.append(tuple(grid.origin))
+            return [item]
+
+        main.scan_item_grid = scan
+        assert not main.restaurant_menu_scrollable()
+        assert main.scan_all_items() == [item]
+        assert scans == [(583, 208)]
+        assert not main.device.clicks
+        assert not main.device.drags
+
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_single_row_menu_is_ready_on_its_first_frame(self, main: IslandRestaurant):
+        frame = main.device.image.copy()
+        frame[300:411, 583:1023] = (243, 243, 246)
+        main.device.image = frame
+        main.loop = lambda **kwargs: [frame]
+
+        assert main.swipe_bottom_to_top()
+        assert not main.swipe_top_to_bottom()
+        assert len(main.scan_all_items()) == 5
+        assert not main.device.clicks
+        assert not main.device.drags
+
+    @image('island/restaurant/4ea8bdac', server='jp')
+    def test_layout_waits_for_horizontal_entry_to_finish(self, main: IslandRestaurant):
+        settled = main.device.image
+        main.device.image = np.roll(settled, -3, axis=1)
+        assert not main.restaurant_layout_ready()
+        main.device.image = cv2.GaussianBlur(settled, (0, 0), 4)
+        assert not main.restaurant_layout_ready()
+        main.device.image = settled
+        assert main.restaurant_layout_ready()
+        assert main._restaurant_offset_x == 150
+
+    @pytest.mark.parametrize('reaches_bottom', [False, True])
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_menu_scan_requires_the_observed_bottom(self, main: IslandRestaurant, reaches_bottom):
+        top, bottom = menu_endpoint_frames(main.device.image)
+        main.device.image = top
+        scans = []
+
+        def loop(**kwargs):
+            for _ in range(4):
+                frame = bottom if reaches_bottom and main.device.clicks else top
+                main.device.image = frame
+                yield frame
+
+        def scan(grid):
+            scans.append((tuple(grid.origin), main.device.image is bottom))
+            return [SimpleNamespace(name=str(tuple(grid.origin)))]
+
+        main.loop = loop
+        main.scan_item_grid = scan
+        result = main.scan_all_items()
+
+        assert main.device.clicks
+        assert not main.device.drags
+        if reaches_bottom:
+            assert scans == [((583, 208), False), ((583, 232), True)]
+            assert len(result) == 2
+        else:
+            assert scans == [((583, 208), False)]
+            assert result == []
+
+    @pytest.mark.parametrize('bottom', [False, True])
+    @pytest.mark.parametrize('dx', [0, 150])
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_menu_clicks_the_scrollbar_end_and_waits_for_the_cards(self, main: IslandRestaurant, bottom, dx):
+        top_frame, bottom_frame = menu_endpoint_frames(main.device.image)
+        start, end = (top_frame, bottom_frame) if bottom else (bottom_frame, top_frame)
+        bouncing = end.copy()
+        bouncing[229:400, 583:1023] = end[208:379, 583:1023]
+        start, bouncing, end = [np.roll(frame, dx, axis=1) for frame in (start, bouncing, end)]
+        main.device.image = start
+        main._restaurant_offset_x = dx
+        arrivals = iter((bouncing, end))
+        visited = []
+
+        def loop(**kwargs):
+            for _ in range(4):
+                frame = start
+                if main.device.clicks:
+                    left, upper, right, lower = main.device.clicks[-1].button
+                    assert 1040 + dx <= left <= right <= 1043 + dx
+                    y1, y2 = (207, 217) if bottom else (397, 407)
+                    assert y1 <= upper <= lower <= y2
+                    frame = next(arrivals, end)
+                main.device.image = frame
+                visited.append(frame)
+                yield frame
+
+        main.loop = loop
+
+        move = main.swipe_top_to_bottom if bottom else main.swipe_bottom_to_top
+        assert move()
+        assert len(visited) == 3 and main.device.image is end
+        assert len(main.device.clicks) == 1
+        assert not main.device.drags
+
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_repeated_unaligned_cards_do_not_confirm_the_bottom_marker(self, main: IslandRestaurant):
+        _, bottom = menu_endpoint_frames(main.device.image)
+        bouncing = bottom.copy()
+        bouncing[229:400, 583:1023] = bottom[208:379, 583:1023]
+        main.device.image = bouncing
+        main.loop = lambda **kwargs: [bouncing, bouncing, bouncing]
+
+        assert not main.swipe_top_to_bottom()
+        assert not main.device.clicks
+        assert not main.device.drags
+
+    @image('island/restaurant/a6e35620', server='jp')
+    def test_loading_background_waits_for_a_ready_menu(self, main: IslandRestaurant):
+        ready = main.device.image
+        loading = np.zeros_like(ready)
+        main.device.image = loading
+        visited = []
+
+        def loop(**kwargs):
+            for frame in (loading, ready):
+                main.device.image = frame
+                visited.append(frame)
+                yield frame
+
+        main.loop = loop
+        assert main.swipe_bottom_to_top()
+        assert len(visited) == 2
+        assert main.device.image is ready
+        assert not main.device.clicks
+        assert not main.device.drags
+
     @image('island/restaurant/66ef9055', server='jp')
     def test_full_menu_without_event(self, main: IslandRestaurant):
         items = main.scan_item_grid(main.restaurant_grid)

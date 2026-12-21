@@ -29,8 +29,10 @@ class StorageHandler(GlobeOperation, ZoneManager):
             if self.is_in_storage():
                 break
 
-            if self.appear_then_click(STORAGE_ENTER, offset=(200, 5), interval=3):
-                continue
+            if self.is_in_map():
+                self.wait_os_map_buttons()
+                if self.appear_then_click(STORAGE_ENTER, offset=(200, 5), interval=3):
+                    continue
             # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
             if self.appear_then_click(AUTO_SEARCH_REWARD, offset=(50, 50), interval=3):
                 continue

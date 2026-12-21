@@ -2,15 +2,25 @@ import re
 from datetime import datetime
 
 from module.campaign.campaign_status import CampaignStatus
+from module.coalition.assets import *
 from module.config.config_updater import COALITIONS, EVENTS, GEMS_FARMINGS, HOSPITAL, MARITIME_ESCORTS, RAIDS
 from module.config.utils import DEFAULT_TIME
 from module.logger import logger
-from module.ui.assets import CAMPAIGN_MENU_NO_EVENT
-from module.ui.page import page_campaign_menu, page_coalition, page_event, page_sp
+from module.ui.assets import CAMPAIGN_MENU_GOTO_EVENT, CAMPAIGN_MENU_NO_EVENT
+from module.ui.page import page_campaign_menu, page_coalition, page_event, page_main, page_main_white, page_sp
 from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
 
 class CampaignEvent(CampaignStatus):
+    def get_capsule_event(self, folder):
+        if folder not in ('event_20261008_cn', 'event_20261203_cn'):
+            return None
+        from importlib import import_module
+        from module.event.capsule_rerun import CapsuleEvent
+
+        campaign_base = import_module(f'campaign.{folder}.campaign_base')
+        return CapsuleEvent(self.config, self.device, campaign_base.CAPSULE_RERUN_EVENTS)
+
     def _reset_gems_farming(self, tasks):
         """
         Reset GemsFarming to 2-4 when event is over
@@ -149,6 +159,8 @@ class CampaignEvent(CampaignStatus):
             return True
 
     def ui_goto_event(self):
+        if getattr(self.config, 'MAP_EVENT_USE_SP_ENTRANCE', False):
+            return self.ui_goto_sp()
         # Already in page_event, skip event_check.
         if self.ui_get_current_page() == page_event:
             if self.appear(WAR_ARCHIVES_CAMPAIGN_CHECK, offset=(20, 20)):
@@ -179,16 +191,58 @@ class CampaignEvent(CampaignStatus):
             return True
 
     def ui_goto_coalition(self):
-        # Already in page_event, skip event_check.
+        """
+        Enter page_coalition. The entrance differs between game versions:
+        - cn/en/jp: VERITAS is an event rerun, there is an entrance on page_main.
+        - tw: VERITAS is the ongoing event, enter from page_campaign_menu.
+
+        Pages:
+            in: Any page
+            out: page_coalition
+        """
         if self.ui_get_current_page() == page_coalition:
             logger.info('Already at page_coalition')
             return True
-        else:
+
+        # 2026.12.03 VERITAS coalition with rerun events
+        if self.config.SERVER == 'tw':
+            # the event entrance of page_campaign_menu leads to page_coalition
             self.ui_goto(page_campaign_menu)
             # Check event availability
-            if self.is_event_entrance_available():
-                self.ui_goto(page_coalition)
-                return True
+            if not self.is_event_entrance_available():
+                return False
+            logger.hr('UI goto coalition', level=2)
+            self.ui_click(
+                appear_button=lambda :self.ui_page_appear(page_campaign_menu),
+                click_button=CAMPAIGN_MENU_GOTO_EVENT,
+                check_button=page_coalition.check_button,
+                additional=self.ui_additional,
+                offset=(20, 20),
+            )
+        else:
+            # with event reruns, enter from the VERITAS entrance on page_main
+            self.ui_goto_main()
+            logger.hr('UI goto coalition', level=2)
+            if self.appear(page_main_white.check_button, offset=(30, 30)):
+                self.ui_click(
+                    appear_button=lambda: self.ui_page_appear(page_main),
+                    click_button=VERITAS_FROM_MAIN_WHITE,
+                    check_button=page_coalition.check_button,
+                    additional=self.ui_additional,
+                    offset=(20, 20),
+                )
+            else:
+                # expand search area of VERITAS_FROM_MAIN,
+                # VERITAS_FROM_MAIN moves if rerun event is not selected
+                self.ui_click(
+                    click_button=VERITAS_FROM_MAIN,
+                    check_button=page_coalition.check_button,
+                    additional=self.ui_additional,
+                    offset=(120, 20),
+                )
+
+        self.ui_current = page_coalition
+        return True
 
     def disable_raid_on_event(self):
         """

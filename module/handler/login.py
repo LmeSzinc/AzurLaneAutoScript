@@ -15,6 +15,7 @@ from module.map.assets import *
 from module.ui.assets import *
 from module.ui.page import page_campaign_menu
 from module.ui.ui import UI
+from module.ui_white.assets import RERUN_SELECT_CHECK
 
 
 class LoginHandler(UI):
@@ -70,7 +71,8 @@ class LoginHandler(UI):
                 continue
             if self.appear_then_click(LOGIN_ANNOUNCE_2, offset=(30, 30), interval=5):
                 continue
-            if self.appear(EVENT_LIST_CHECK, offset=(30, 30), interval=5):
+            if self.appear(EVENT_LIST_CHECK, offset=(30, 30), interval=5) \
+                    or self.appear(RERUN_SELECT_CHECK, offset=(30, 30), interval=5):
                 self.device.click(BACK_ARROW)
                 continue
             # Updates and maintenance
@@ -94,7 +96,7 @@ class LoginHandler(UI):
             if self.handle_urgent_commission():
                 continue
             # Popups appear at page_main
-            if self.ui_page_main_popups(get_ship=login_success):
+            if self.ui_page_main_popups():
                 return True
             # Always goto page_main
             if self.appear_then_click(GOTO_MAIN, offset=(30, 30), interval=5):

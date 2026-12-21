@@ -361,7 +361,7 @@ class GuildLogistics(GuildBase):
         # indicating player lacks inventory for that item
         for item, button in zip(items, EXCHANGE_GRIDS.buttons):
             area = area_offset((35, 64, 83, 83), button.area[0:2])
-            if self.image_color_count(area, color=(255, 93, 90), threshold=30, count=20):
+            if self.image_color_count(area, color=(255, 93, 90), threshold=50, count=20):
                 item.enough = False
             else:
                 item.enough = True

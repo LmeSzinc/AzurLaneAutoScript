@@ -7,7 +7,7 @@ import numpy as np
 import module.config.server as server
 from module.base.button import Button, ButtonGrid
 from module.config.utils import get_server_next_update
-from module.base.decorator import cached_property
+from module.base.decorator import cached_on_screenshot, cached_property
 from module.base.timer import Timer
 from module.base.utils import color_similarity_2d
 from module.island.assets import *
@@ -225,6 +225,10 @@ class IslandOrder(IslandUI):
         selection_corner = order_button.crop((-12, -12, 12, 6))
         return self.image_color_count(selection_corner, color=(255, 255, 255), threshold=10, count=80)
 
+    @cached_on_screenshot
+    def order_in_cooldown(self):
+        return self.appear(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20))
+
     def click_order(self, order_button, is_urgent=False):
         click_timer = Timer(1, count=3)
         for _ in self.loop(timeout=5, skip_first=False):
@@ -241,7 +245,7 @@ class IslandOrder(IslandUI):
             if self.appear(ISLAND_ORDER_REQUIREMENTS_CHECK, offset=(0, 20)):
                 logger.info('Clicked order button, requirements page appeared')
                 return True
-            if self.appear(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20)):
+            if self.order_in_cooldown:
                 logger.info('Clicked order button, cooldown speed up page appeared')
                 return True
         logger.warning(f'Failed to select order {order_button}')
@@ -252,6 +256,10 @@ class IslandOrder(IslandUI):
             submit_button = ISLAND_ORDER_ACCEPT_URGENT
         else:
             submit_button = ISLAND_ORDER_ACCEPT
+        # The panel can change while the requirements are being read.
+        self.device.screenshot()
+        if self.handle_order_cooldown():
+            return False
         confirm_timer = Timer(3, count=6).start()
         clicked = False
         for _ in self.loop(timeout=20):
@@ -290,15 +298,29 @@ class IslandOrder(IslandUI):
         time_ocr = Duration(ISLAND_ORDER_COOLDOWN_REMAIN_TIME, letter=(57, 59, 61), name='ORDER_COOLDOWN_REMAIN_TIME_OCR')
         return time_ocr
 
+    def handle_order_cooldown(self):
+        if not self.order_in_cooldown:
+            return False
+        logger.warning('Order is in cooldown, cannot submit')
+        remain_time = self.cooldown_time_ocr.ocr(self.device.image)
+        self.next_runtime.append(datetime.now() + remain_time)
+        return True
+
     def reject_order(self):
-        for _ in self.loop():
-            if self.appear_then_click(ISLAND_ORDER_REJECT, offset=(20, 20), interval=1):
+        clicked = False
+        for _ in self.loop(skip_first=False, timeout=20):
+            if self.handle_island_additional():
                 continue
-            if self.appear(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20)):
-                break
-        cooldown_remain_time = self.cooldown_time_ocr.ocr(self.device.image)
-        logger.info(f'Order cooldown remain time: {cooldown_remain_time}')
-        return cooldown_remain_time
+            if self.match_template_color(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20)):
+                remain_time = self.cooldown_time_ocr.ocr(self.device.image)
+                logger.info(f'Order cooldown remain time: {remain_time}')
+                return remain_time
+            # The cooldown speedup button covers the former reject button.
+            if not clicked and self.match_template_color(ISLAND_ORDER_REJECT, offset=(20, 20)):
+                self.device.click(ISLAND_ORDER_REJECT)
+                clicked = True
+        logger.warning('Order rejection unconfirmed, will check again in one minute')
+        return None
 
     next_runtime = []
     update_production_plan = False
@@ -322,11 +344,7 @@ class IslandOrder(IslandUI):
         self.handle_info_bar()
         if not self.click_order(order_button, is_urgent=is_urgent):
             return False
-        if self.appear(ISLAND_ORDER_COOLDOWN_SPEED_UP, offset=(20, 20)):
-            logger.warning('Order is in cooldown, cannot submit')
-            remain_time = self.cooldown_time_ocr.ocr(self.device.image)
-            next_runtime = datetime.now() + remain_time
-            self.next_runtime.append(next_runtime)
+        if self.handle_order_cooldown():
             return False
         requirements = self.scan_current_order_requirements()
         force = not is_urgent and not is_season and (
@@ -356,6 +374,9 @@ class IslandOrder(IslandUI):
                 return False
             else:
                 remain_time = self.reject_order()
+                if remain_time is None:
+                    self.next_runtime.append(datetime.now() + timedelta(minutes=1))
+                    return False
                 next_runtime = datetime.now() + remain_time
                 self.next_runtime.append(next_runtime)
                 return True

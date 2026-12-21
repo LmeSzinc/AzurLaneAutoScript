@@ -180,6 +180,8 @@ class ManualConfig:
     MOVABLE_NORMAL_ENEMY_TURN = (1,)
 
     POOR_MAP_DATA = False
+    # Screen pixels per tile (X, Y) at 1280x720. Older maps use grid fitting below.
+    MAP_SWIPE_DISTANCE = None
     # Convert map grid distance to swipe distance
     # Usually range from 1/0.62 to 1/0.61
     # Value may be different in different maps

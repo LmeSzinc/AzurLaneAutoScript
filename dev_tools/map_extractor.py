@@ -1,11 +1,6 @@
+import math
 import os
 import re
-
-from dev_tools.slpp import slpp
-from dev_tools.utils import LuaLoader
-from module.base.utils import location2node
-from module.logger import logger
-from module.map.utils import *
 
 """
 This an auto-tool to extract map files used in Alas.
@@ -339,8 +334,142 @@ DIC_SIREN_NAME_CHI_TO_ENG = {
     'haorenlichade_m_qianting': 'BonhommeRichard_SS',
 
     # Tempesta and the Corridor of Fog
-    'fengfan_lingti_boss02': 'TempestaGhostBoss02'
+    'fengfan_lingti_boss02': 'TempestaGhostBoss02',
+
+    # To You, My Hero
+    'kaiersheng_alter': 'KersaintAlter',
+    'mingyunnvshen_alter': 'FortuneAlter',
+    'fuxu_alter': 'FochAlter',
+    'dunkeerke_alter': 'DunkerqueAlter',
 }
+
+
+def chapter_geometry(theme, canvas_height):
+    """LevelGrid.initDrag geometry, before any input backend or ALAS grid fitting."""
+    # LuaLoader decodes positional Lua arrays as zero-based dictionaries.
+    if isinstance(theme, dict):
+        theme = [theme.get(i) for i in range(9)]
+    if not isinstance(theme, (list, tuple)) or len(theme) < 9 or not all(
+            type(v) in (int, float) and math.isfinite(v) for v in theme[1:9]):
+        raise ValueError('Invalid ChapterTheme geometry')
+    angle, fov, _, offset_y, width, height, gap_x, gap_y = theme[1:9]
+    if not (0 <= angle < 90 and 0 < fov < 180 and width + gap_x > 0 and height + gap_y > 0):
+        raise ValueError('Invalid ChapterTheme camera or pitch')
+    a = math.radians(angle)
+    distance = canvas_height / 2 / math.tan(math.radians(fov) / 2)
+    # LevelGrid.initDrag dots MapDefaultPos + offset with (0, -sin(a), -cos(a)).
+    # X shifts the drag bounds but drops out of the rate for an unclamped camera.
+    drag = 1 - ((1000 - offset_y) * math.sin(a) + 1000 * math.cos(a)) / distance
+    drag = min(1, max(0, drag))
+    if drag <= 0:
+        raise ValueError('ChapterTheme outside supported projection')
+    return a, distance, drag, width + gap_x, height + gap_y
+
+
+def tile_drag_pixels(theme, screen=(1280, 720), canvas=(1920, 1080)):
+    """Effective screen delta for one cell on each axis before edge clamping.
+
+    Supply the actual LevelMain rect as canvas for other aspect ratios.
+    """
+    if min(*screen, *canvas) <= 0:
+        raise ValueError('Screen and canvas dimensions must be positive')
+    a, _, drag, pitch_x, pitch_y = chapter_geometry(theme, canvas[1])
+    # AddDragFunc divides vertical movement by cos(angle). Invert that here.
+    return (pitch_x * screen[0] / canvas[0] / drag,
+            pitch_y * screen[1] / canvas[1] * math.cos(a) / drag)
+
+
+def projected_swipe_base(theme):
+    """Estimate View.load's grid spans in screen pixels with the fleet centered."""
+    angle, focal, _, pitch_x, pitch_y = chapter_geometry(theme, 1080)
+    # LevelGrid.cameraFocus centers the fleet on a plane at local Z = -1000.
+    depth = focal - 1000 / math.cos(angle)
+    if depth <= 0:
+        raise ValueError('ChapterTheme outside supported projection')
+
+    def project(x, y):
+        scale = focal / (depth - y * pitch_y * math.sin(angle)) * (720 / 1080)
+        return x * pitch_x * scale, y * pitch_y * math.cos(angle) * scale
+
+    # View.load samples around the top-left corner of the centered cell.
+    # Perspective gives the vertical segment a small horizontal component.
+    return (math.dist(project(-1, -0.5), project(0, -0.5)),
+            math.dist(project(-0.5, -1), project(-0.5, 0)))
+
+
+def swipe_config(theme):
+    """Export direct distances and per-control ratios for older clients."""
+    from module.config.config_manual import ManualConfig
+
+    x, y = tile_drag_pixels(theme)
+    lines = [f'    MAP_SWIPE_DISTANCE = ({x:.3f}, {y:.3f})']
+    try:
+        base_x, base_y = projected_swipe_base(theme)
+    except ValueError:
+        # A usable drag distance does not guarantee a visible projected grid.
+        return lines
+    # Use minitouch as the reference, as in campaign_swipe.get_multiplier.
+    # Scale the axes separately to preserve each chapter's projection.
+    ref_x, ref_y = ManualConfig.MAP_SWIPE_MULTIPLY_MINITOUCH
+    for key in ('MAP_SWIPE_MULTIPLY', 'MAP_SWIPE_MULTIPLY_MINITOUCH', 'MAP_SWIPE_MULTIPLY_MAATOUCH'):
+        mx, my = getattr(ManualConfig, key)
+        lines.append(f'    {key} = ({x / base_x * mx / ref_x:.3f}, {y / base_y * my / ref_y:.3f})')
+    return lines
+
+
+EXPEDITION_DATA_BY_MAP = {}
+CHAPTER_SETTING = {}
+
+
+CHAPTER_SWITCH_LAYOUTS = {
+    ('part1', 'part2', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219',
+    ('normal', 'advanced', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219',
+    ('normal', 'material', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219',
+    ('normal', 'sp'): 'MAP_CHAPTER_SWITCH_20241219_SP',
+    ('normal', 'sp', 'ex'): 'MAP_CHAPTER_SWITCH_20241219_SPEX',
+}
+
+
+def chapter_switch_config(map_data, maps):
+    """Reproduce the ordered sidebar of MapBuilderSPFull and MapBuilderSPSeriesFull."""
+    activity = map_data.get('on_activity')
+    if not activity or map_data.get('ui_type') not in (10, 12, 13, 14, 15):
+        return None
+
+    # Hard maps share a tab with their normal counterpart. Keep EX even when
+    # the chapter exporter skips it, since it changes the other buttons' positions.
+    prefix = 'levelscene_mapselect_'
+    tabs = []
+    for item in maps.values():
+        if item.get('on_activity') != activity or item.get('type') == 5:
+            continue
+        name = item.get('map_name') or ''
+        if not name.startswith(prefix):
+            return None
+        tabs.append(name[len(prefix):])
+    return CHAPTER_SWITCH_LAYOUTS.get(tuple(tabs))
+
+
+def stage_ui_config(chapter, map_data):
+    """Match the map builder and the difficulty group passed to LevelInfoSPView."""
+    ui_type = map_data.get('ui_type')
+    config = {}
+    switch = chapter_switch_config(map_data, EXPEDITION_DATA_BY_MAP)
+    if switch:
+        config[switch] = True
+
+    # SP, SPFull, AtelierYumia, EXSP and SPSeriesRecrew use these entrance markers.
+    if ui_type in (9, 10, 13, 14, 15):
+        config['STAGE_ENTRANCE'] = ['half', '20240725']
+
+    # Only MapBuilderSP, MapBuilderSPSeries and their subclasses pass chapterGroups.
+    # A normal map can also have groups (e.g. 1830001) but opens LevelInfoView.
+    if ui_type in (9, 10, 11, 12, 13, 14, 15):
+        for group in (map_data.get('chapterGroups') or {}).values():
+            if chapter['id'] in group.values():
+                config['MAP_HAS_MODE_SWITCH'] = len(group) > 1
+                break
+    return config
 
 
 class MapData:
@@ -358,22 +487,25 @@ class MapData:
     }
 
     def __init__(self, data, data_loop):
+        import numpy as np
+        from module.base.utils import location2node
+
         self.data = data
         self.data_loop = data_loop
         self.chapter_name = data['chapter_name'].replace('–', '-')
         self.name = data['name']
         self.profiles = data['profiles']
         self.map_id = data['id']
+        # Daily SP limits and stages that disappear after a single clear.
+        self.MAP_IS_ONE_TIME_STAGE = data.get('count') == 1 or (
+            CHAPTER_SETTING.get(self.map_id, {}).get('hide') == 1 and data.get('progress_boss') == 100
+        )
+        self.stage_ui = stage_ui_config(data, EXPEDITION_DATA_BY_MAP.get(data.get('map'), {}))
 
         try:
-            self.event_enemy_data = None
-            self.event_enemy_data_loop = None
-            if self.map_id in MAP_EVENT_LIST:
-                self.event_enemy_data = self.extract_event_enemy_data(MAP_EVENT_LIST[self.map_id]['event_list'])
-                if data_loop is not None:
-                    self.event_enemy_data_loop = self.extract_event_enemy_data(MAP_EVENT_LIST[self.map_id]['event_list_loop'])
-                else:
-                    self.event_enemy_data_loop = None
+            events = MAP_EVENT_LIST.get(self.map_id, {})
+            self.event_enemy_data = self.extract_event_enemy_data(data, events.get('event_list', {}))
+            self.event_enemy_data_loop = self.extract_event_enemy_data(data_loop, events.get('event_list_loop', {}))
 
             self.spawn_data = self.parse_spawn_data(data, self.event_enemy_data)
             if data_loop is not None:
@@ -390,7 +522,7 @@ class MapData:
             self.shape = tuple(np.max(list(self.map_data.keys()), axis=0))
             if self.data_loop is not None:
                 self.map_data_loop = self.parse_map_data(data_loop['grids'], self.event_enemy_data_loop)
-                if all([d1 == d2 for d1, d2 in zip(self.map_data.values(), self.map_data_loop.values())]):
+                if self.map_data == self.map_data_loop:
                     self.map_data_loop = None
             else:
                 self.map_data_loop = None
@@ -420,22 +552,35 @@ class MapData:
                     self.land_based.append([location2node((x, y)), land_based_rotation_dict[r]])
 
             # config
-            self.MAP_SIREN_TEMPLATE = []
+            siren_icons = []
+            self.MAP_SIREN_HAS_BOSS_ICON_SMALL = False
             self.MOVABLE_ENEMY_TURN = set()
-            # Aquilifers Ballade (event_20220728_cn) has different sirens in clear mode
-            sirens = list(data['ai_expedition_list'].values())
-            if data_loop is not None and data_loop['ai_expedition_list'] is not None:
-                sirens += list(data_loop['ai_expedition_list'].values())
-            for siren_id in sirens:
-                if siren_id == 1:
+            # Clear mode can spawn different sirens (e.g. Aquilifer's Ballade).
+            for chapter in (data, data_loop):
+                if chapter is None or not any(chapter['ai_refresh'].values()):
                     continue
-                exped_data = EXPECTATION_DATA.get(siren_id, {})
-                name = exped_data.get('icon', str(siren_id))
-                name = DIC_SIREN_NAME_CHI_TO_ENG.get(name, name)
-                if name not in self.MAP_SIREN_TEMPLATE:
-                    self.MAP_SIREN_TEMPLATE.append(name)
-                self.MOVABLE_ENEMY_TURN.add(int(exped_data.get('ai_mov', 2)))
-            self.MAP_HAS_MOVABLE_ENEMY = bool(len(self.MOVABLE_ENEMY_TURN))
+                for siren_id in (chapter['ai_expedition_list'] or {}).values():
+                    if siren_id == 1:
+                        continue
+                    exped_data = EXPECTATION_DATA.get(siren_id, {})
+                    turn = int(exped_data.get('ai_mov', 2))
+                    if turn > 0:
+                        self.MOVABLE_ENEMY_TURN.add(turn)
+                    # Only DynamicEggCellView draws enemy_elite. DynamicChampionCellView
+                    # uses a Spine model even for type 95 (e.g. Tempesta T6).
+                    if exped_data.get('type') == 95 and exped_data.get('icon_type') == 1:
+                        self.MAP_SIREN_HAS_BOSS_ICON_SMALL = True
+                        continue
+                    siren_icons.append(exped_data.get('icon', str(siren_id)))
+            self.fixed_sirens = self.fixed_event_sirens(self.event_enemy_data)
+            self.fixed_sirens_loop = self.fixed_event_sirens(self.event_enemy_data_loop) if data_loop else self.fixed_sirens
+            siren_icons.extend(self.fixed_sirens.values())
+            siren_icons.extend(self.fixed_sirens_loop.values())
+            self.MAP_SIREN_TEMPLATE = list(dict.fromkeys(
+                DIC_SIREN_NAME_CHI_TO_ENG.get(icon, icon) for icon in siren_icons
+            ))
+            self.MAP_HAS_SIREN = bool(self.MAP_SIREN_HAS_BOSS_ICON_SMALL or self.MAP_SIREN_TEMPLATE)
+            self.MAP_HAS_MOVABLE_ENEMY = bool(self.MOVABLE_ENEMY_TURN)
             self.MAP_HAS_MAP_STORY = len(data['story_refresh_boss']) > 0
             self.MAP_HAS_FLEET_STEP = bool(data['is_limit_move'])
             self.MAP_HAS_AMBUSH = bool(data['is_ambush']) or bool(data['is_air_attack'])
@@ -455,6 +600,8 @@ class MapData:
     __repr__ = __str__
 
     def parse_map_data(self, grids, event_enemy_data=None):
+        from module.base.utils import location2node
+
         map_data = {}
         offset_y = min([grid[0] for grid in grids.values()])
         offset_x = min([grid[1] for grid in grids.values()])
@@ -467,11 +614,9 @@ class MapData:
             if info == '??':
                 print(f'Unknown grid info. grid={location2node(loca)}, info={grid[3]}')
             map_data[loca] = info
-        if isinstance(event_enemy_data, list):
-            for wave in event_enemy_data:
-                for enemy in wave.values():
-                    loca = (enemy[1][1] - offset_x, enemy[1][0] - offset_y)
-                    map_data[loca] = 'ME'
+        for wave in event_enemy_data or []:
+            for location, siren in wave:
+                map_data[location] = 'MS' if siren else 'ME'
 
         return map_data
 
@@ -487,11 +632,11 @@ class MapData:
             if count:
                 spawn = spawn_data[index]
                 spawn['enemy'] = spawn.get('enemy', 0) + count
-        if isinstance(event_enemy_data, list):
-            for index, wave in enumerate(event_enemy_data):
-                if len(wave):
-                    spawn = spawn_data[index]
-                    spawn['enemy'] = spawn.get('enemy', 0) + len(wave)
+        for index, wave in enumerate(event_enemy_data or []):
+            for _, siren in wave:
+                key = 'siren' if siren else 'enemy'
+                spawn = spawn_data[index]
+                spawn[key] = spawn.get(key, 0) + 1
         if ''.join([str(item) for item in data['elite_refresh'].values()]) != '100':  # Some data is incorrect
             for index, count in data['elite_refresh'].items():
                 if count:
@@ -502,7 +647,8 @@ class MapData:
                 spawn = spawn_data[index]
                 spawn['siren'] = spawn.get('siren', 0) + count
         for index, count in data['box_refresh'].items():
-            if count:
+            # Hard mode loops can retain box spawns beyond the last battle.
+            if count and index < len(spawn_data):
                 spawn = spawn_data[index]
                 spawn['mystery'] = spawn.get('mystery', 0) + count
         try:
@@ -512,14 +658,35 @@ class MapData:
 
         return spawn_data
 
-    def extract_event_enemy_data(self, data):
-        extracted_data = []
-        for event_id in data.values():
+    @staticmethod
+    def extract_event_enemy_data(chapter, events):
+        """Return waves of (map position, fixed siren icon or None)."""
+        if not chapter or not events:
+            return []
+        grids = chapter['grids'].values()
+        top = min(grid[0] for grid in grids)
+        left = min(grid[1] for grid in grids)
+        waves = []
+        for event_id in events.values():
             event = MAP_EVENT_TEMPLATE[event_id]
             for effect in event['effect'].values():
-                if effect[0] == 'enemy':
-                    extracted_data.append(effect[1])
-        return extracted_data
+                if effect[0] != 'enemy':
+                    continue
+                wave = []
+                for enemy in effect[1].values():
+                    expedition = EXPECTATION_DATA.get(enemy[0], {})
+                    position = (enemy[1][1] - left, enemy[1][0] - top)
+                    # Preinstalled elites have known positions even with an empty ai_refresh.
+                    icon = None
+                    if not waves and event.get('preinstall') == 3 and expedition.get('type') == 98:
+                        icon = expedition.get('icon') or str(enemy[0])
+                    wave.append((position, icon))
+                waves.append(wave)
+        return waves
+
+    @staticmethod
+    def fixed_event_sirens(waves):
+        return {pos: icon for pos, icon in waves[0] if icon} if waves else {}
 
     def map_file_name(self):
         name = self.chapter_name.replace('-', '_').lower()
@@ -535,6 +702,10 @@ class MapData:
         Returns:
             list(str): Python code in map file.
         """
+        from module.base.utils import location2node
+        from module.logger import logger
+        from module.map.utils import camera_2d, camera_spawn_point, get_map_active_area
+
         if IS_WAR_ARCHIVES:
             base_import = 'from ..campaign_war_archives.campaign_base import CampaignBase'
         elif has_modified_campaign_base:
@@ -609,11 +780,16 @@ class MapData:
         else:
             lines.append('class Config:')
         lines.append('    # ===== Start of generated config =====')
-        if len(self.MAP_SIREN_TEMPLATE):
-            lines.append(f'    MAP_SIREN_TEMPLATE = {self.MAP_SIREN_TEMPLATE}')
-            lines.append(f'    MOVABLE_ENEMY_TURN = {tuple(self.MOVABLE_ENEMY_TURN)}')
-            lines.append(f'    MAP_HAS_SIREN = True')
-            lines.append(f'    MAP_HAS_MOVABLE_ENEMY = {self.MAP_HAS_MOVABLE_ENEMY}')
+        for key, value in self.stage_ui.items():
+            lines.append(f'    {key} = {value!r}')
+        # Later stages inherit Config from stage 1, including its detection settings.
+        lines.append(f'    MAP_IS_ONE_TIME_STAGE = {self.MAP_IS_ONE_TIME_STAGE}')
+        lines.append(f'    MAP_SIREN_TEMPLATE = {self.MAP_SIREN_TEMPLATE}')
+        lines.append(f'    MAP_SIREN_HAS_BOSS_ICON_SMALL = {self.MAP_SIREN_HAS_BOSS_ICON_SMALL}')
+        lines.append(f'    MAP_HAS_SIREN = {self.MAP_HAS_SIREN}')
+        lines.append(f'    MAP_HAS_MOVABLE_ENEMY = {self.MAP_HAS_MOVABLE_ENEMY}')
+        if self.MAP_HAS_MOVABLE_ENEMY:
+            lines.append(f'    MOVABLE_ENEMY_TURN = {tuple(sorted(self.MOVABLE_ENEMY_TURN))}')
         lines.append(f'    MAP_HAS_MAP_STORY = {self.MAP_HAS_MAP_STORY}')
         lines.append(f'    MAP_HAS_FLEET_STEP = {self.MAP_HAS_FLEET_STEP}')
         lines.append(f'    MAP_HAS_AMBUSH = {self.MAP_HAS_AMBUSH}')
@@ -625,6 +801,14 @@ class MapData:
         for n in range(1, 4):
             if self.__getattribute__(f'STAR_REQUIRE_{n}') != n:
                 lines.append(f'    STAR_REQUIRE_{n} = 0')
+        # Mask any inherited stage-1 distance when geometry is absent or invalid.
+        swipe = ['    MAP_SWIPE_DISTANCE = None']
+        if 'theme' in self.data:
+            try:
+                swipe = swipe_config(self.data['theme'])
+            except ValueError as exc:
+                logger.warning(f'{self.chapter_name} ({self.map_id}) skipped swipe estimation: {exc}')
+        lines.extend(swipe)
         lines.append('    # ===== End of generated config =====')
         lines.append('')
         lines.append('')
@@ -635,8 +819,20 @@ class MapData:
         lines.append('    MAP = MAP')
         lines.append(f'    ENEMY_FILTER = \'{ENEMY_FILTER}\'')
         lines.append('')
+        if self.fixed_sirens or self.fixed_sirens_loop:
+            lines.append('    def map_data_init(self, map_):')
+            lines.append('        super().map_data_init(map_)')
+            for pos in sorted(self.fixed_sirens.keys() | self.fixed_sirens_loop.keys()):
+                icon = self.fixed_sirens.get(pos) or self.fixed_sirens_loop[pos]
+                value = 'True'
+                if pos not in self.fixed_sirens:
+                    value = 'self.map_is_clear_mode'
+                elif pos not in self.fixed_sirens_loop:
+                    value = 'not self.map_is_clear_mode'
+                lines.append(f'        {location2node(pos)}.is_siren = {value}  # {icon}')
+            lines.append('')
         lines.append('    def battle_0(self):')
-        if len(self.MAP_SIREN_TEMPLATE):
+        if self.MAP_HAS_SIREN:
             lines.append('        if self.clear_siren():')
             lines.append('            return True')
         preserve = self.data["boss_refresh"] - 5 if battle >= 5 else 0
@@ -647,7 +843,7 @@ class MapData:
         lines.append('')
         if battle >= 6:
             lines.append('    def battle_5(self):')
-            if len(self.MAP_SIREN_TEMPLATE):
+            if self.MAP_HAS_SIREN:
                 lines.append('        if self.clear_siren():')
                 lines.append('            return True')
             preserve = 0
@@ -792,19 +988,24 @@ Arguments:
                      adapted for war_archives usage
 """
 FILE = '../AzurLaneLuaScripts'
-FOLDER = './campaign/event_20261022_cn'
-KEYWORD = '2027001'
+FOLDER = './campaign/event_20261216_cn'
+KEYWORD = '2080001'
 SELECT = True
 OVERWRITE = True
 IS_WAR_ARCHIVES = False
 ENEMY_FILTER = '1L > 1M > 1E > 1C > 2L > 2M > 2E > 2C > 3L > 3M > 3E > 3C'
 
-LOADER = LuaLoader(FILE, server='CN')
-DATA = LOADER.load('./sharecfgdata/chapter_template.lua')
-DATA_LOOP = LOADER.load('./sharecfgdata/chapter_template_loop.lua')
-MAP_EVENT_LIST = LOADER.load('./sharecfg/map_event_list.lua')
-MAP_EVENT_TEMPLATE = LOADER.load('./sharecfg/map_event_template.lua')
-EXPECTATION_DATA = LOADER.load('./sharecfgdata/expedition_data_template.lua')
+if __name__ == '__main__':
+    from dev_tools.utils import LuaLoader
 
-ct = ChapterTemplate()
-ct.extract(ct.get_chapter_by_name(KEYWORD, select=SELECT), folder=FOLDER)
+    LOADER = LuaLoader(FILE, server='CN')
+    DATA = LOADER.load('./sharecfgdata/chapter_template.lua')
+    DATA_LOOP = LOADER.load('./sharecfgdata/chapter_template_loop.lua')
+    CHAPTER_SETTING = LOADER.load('./sharecfg/chapter_setting.lua')
+    EXPEDITION_DATA_BY_MAP = LOADER.load('./sharecfg/expedition_data_by_map.lua')
+    MAP_EVENT_LIST = LOADER.load('./sharecfg/map_event_list.lua')
+    MAP_EVENT_TEMPLATE = LOADER.load('./sharecfg/map_event_template.lua')
+    EXPECTATION_DATA = LOADER.load('./sharecfgdata/expedition_data_template.lua')
+
+    ct = ChapterTemplate()
+    ct.extract(ct.get_chapter_by_name(KEYWORD, select=SELECT), folder=FOLDER)

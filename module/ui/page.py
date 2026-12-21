@@ -26,6 +26,11 @@ class Page:
 
         Args:
             destination (Page):
+
+        Returns:
+            bool: True if any page links to the destination, directly or indirectly.
+                  Pages without entrance links can only be reached by dedicated methods,
+                  such as `CampaignEvent.ui_goto_coalition()`.
         """
         cls.clear_connection()
 
@@ -43,6 +48,8 @@ class Page:
             if len(new) == len(visited):
                 break
             visited = new
+
+        return len(visited) > 1
 
     @classmethod
     def iter_pages(cls):
@@ -69,9 +76,6 @@ class Page:
 
     def __str__(self):
         return self.name
-
-    def is_island(self):
-        return self.name == 'page_island' or self.name.startswith('page_island_')
 
     def link(self, button, destination):
         self.links[destination] = button
@@ -168,10 +172,18 @@ page_campaign.link(button=CAMPAIGN_GOTO_EVENT, destination=page_sp)
 # page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
 # page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
 # VERITAS
+# page_coalition = Page(VERITAS_COALITION_CHECK)
+# page_coalition.link(button=VERITAS_GOTO_HOME, destination=page_main)
+# page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
+# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
+# VERITAS
+# The entrance of page_coalition differs between game versions, so only exit links are defined here.
+# Use `CampaignEvent.ui_goto_coalition()` in module/campaign/campaign_event.py to enter page_coalition:
+# - cn/en/jp: VERITAS is an event rerun, there is an entrance on page_main.
+# - tw: VERITAS is the ongoing event, enter from page_campaign_menu.
 page_coalition = Page(VERITAS_COALITION_CHECK)
 page_coalition.link(button=VERITAS_GOTO_HOME, destination=page_main)
 page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
-page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
 
 # Operation Siren
 page_os = Page(OS_CHECK)
