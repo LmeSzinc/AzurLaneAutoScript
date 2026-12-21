@@ -27,6 +27,7 @@ class ResearchQueue(ResearchUI):
         # POPUP_CONFIRM has just been clicked in research_project_start()
         self.popup_interval_clear()
         self.interval_clear([RESEARCH_QUEUE_ADD])
+        confirmed = False
         while 1:
             if skip_first_screenshot:
                 skip_first_screenshot = False
@@ -48,6 +49,12 @@ class ResearchQueue(ResearchUI):
 
             if self.handle_popup_confirm('RESEARCH_QUEUE'):
                 self.interval_reset(RESEARCH_QUEUE_ADD)
+                confirmed = True
+                continue
+            # Popup was already closing when it was clicked again, so the project behind it got opened
+            if confirmed and (self.appear(RESEARCH_START, offset=(20, 20))
+                              or self.appear(RESEARCH_UNAVAILABLE, offset=(20, 20))):
+                self.research_detail_quit()
                 continue
 
         self.ensure_research_center_stable()
