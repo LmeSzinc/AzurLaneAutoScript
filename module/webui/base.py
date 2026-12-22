@@ -1,3 +1,5 @@
+from typing import Any, Dict
+
 from pywebio.output import clear, put_html, put_scope, put_text, use_scope
 from pywebio.session import defer_call, info, run_js
 
@@ -13,11 +15,31 @@ class Base:
         self.is_mobile = info.user_agent.is_mobile
         # Task handler
         self.task_handler = WebIOTaskHandler()
+        # Record scopes to reduce redundant redraws and callback retention
+        self.scope: Dict[str, Any] = {}
         defer_call(self.stop)
 
     def stop(self) -> None:
         self.alive = False
         self.task_handler.stop()
+
+    def scope_clear(self) -> None:
+        self.scope = {}
+
+    def scope_add(self, key: str, value: Any) -> None:
+        self.scope[key] = value
+
+    def scope_expired(self, key: str, value: Any) -> bool:
+        try:
+            return self.scope[key] != value
+        except KeyError:
+            return True
+
+    def scope_expired_then_add(self, key: str, value: Any) -> bool:
+        if self.scope_expired(key, value):
+            self.scope_add(key, value)
+            return True
+        return False
 
 
 class Frame(Base):
@@ -33,6 +55,7 @@ class Frame(Base):
             name: button name(label) to be highlight
         """
         self.visible = True
+        self.scope_clear()
         self.task_handler.remove_pending_task()
         clear("menu")
         if expand_menu:
@@ -49,6 +72,7 @@ class Frame(Base):
             name: button name(label) to be highlight
         """
         self.visible = True
+        self.scope_clear()
         self.page = name
         self.task_handler.remove_pending_task()
         clear("content")
