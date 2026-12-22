@@ -64,6 +64,8 @@ class Config(ConfigBase):
     MAP_SWIPE_MULTIPLY_MAATOUCH = (1.059, 1.081)
     # ===== End of generated config =====
 
+    MAP_ENSURE_EDGE_INSIGHT_CORNER = ''
+
 
 class Campaign(CampaignBase):
     MAP = MAP

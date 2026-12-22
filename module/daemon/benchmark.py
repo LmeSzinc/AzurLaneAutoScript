@@ -5,6 +5,7 @@ import numpy as np
 from rich.table import Table
 from rich.text import Text
 
+from module.base.base import ModuleBase
 from module.base.utils import float2str as float2str_
 from module.base.utils import random_rectangle_point
 from module.campaign.campaign_ui import CampaignUI
@@ -20,7 +21,7 @@ def float2str(n, decimal=3):
         return float2str_(n, decimal=decimal) + 's'
 
 
-class Benchmark(DaemonBase, CampaignUI):
+class Benchmark(ModuleBase):
     TEST_TOTAL = 15
     TEST_BEST = int(TEST_TOTAL * 0.8)
 
@@ -173,6 +174,36 @@ class Benchmark(DaemonBase, CampaignUI):
 
         return fastest_screenshot, fastest_click
 
+    def run_simple_screenshot_benchmark(self):
+        """
+        Returns:
+            str: The fastest screenshot method on current device.
+        """
+        screenshot = ['ADB', 'ADB_nc', 'uiautomator2', 'aScreenCap', 'aScreenCap_nc', 'DroidCast', 'DroidCast_raw']
+
+        def remove(*args):
+            return [l for l in screenshot if l not in args]
+
+        sdk = self.device.sdk_ver
+        logger.info(f'sdk_ver: {sdk}')
+        if not (21 <= sdk <= 28):
+            screenshot = remove('aScreenCap', 'aScreenCap_nc')
+        if self.device.is_chinac_phone_cloud:
+            screenshot = remove('ADB_nc', 'aScreenCap_nc')
+        if self.device.nemu_ipc_available():
+            screenshot.append('nemu_ipc')
+        if self.device.ldopengl_available():
+            screenshot.append('ldopengl')
+        screenshot = tuple(screenshot)
+
+        self.TEST_TOTAL = 3
+        self.TEST_BEST = 1
+        method, _ = self.benchmark(screenshot, tuple())
+
+        return method
+
+
+class BenchmarkTool(Benchmark, DaemonBase, CampaignUI):
     def get_test_methods(self) -> t.Tuple[t.Tuple[str], t.Tuple[str]]:
         device = self.config.Benchmark_DeviceType
         # device == 'emulator'
@@ -223,38 +254,10 @@ class Benchmark(DaemonBase, CampaignUI):
         screenshot, click = self.get_test_methods()
         self.benchmark(screenshot, click)
 
-    def run_simple_screenshot_benchmark(self):
-        """
-        Returns:
-            str: The fastest screenshot method on current device.
-        """
-        screenshot = ['ADB', 'ADB_nc', 'uiautomator2', 'aScreenCap', 'aScreenCap_nc', 'DroidCast', 'DroidCast_raw']
-
-        def remove(*args):
-            return [l for l in screenshot if l not in args]
-
-        sdk = self.device.sdk_ver
-        logger.info(f'sdk_ver: {sdk}')
-        if not (21 <= sdk <= 28):
-            screenshot = remove('aScreenCap', 'aScreenCap_nc')
-        if self.device.is_chinac_phone_cloud:
-            screenshot = remove('ADB_nc', 'aScreenCap_nc')
-        if self.device.nemu_ipc_available():
-            screenshot.append('nemu_ipc')
-        if self.device.ldopengl_available():
-            screenshot.append('ldopengl')
-        screenshot = tuple(screenshot)
-
-        self.TEST_TOTAL = 3
-        self.TEST_BEST = 1
-        method, _ = self.benchmark(screenshot, tuple())
-
-        return method
-
 
 def run_benchmark(config):
     try:
-        Benchmark(config, task='Benchmark').run()
+        BenchmarkTool(config, task='Benchmark').run()
         return True
     except RequestHumanTakeover:
         logger.critical('Request human takeover')

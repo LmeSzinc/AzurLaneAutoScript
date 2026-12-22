@@ -20,6 +20,8 @@ STEPS = {
 
 
 class QuantityDevice:
+    stuck_detection = True
+
     def __init__(self, current, maximum, delay=0, stalled=False):
         self.quantity = current
         self.image = current

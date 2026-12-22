@@ -10,7 +10,7 @@ from dataclasses import dataclass
 # Will be used in Alas Easy Install, they shouldn't import any Alas modules.
 from module.device.platform.emulator_base import EmulatorBase, EmulatorInstanceBase, EmulatorManagerBase, \
     remove_duplicated_path
-from module.device.platform.utils import cached_property, iter_folder
+from module.device.platform.utils import cached_property, iter_entry, iter_folder
 
 
 @dataclass
@@ -553,18 +553,44 @@ class EmulatorManager(EmulatorManagerBase):
 
         # Uninstall registry
         for uninstall in EmulatorManager.iter_uninstall_registry():
-            # Find emulator executable from uninstaller
-            for file in iter_folder(abspath(os.path.dirname(uninstall)), ext='.exe'):
-                if Emulator.is_emulator(file) and os.path.exists(file):
+            folder = abspath(os.path.dirname(uninstall))
+            has_emulator_shell = False
+            has_shell = False
+            # One scandir for both the executables and the sub folders: a
+            # DirEntry caches the file type, and a folder that does not exist
+            # is simply not in the listing, so the detection costs no extra io
+            for entry in iter_entry(folder):
+                try:
+                    is_dir = entry.is_dir(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if is_dir:
+                    if entry.name == 'EmulatorShell':
+                        has_emulator_shell = True
+                    elif entry.name == 'shell':
+                        has_shell = True
+                    continue
+                if not entry.name.endswith('.exe'):
+                    continue
+                # Find emulator executable from uninstaller
+                file = entry.path.replace('\\\\', '/').replace('\\', '/')
+                if Emulator.is_emulator(file):
                     exe.add(file)
             # Find from parent directory
-            for file in iter_folder(abspath(os.path.join(os.path.dirname(uninstall), '../')), ext='.exe'):
+            for file in iter_folder(abspath(os.path.join(folder, '../')), ext='.exe'):
                 if Emulator.is_emulator(file) and os.path.exists(file):
                     exe.add(file)
-            # MuMu specific directory
-            for file in iter_folder(abspath(os.path.join(os.path.dirname(uninstall), 'EmulatorShell')), ext='.exe'):
-                if Emulator.is_emulator(file) and os.path.exists(file):
-                    exe.add(file)
+            # MuMu specific directory, scanned only when the folder was seen in
+            # the listing above
+            if has_emulator_shell:
+                for file in iter_folder(abspath(os.path.join(folder, 'EmulatorShell')), ext='.exe'):
+                    if Emulator.is_emulator(file) and os.path.exists(file):
+                        exe.add(file)
+            # MuMu12 keeps the player in the shell folder next to the uninstaller
+            if has_shell:
+                for file in iter_folder(abspath(os.path.join(folder, 'shell')), ext='.exe'):
+                    if Emulator.is_emulator(file) and os.path.exists(file):
+                        exe.add(file)
 
         # Running
         for file in EmulatorManager.iter_running_emulator():

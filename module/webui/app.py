@@ -588,8 +588,9 @@ class AlasGUI(Frame):
         self.alas_config.load()
         self.alas_config.get_next_task()
 
+        alive = self.alas.alive
         if len(self.alas_config.pending_task) >= 1:
-            if self.alas.alive:
+            if alive:
                 running = self.alas_config.pending_task[:1]
                 pending = self.alas_config.pending_task[1:]
             else:
@@ -615,27 +616,31 @@ class AlasGUI(Frame):
                     color="off",
                 )
 
-        clear("running_tasks")
-        clear("pending_tasks")
-        clear("waiting_tasks")
-        with use_scope("running_tasks"):
-            if running:
-                for task in running:
-                    put_task(task)
-            else:
-                put_text(t("Gui.Overview.NoTask")).style("--overview-notask-text--")
-        with use_scope("pending_tasks"):
-            if pending:
-                for task in pending:
-                    put_task(task)
-            else:
-                put_text(t("Gui.Overview.NoTask")).style("--overview-notask-text--")
-        with use_scope("waiting_tasks"):
-            if waiting:
-                for task in waiting:
-                    put_task(task)
-            else:
-                put_text(t("Gui.Overview.NoTask")).style("--overview-notask-text--")
+        if self.scope_expired_then_add(
+            "pending_task",
+            [alive, running, pending, waiting],
+        ):
+            clear("running_tasks")
+            clear("pending_tasks")
+            clear("waiting_tasks")
+            with use_scope("running_tasks"):
+                if running:
+                    for task in running:
+                        put_task(task)
+                else:
+                    put_text(t("Gui.Overview.NoTask")).style("--overview-notask-text--")
+            with use_scope("pending_tasks"):
+                if pending:
+                    for task in pending:
+                        put_task(task)
+                else:
+                    put_text(t("Gui.Overview.NoTask")).style("--overview-notask-text--")
+            with use_scope("waiting_tasks"):
+                if waiting:
+                    for task in waiting:
+                        put_task(task)
+                else:
+                    put_text(t("Gui.Overview.NoTask")).style("--overview-notask-text--")
 
     @use_scope("content", clear=True)
     def alas_daemon_overview(self, task: str) -> None:
