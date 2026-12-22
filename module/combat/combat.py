@@ -1,7 +1,6 @@
 import numpy as np
 
 from module.base.timer import Timer
-from module.base.utils import color_similar, get_color
 from module.combat.assets import *
 from module.combat.combat_auto import CombatAuto
 from module.combat.combat_manual import CombatManual
@@ -9,6 +8,7 @@ from module.combat.hp_balancer import HPBalancer
 from module.combat.level import Level
 from module.combat.submarine import SubmarineCall
 from module.combat_ui.assets import *
+from module.combat_ui.combat_ui import CombatUI
 from module.handler.auto_search import AutoSearchHandler
 from module.logger import logger
 from module.map.assets import MAP_OFFENSIVE
@@ -18,7 +18,7 @@ from module.template.assets import TEMPLATE_COMBAT_LOADING
 from module.ui.assets import BACK_ARROW, EXERCISE_CHECK, MUNITIONS_CHECK
 
 
-class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatManual, AutoSearchHandler):
+class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatManual, AutoSearchHandler, CombatUI):
     _automation_set_timer = Timer(1)
     battle_status_click_interval = 0
 
@@ -86,136 +86,15 @@ class Combat(Level, HPBalancer, Retirement, SubmarineCall, CombatAuto, CombatMan
             Button: PAUSE button that appears
         """
         self.device.stuck_record_add(PAUSE)
-        if self.config.SERVER in ['cn', 'en']:
-            if PAUSE.match_luma(self.device.image, offset=(10, 10)):
-                return PAUSE
-        else:
-            color = get_color(self.device.image, PAUSE.area)
-            if color_similar(color, PAUSE.color) or color_similar(color, (238, 244, 248)):
-                if np.max(self.image_crop(PAUSE_DOUBLE_CHECK, copy=False)) < 153:
-                    return PAUSE
-        if PAUSE_New.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_New
-        if PAUSE_Iridescent_Fantasy.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Iridescent_Fantasy
-        if PAUSE_Christmas.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Christmas
-        # PAUSE_New, PAUSE_Cyber, PAUSE_Neon look similar, check colors
-        if PAUSE_Neon.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Neon
-        if PAUSE_Cyber.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Cyber
-        if PAUSE_HolyLight.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_HolyLight
-        # PAUSE_Pharaoh has random animation, assets should avoid the area in the middle and use match_luma
-        if PAUSE_Pharaoh.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Pharaoh
-        # PAUSE_Star may get detected as PAUSE_Nurse, should before it
-        if PAUSE_Star.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Star
-        if PAUSE_Nurse.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_Nurse
-        # PAUSE_Devil is in red
-        if PAUSE_Devil.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Devil
-        # PAUSE_Seaside is in light blue
-        if PAUSE_Seaside.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Seaside
-        if PAUSE_Ninja.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Ninja
-        if PAUSE_ShadowPuppetry.match_luma(self.device.image, offset=(10, 10)):
-            return PAUSE_ShadowPuppetry
-        if PAUSE_MaidCafe.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_MaidCafe
-        if PAUSE_Ancient.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Ancient
-        if PAUSE_SpringInn.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_SpringInn
-        if PAUSE_ElvenVine.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_ElvenVine
-        if PAUSE_GildedReverie.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_GildedReverie
-        if PAUSE_AzureCore.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_AzureCore
-        if PAUSE_OldeRoyal.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_OldeRoyal
-        if PAUSE_YoRHa.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_YoRHa
-        if PAUSE_Ritual.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Ritual
-        if PAUSE_Bullet.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Bullet
-        if PAUSE_Angel.match_template_color(self.device.image, offset=(10, 10)):
-            return PAUSE_Angel
-        return False
+        return self.combat_get_pause()
 
     def handle_combat_quit(self, offset=(20, 20), interval=3):
         timer = self.get_interval_timer(QUIT, interval=interval)
         if not timer.reached():
             return False
-        if QUIT.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT)
-            timer.reset()
-            return True
-        if QUIT_New.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_New)
-            timer.reset()
-            return True
-        if QUIT_Iridescent_Fantasy.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Iridescent_Fantasy)
-            timer.reset()
-            return True
-        # Battle UI PAUSE_Neon uses QUIT_New
-        # Battle UI PAUSE_Cyber uses QUIT_New
-        # [TW] QUIT_New is in bold and PAUSE_Cyber is regular weight
-        if QUIT_Cyber.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Cyber)
-            timer.reset()
-            return True
-        if QUIT_Christmas.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Christmas)
-            timer.reset()
-            return True
-        # Battle UI PAUSE_HolyLight uses QUIT_New
-        if QUIT_Pharaoh.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Pharaoh)
-            timer.reset()
-            return True
-        if QUIT_Nurse.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Nurse)
-            timer.reset()
-            return True
-        # Battle UI PAUSE_Devil uses QUIT_New
-        if QUIT_Seaside.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Seaside)
-            timer.reset()
-            return True
-        if QUIT_Ninja.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Ninja)
-            timer.reset()
-            return True
-        if QUIT_MaidCafe.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_MaidCafe)
-            timer.reset()
-            return True
-        if QUIT_SpringInn.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_SpringInn)
-            timer.reset()
-            return True
-        if QUIT_GildedReverie.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_GildedReverie)
-            timer.reset()
-            return True
-        if QUIT_YoRHa.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_YoRHa)
-            timer.reset()
-            return True
-        if QUIT_Ritual.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Ritual)
-            timer.reset()
-            return True
-        if QUIT_Angel.match_luma(self.device.image, offset=offset):
-            self.device.click(QUIT_Angel)
+        button = self.combat_get_quit(offset=offset)
+        if button:
+            self.device.click(button)
             timer.reset()
             return True
         return False

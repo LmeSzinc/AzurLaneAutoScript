@@ -40,18 +40,33 @@ def iter_folder(folder, is_dir=False, ext=None):
     Yields:
         str: Absolute path of files
     """
-    for file in os.listdir(folder):
-        sub = os.path.join(folder, file)
-        if is_dir:
-            if os.path.isdir(sub):
-                yield sub.replace('\\\\', '/').replace('\\', '/')
-        elif ext is not None:
-            if not os.path.isdir(sub):
-                _, extension = os.path.splitext(file)
-                if extension == ext:
-                    yield os.path.join(folder, file).replace('\\\\', '/').replace('\\', '/')
-        else:
-            yield os.path.join(folder, file).replace('\\\\', '/').replace('\\', '/')
+    try:
+        entries = os.scandir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    # os.scandir() holds an OS level directory handle,
+    # close it even if the consumer stops iterating early
+    with entries:
+        for entry in entries:
+            if is_dir:
+                # Iter folders
+                try:
+                    if entry.is_dir():
+                        yield entry.path.replace('\\\\', '/').replace('\\', '/')
+                except FileNotFoundError:
+                    continue
+            elif ext is not None:
+                # Iter files with given extension (directory not included)
+                _, extension = os.path.splitext(entry.name)
+                if extension != ext:
+                    continue
+                try:
+                    if not entry.is_dir():
+                        yield entry.path.replace('\\\\', '/').replace('\\', '/')
+                except FileNotFoundError:
+                    continue
+            else:
+                yield entry.path.replace('\\\\', '/').replace('\\', '/')
 
 
 def poor_yaml_read(file):

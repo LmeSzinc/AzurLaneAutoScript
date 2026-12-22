@@ -70,7 +70,7 @@ class Homography:
             mask = ASSETS.ui_mask_os
         else:
             mask = ASSETS.ui_mask
-        image = cv2.warpPerspective(mask, self.homo_data, self.homo_size)
+        image = self.warp(mask)
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
         image = cv2.erode(image, kernel).astype('uint8')
         # Remove edges, perspective transform may produce aliasing
@@ -135,23 +135,51 @@ class Homography:
         dst_pts = src_pts[0] + area2corner((0, 0, *np.multiply(size, self.config.HOMO_TILE)))
         homo = cv2.getPerspectiveTransform(src_pts.astype(np.float32), dst_pts.astype(np.float32))
 
-        # Re-generate to align image to upper-left
-        area = area2corner(self.config.DETECTING_AREA) - self.config.DETECTING_AREA[:2]
+        self.set_matrix(homo, area_size(self.config.DETECTING_AREA), overflow)
+
+    def set_matrix(self, homo, image_size, overflow=True, align_origin=False):
+        """Align a calibrated homography to the full or inscribed output rectangle."""
+        area = area2corner((0, 0, *image_size))
         transformed = perspective_transform(area, data=homo)
         if overflow:
-            transformed -= np.min(transformed, axis=0)
-            size = np.ceil(np.max(transformed, axis=0)).astype(int)
+            origin = np.min(transformed, axis=0)
+            end = np.max(transformed, axis=0)
         else:
             x0, y0, x1, y1, x2, y2, x3, y3 = transformed.flatten()
-            inner = np.array((max(x0, x2), max(y0, y1), min(x1, x3), min(y2, y3)))
-            transformed -= inner[:2]
-            size = np.ceil(inner[2:] - inner[:2]).astype(int)
-        homo = cv2.getPerspectiveTransform(area.astype(np.float32), transformed.astype(np.float32))
+            origin = np.array((max(x0, x2), max(y0, y1)))
+            end = np.array((min(x1, x3), min(y2, y3)))
+        # Preserve the calibrated pixel grid when translating to the canvas.
+        if align_origin:
+            origin = np.floor(origin)
+        size = np.ceil(end - origin).astype(int)
+        # Translate in output coordinates without refitting the projected corners.
+        x, y = origin
+        translate = np.array([[1., 0., -x], [0., 1., -y], [0., 0., 1.]])
+        self.set_canvas(translate @ homo, tuple(size.tolist()))
 
+    def set_canvas(self, homo, size):
+        """Use a matrix already aligned to a fixed output canvas."""
         self.homo_data = homo
         self.homo_invt = cv2.invert(homo)[1]
-        self.homo_size = tuple(size.tolist())
+        self.homo_size = size
         self.homo_loaded = True
+
+    def warp(self, image, area=None):
+        """Rectify an image or a local (left, top, right, bottom) area.
+
+        Bounds are in rectified pixels, with an exclusive right and bottom.
+        Fractional origins preserve subpixel alignment of template searches.
+        """
+        if area is None:
+            return cv2.warpPerspective(image, self.homo_data, self.homo_size)
+
+        left, top = area[:2]
+        size = tuple(int(round(length)) for length in area_size(area))
+        if min(size) <= 0:
+            raise ValueError(f'Empty rectified area: {area}')
+        translate = np.array([[1., 0., left], [0., 1., top], [0., 0., 1.]])
+        inverse = self.homo_invt @ translate
+        return cv2.warpPerspective(image, inverse, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
 
     def detect(self, image):
         """
@@ -168,7 +196,7 @@ class Homography:
         image = rgb2gray(crop(image, self.config.DETECTING_AREA, copy=False))
 
         # Perspective transform
-        image_trans = cv2.warpPerspective(image, self.homo_data, self.homo_size)
+        image_trans = self.warp(image)
 
         # Edge detection
         image_edge = cv2.Canny(image_trans, *self.config.HOMO_CANNY_THRESHOLD)

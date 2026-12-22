@@ -134,7 +134,7 @@ class OpsiCrossMonth(OSMap):
             zones = self.zone_select(hazard_level=3) \
                 .delete(SelectedGrids([self.zone])) \
                 .delete(SelectedGrids(self.zones.select(is_port=True))) \
-                .sort_by_clock_degree(center=(1252, 1012), start=self.zone.location)
+                .sort_by_clock_degree(center=self.name_to_zone(154).location, start=self.zone.location)
             logger.hr(f'OS meowfficer farming, zone_id={zones[0].zone_id}', level=1)
             self.globe_goto(zones[0])
             self.fleet_set(self.config.OpsiFleet_Fleet)

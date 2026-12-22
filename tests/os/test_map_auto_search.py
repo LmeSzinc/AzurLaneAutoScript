@@ -15,7 +15,7 @@ def make_auto_search(monkeypatch, frames):
     clock = SimpleNamespace(now=1000.)
     monkeypatch.setattr(timer_module, 'time', lambda: clock.now)
     device = SimpleNamespace(
-        image=None, detect_record=set(), stuck_long_wait_list=[],
+        image=None, detect_record=set(), stuck_long_wait_list=[], stuck_detection=True,
         stuck_timer=Timer(60, count=60).start(),
         stuck_timer_long=Timer(180, count=180).start(),
         app_is_running=lambda: True,
