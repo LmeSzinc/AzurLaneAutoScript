@@ -8,10 +8,18 @@ import module.island_handler.recipe as recipe_module
 from module.island_handler.recipe import IslandRecipe
 
 
-def make_recipe(monkeypatch, amount=1, maximum=8, max_available=True):
+def make_recipe(monkeypatch, amount=1, maximum=8, max_available=True, max_delay=0):
     main = object.__new__(IslandRecipe)
-    state = SimpleNamespace(amount=amount, max_clicks=0, adjustments=[])
-    main.device = SimpleNamespace(image=object(), screenshot=lambda: None)
+    state = SimpleNamespace(amount=amount, max_clicks=0, adjustments=[], screenshots=0)
+
+    def screenshot():
+        state.screenshots += 1
+        assert state.screenshots < 20, 'Recipe amount selection did not terminate'
+        if state.screenshots > max_delay:
+            main.device.image = state.amount
+
+    main.device = SimpleNamespace(image=amount, screenshot=screenshot)
+    monkeypatch.setattr('module.base.timer.time', lambda: 100 + state.screenshots * 0.5)
 
     def click_max(button, **kwargs):
         assert button is recipe_module.ISLAND_RECIPE_AMOUNT_MAX
@@ -30,7 +38,7 @@ def make_recipe(monkeypatch, amount=1, maximum=8, max_available=True):
 
     main.appear_then_click = click_max
     main.device.multi_click = adjust
-    monkeypatch.setattr(recipe_module.ISLAND_RECIPE_AMOUNT_OCR, 'ocr', lambda image: state.amount)
+    monkeypatch.setattr(recipe_module.ISLAND_RECIPE_AMOUNT_OCR, 'ocr', lambda image: image)
     return main, state
 
 
@@ -54,6 +62,17 @@ def test_multiple_batches_still_adjust_down_from_max(monkeypatch):
     assert state.amount == 3
     assert state.max_clicks == 1
     assert state.adjustments == [(recipe_module.ISLAND_RECIPE_AMOUNT_MINUS, 5)]
+
+
+@pytest.mark.parametrize('maximum, expected', [(12, True), (8, False)])
+def test_max_waits_for_amount_when_the_selected_row_disappears(monkeypatch, maximum, expected):
+    main, state = make_recipe(monkeypatch, maximum=maximum, max_delay=2)
+    main.get_active_recipe_id = lambda: None
+
+    assert main.set_recipe_batch_count(12) is expected
+    assert main.device.image == maximum
+    assert state.max_clicks == 1
+    assert state.adjustments == []
 
 
 def test_unlimited_batches_still_select_max(monkeypatch):
