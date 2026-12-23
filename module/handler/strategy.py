@@ -3,7 +3,7 @@ from module.handler.assets import *
 from module.handler.info_handler import InfoHandler
 from module.logger import logger
 from module.template.assets import (TEMPLATE_FORMATION_1, TEMPLATE_FORMATION_2,
-                                    TEMPLATE_FORMATION_3)
+                                    TEMPLATE_FORMATION_3, TEMPLATE_FORMATION_FANTASQUE)
 from module.ui.switch import Switch
 
 # 2023.10.19, icons on one row increased from 2 to 3
@@ -11,6 +11,7 @@ FORMATION = Switch('Formation', offset=(100, 200))
 FORMATION.add_state('line_ahead', check_button=FORMATION_1)
 FORMATION.add_state('double_line', check_button=FORMATION_2)
 FORMATION.add_state('diamond', check_button=FORMATION_3)
+FORMATION.add_state('fantasque', check_button=FORMATION_FANTASQUE)
 
 SUBMARINE_HUNT = Switch('Submarine_hunt', offset=(200, 200))
 SUBMARINE_HUNT.add_state('on', check_button=SUBMARINE_HUNT_ON)
@@ -64,7 +65,7 @@ class StrategyHandler(InfoHandler):
     def strategy_set_execute(self, formation=None, sub_view=None, sub_hunt=None):
         """
         Args:
-            formation (str): 'line_ahead', 'double_line', 'diamond', or None for don't change
+            formation (str): 'line_ahead', 'double_line', 'diamond', 'fantasque', or None for don't change
             sub_view (bool):
             sub_hunt (bool):
 
@@ -74,7 +75,10 @@ class StrategyHandler(InfoHandler):
         logger.info(f'Strategy set: formation={formation}, submarine_view={sub_view}, submarine_hunt={sub_hunt}')
 
         if formation is not None:
-            FORMATION.set(formation, main=self)
+            if formation == 'fantasque':
+                self.device.click(FORMATION_FANTASQUE)
+            else:
+                FORMATION.set(formation, main=self)
         # Disable this until the icon bug of submarine zone is fixed
         # And don't enable MAP_HAS_DYNAMIC_RED_BORDER when using submarine
 
@@ -91,6 +95,16 @@ class StrategyHandler(InfoHandler):
                 SUBMARINE_HUNT.set('on' if sub_hunt else 'off', main=self)
             else:
                 logger.warning('Setting up submarine_hunt but no icon appears')
+
+    def strategy_verify(self, expected_formation, timeout=1.0):
+        actual = 'unknown'
+        for _ in self.loop(skip_first=False, timeout=timeout):
+            actual = self._strategy_get_from_map_buff()
+            if actual == expected_formation:
+                logger.info(f'Formation verified: {actual}')
+                return True
+        logger.warning(f'Formation verify failed: expected {expected_formation}, got {actual}')
+        return False
 
     def handle_strategy(self, index):
         """
@@ -115,6 +129,9 @@ class StrategyHandler(InfoHandler):
             sub_view=False,
             sub_hunt=bool(self.config.Submarine_Fleet) and self.config.Submarine_Mode in ['hunt_only', 'hunt_and_boss']
         )
+        if not self.strategy_verify(expected_formation):
+            self.strategy_close()
+            return False
         self.strategy_close()
         self.__setattr__(f'fleet_{index}_formation_fixed', True)
         return True
@@ -131,6 +148,8 @@ class StrategyHandler(InfoHandler):
             buff = 'line_ahead'
         elif TEMPLATE_FORMATION_3.match(image):
             buff = 'diamond'
+        elif TEMPLATE_FORMATION_FANTASQUE.match(image):
+            buff = 'fantasque'
         else:
             buff = 'unknown'
 
