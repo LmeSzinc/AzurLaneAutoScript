@@ -142,7 +142,7 @@ class TestMenuJP:
                 frame = start
                 if main.device.clicks:
                     left, upper, right, lower = main.device.clicks[-1].button
-                    assert 1040 + dx <= left <= right <= 1043 + dx
+                    assert left == right == 1042 + dx
                     y1, y2 = (207, 217) if bottom else (397, 407)
                     assert y1 <= upper <= lower <= y2
                     frame = next(arrivals, end)
