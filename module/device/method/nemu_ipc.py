@@ -210,10 +210,7 @@ def retry(func):
 class NemuIpcImpl:
     @staticmethod
     def _macos_dylib_candidates(nemu_folder: str = ''):
-        env_lib = os.environ.get('NEMU_IPC_LIB', '').strip()
         candidates = []
-        if env_lib:
-            candidates.append(os.path.abspath(os.path.expanduser(env_lib)))
         if nemu_folder:
             if nemu_folder.endswith('.dylib'):
                 candidates.append(os.path.abspath(os.path.expanduser(nemu_folder)))
