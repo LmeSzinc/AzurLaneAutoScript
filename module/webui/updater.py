@@ -2,7 +2,7 @@ import datetime
 import subprocess
 import threading
 import time
-from typing import Generator, List, Tuple
+from typing import Generator, List, Tuple, Union
 
 import requests
 from deploy.config import ExecutionError
@@ -44,10 +44,10 @@ class Updater(DeployConfig, GitManager, PipManager):
         ).stdout
         return log
 
-    def get_commit(self, revision="", n=1, short_sha1=False) -> Tuple:
+    def get_commit(self, revision="", n=1, short_sha1=False) -> Union[Tuple, List[Tuple]]:
         """
         Return:
-            (sha1, author, isotime, message,)
+            A (sha1, author, isotime, message) tuple for n=1, otherwise a list of rows.
         """
         ph = "h" if short_sha1 else "H"
 
@@ -56,7 +56,7 @@ class Updater(DeployConfig, GitManager, PipManager):
         )
 
         if not log:
-            return None, None, None, None
+            return (None, None, None, None) if n == 1 else []
 
         logs = log.split("\n")
         logs = list(map(lambda log: tuple(log.split("---")), logs))
