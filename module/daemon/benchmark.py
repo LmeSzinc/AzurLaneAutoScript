@@ -174,6 +174,12 @@ class Benchmark(ModuleBase):
 
         return fastest_screenshot, fastest_click
 
+    def _filter_droidcast(self, methods):
+        # Match Device.method_check's SDK range. Air still allows manual selection.
+        if not 23 <= self.device.sdk_ver <= 33 or self.device.is_bluestacks_air:
+            return [m for m in methods if m not in ('DroidCast', 'DroidCast_raw')]
+        return methods
+
     def run_simple_screenshot_benchmark(self):
         """
         Returns:
@@ -190,6 +196,7 @@ class Benchmark(ModuleBase):
             screenshot = remove('aScreenCap', 'aScreenCap_nc')
         if self.device.is_chinac_phone_cloud:
             screenshot = remove('ADB_nc', 'aScreenCap_nc')
+        screenshot = self._filter_droidcast(screenshot)
         if self.device.nemu_ipc_available():
             screenshot.append('nemu_ipc')
         if self.device.ldopengl_available():
@@ -225,16 +232,12 @@ class BenchmarkTool(Benchmark, DaemonBase, CampaignUI):
         if device == 'android_phone_vmos':
             screenshot = ['ADB', 'aScreenCap', 'DroidCast', 'DroidCast_raw']
             click = ['ADB', 'Hermit', 'MaaTouch']
-        # Droidcast on SDK 23 (Android 6.0) to SDK 32 (Android 12)
-        if not (23 <= sdk <= 32):
-            screenshot = remove('DroidCast', 'DroidCast_raw')
+        screenshot = self._filter_droidcast(screenshot)
 
         if self.device.nemu_ipc_available():
             screenshot.append('nemu_ipc')
         if self.device.ldopengl_available():
             screenshot.append('ldopengl')
-        if self.device.is_bluestacks_air:
-            screenshot = [l for l in screenshot if 'DroidCast' not in l]
 
         scene = self.config.Benchmark_TestScene
         if 'screenshot' not in scene:
