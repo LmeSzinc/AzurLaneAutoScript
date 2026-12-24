@@ -20,7 +20,7 @@ from module.os.camera import OSCamera
 from module.os.map_base import OSCampaignMap
 from module.os_ash.ash import OSAsh
 from module.os_combat.combat import Combat, ContinuousCombat, BATTLE_PREPARATION, SIREN_PREPARATION
-from module.os_handler.assets import AUTO_SEARCH_REWARD, CLICK_SAFE_AREA, IN_MAP, PORT_ENTER
+from module.os_handler.assets import AUTO_SEARCH_REWARD, IN_MAP, PORT_ENTER
 from module.os_shop.assets import PORT_SUPPLY_CHECK
 from module.ui.assets import BACK_ARROW
 
@@ -353,9 +353,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         if check_info_bar and self.handle_info_bar():
             return 'unreachable'
         if self.appear(PORT_SUPPLY_CHECK, offset=(20, 20)):
-            self.os_shop_buy(select_func=self.os_shop_get_item_to_buy_in_akashi)
-            self.ui_back(appear_button=PORT_SUPPLY_CHECK, check_button=self.is_in_map,
-                         skip_first_screenshot=True)
+            self.handle_akashi_supply_buy()
             return 'akashi'
 
         # The entry click can return False even when the dock is full.
@@ -432,175 +430,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 return stable_result
 
         raise GameStuckError(f'Manual move ended without confirming {wait_for}')
-
-    def wait_until_walk_stable(self, confirm_timer=None, skip_first_screenshot=False, walk_out_of_step=True, drop=None):
-        """
-        Wait until homo_loca stabled.
-        DETECTION_BACKEND must be 'homography'.
-
-        Args:
-            confirm_timer (Timer):
-            skip_first_screenshot (bool):
-            walk_out_of_step (bool): If catch walk_out_of_step error.
-                Default to True, use False in abyssal zones.
-            drop (DropImage):
-
-        Returns：
-            str: Things that fleet met on its way,
-                'event', 'search', 'akashi', 'combat',
-                or their combinations like 'event_akashi', 'event_combat',
-                or an empty string '' if nothing met.
-
-        Raises:
-            MapWalkError: If unable to goto such grid.
-        """
-        logger.hr('Wait until walk stable')
-        record = None
-        enemy_searching_appear = False
-        self.device.screenshot_interval_set(0.35)
-        if confirm_timer is None:
-            confirm_timer = Timer(0.8, count=2)
-        result = set()
-        # Record story history to clear click record
-        clicked_story = False
-        stuck_timer = Timer(20, count=5).start()
-        confirm_timer.reset()
-
-        def abyssal_expected_end():
-            # add handle_map_event() because OSCombat.combat_status() removes get_items
-            if self.handle_map_event(drop=drop):
-                return False
-            return self.is_in_map()
-
-        for _ in self.loop(skip_first=skip_first_screenshot):
-            # Map event
-            event = self.handle_map_event(drop=drop)
-            if event:
-                confirm_timer.reset()
-                stuck_timer.reset()
-                result.add('event')
-                if event == 'story_skip':
-                    clicked_story = True
-                elif event == 'map_get_items':
-                    # story_skip -> map_get_items means abyssal progress reward is received
-                    if clicked_story:
-                        logger.info('Got items from story')
-                        self.device.click_record_clear()
-                        clicked_story = False
-                else:
-                    # Handled other events, clear history
-                    clicked_story = False
-                continue
-            if self.handle_retirement():
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.handle_walk_out_of_step():
-                if walk_out_of_step:
-                    raise MapWalkError('walk_out_of_step')
-                else:
-                    continue
-            if self.handle_popup_confirm('WALK_UNTIL_STABLE'):
-                # Confirm to submit items, in siren scanning devices
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-
-            # Accident click
-            if self.is_in_globe():
-                self.os_globe_goto_map()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.is_in_storage():
-                self.storage_quit()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.is_in_os_mission():
-                self.os_mission_quit()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.handle_os_game_tips():
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.is_in_map_order():
-                self.order_quit()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-
-            # Combat
-            if self.combat_appear():
-                # Use ui_back() for testing, because there are too few abyssal loggers every month.
-                # self.ui_back(check_button=self.is_in_map)
-                self.combat(expected_end=abyssal_expected_end, fleet_index=self.fleet_show_index, save_get_items=drop)
-                confirm_timer.reset()
-                stuck_timer.reset()
-                result.add('event')
-                continue
-
-            # Akashi shop
-            if self.appear(PORT_SUPPLY_CHECK, offset=(20, 20)):
-                self.interval_clear(PORT_SUPPLY_CHECK)
-                self.handle_akashi_supply_buy(CLICK_SAFE_AREA)
-                confirm_timer.reset()
-                stuck_timer.reset()
-                result.add('akashi')
-                continue
-
-            # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
-            if self.appear_then_click(AUTO_SEARCH_REWARD, offset=(50, 50), interval=3):
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-
-            # Enemy searching
-            if not enemy_searching_appear and self.enemy_searching_appear():
-                enemy_searching_appear = True
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            else:
-                if enemy_searching_appear:
-                    self.handle_enemy_flashing()
-                    self.device.sleep(0.3)
-                    logger.info('Enemy searching appeared.')
-                    enemy_searching_appear = False
-                    confirm_timer.reset()
-                    stuck_timer.reset()
-                    result.add('search')
-                if self.is_in_map():
-                    self.enemy_searching_color_initial()
-
-            # Arrive
-            # Check colors, because screen goes black when something is unlocking.
-            # A direct use of IN_MAP, basically `self.is_in_map() and IN_MAP.match_template_color()`
-            if self.match_template_color(IN_MAP, offset=(200, 5)):
-                self.update_os()
-                current = self.view.backend.homo_loca
-                logger.attr('homo_loca', current)
-                # Max known distance is 4.48px, homo_loca between ( 56,  60) and ( 52,  58)
-                if record is None or (current is not None and np.linalg.norm(np.subtract(current, record)) < 5.5):
-                    if confirm_timer.reached():
-                        break
-                else:
-                    if stuck_timer.reached():
-                        logger.warning(f"homo_loca stuck at current view, try reset.")
-                        if self.fleet_reset_view():
-                            stuck_timer.reset()
-                    confirm_timer.reset()
-                record = current
-            else:
-                confirm_timer.reset()
-                stuck_timer.reset()
-
-        result = '_'.join(result)
-        logger.info(f'Walk stabled, result: {result}')
-        self.device.screenshot_interval_set()
-        return result
 
     def fleet_reset_view(self):
         """
