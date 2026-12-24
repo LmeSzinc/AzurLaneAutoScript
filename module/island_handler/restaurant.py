@@ -288,6 +288,7 @@ class IslandRestaurant(IslandDock):
         target = Button(area=(), color=(), button=(x, y - 1, x, y + 1), name=marker.name)
         offset = (dx - 20, 0, dx + 20, 0)
         interval = Timer(1)
+        attempts = 0
         for _ in self.loop(timeout=6):
             scrollable = self.restaurant_menu_scrollable()
             if not scrollable:
@@ -299,7 +300,16 @@ class IslandRestaurant(IslandDock):
                     return True
                 continue
             if interval.reached_and_reset():
-                self.device.click(target)
+                attempts += 1
+                if attempts == 2:
+                    # Swipe once only if the menu is still aligned at the original end.
+                    if not self._restaurant_menu_grid_aligned(not bottom, scrollable):
+                        continue
+                    top, bottom_row = (800 + dx, 235), (800 + dx, 375)
+                    start, end = (bottom_row, top) if bottom else (top, bottom_row)
+                    self.device.swipe(start, end, name=marker.name)
+                else:
+                    self.device.click(target)
         logger.warning('Failed to reach the restaurant menu end')
         return False
 
