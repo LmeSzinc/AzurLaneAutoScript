@@ -1,3 +1,7 @@
+import numpy as np
+
+from module.base.timer import Timer
+from module.base.utils import area_pad
 from module.combat.assets import GET_ITEMS_1
 from module.handler.assets import *
 from module.handler.info_handler import InfoHandler
@@ -6,8 +10,55 @@ from module.template.assets import (TEMPLATE_FORMATION_1, TEMPLATE_FORMATION_2,
                                     TEMPLATE_FORMATION_3, TEMPLATE_FORMATION_FANTASQUE)
 from module.ui.switch import Switch
 
+class FormationSwitch(Switch):
+    def get(self, main):
+        current = 'unknown'
+        for data in self.state_list:
+            button = data['check_button']
+            if main.appear(button, offset=data['offset']) and self._has_gold_frame(main, button):
+                current = data['state']
+        return current
+
+    def set(self, state, main):
+        logger.info(f'{self.name} set to {state}')
+        target = self.get_data(state)
+        click_timer = Timer(1, count=2)
+        missing_timer = Timer(2, count=4).start()
+        for _ in main.loop(timeout=10):
+            if self.get(main=main) == state:
+                return True
+            # Fantasque button is always visible if the fleet has it
+            if state == 'fantasque':
+                if main.appear(target['check_button'], offset=target['offset']):
+                    missing_timer.reset()
+                elif missing_timer.reached():
+                    logger.warning('Fleet has no fantasque formation')
+                    return False
+            if not click_timer.reached():
+                continue
+            # Fantasque has its own button, the other three share one
+            for data in self.state_list:
+                if (data['state'] == 'fantasque') != (state == 'fantasque'):
+                    continue
+                if main.appear(data['check_button'], offset=data['offset']):
+                    main.device.click(data['check_button'])
+                    click_timer.reset()
+                    break
+        logger.warning(f'Failed to set formation to {state}')
+        return False
+
+    @staticmethod
+    def _has_gold_frame(main, button, pad=9, band=6, count=300):
+        area = area_pad(button.button, pad=-pad)
+        image = main.image_crop(area, copy=False)
+        diff = np.abs(image[:, :, :3].astype(int) - (249, 222, 74))
+        gold = diff.max(axis=2) <= 30
+        gold[band:-band, band:-band] = False
+        total = int(gold.sum())
+        return total > count
+
 # 2023.10.19, icons on one row increased from 2 to 3
-FORMATION = Switch('Formation', offset=(100, 200))
+FORMATION = FormationSwitch('Formation', offset=(100, 200))
 FORMATION.add_state('line_ahead', check_button=FORMATION_1)
 FORMATION.add_state('double_line', check_button=FORMATION_2)
 FORMATION.add_state('diamond', check_button=FORMATION_3)
@@ -75,10 +126,7 @@ class StrategyHandler(InfoHandler):
         logger.info(f'Strategy set: formation={formation}, submarine_view={sub_view}, submarine_hunt={sub_hunt}')
 
         if formation is not None:
-            if formation == 'fantasque':
-                self.device.click(FORMATION_FANTASQUE)
-            else:
-                FORMATION.set(formation, main=self)
+            FORMATION.set(formation, main=self)
         # Disable this until the icon bug of submarine zone is fixed
         # And don't enable MAP_HAS_DYNAMIC_RED_BORDER when using submarine
 
