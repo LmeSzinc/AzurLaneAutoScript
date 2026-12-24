@@ -288,6 +288,7 @@ class IslandRestaurant(IslandDock):
         target = Button(area=(), color=(), button=(x, y - 1, x, y + 1), name=marker.name)
         offset = (dx - 20, 0, dx + 20, 0)
         interval = Timer(1)
+        tapped = False
         for _ in self.loop(timeout=6):
             scrollable = self.restaurant_menu_scrollable()
             if not scrollable:
@@ -299,7 +300,14 @@ class IslandRestaurant(IslandDock):
                     return True
                 continue
             if interval.reached_and_reset():
-                self.device.click(target)
+                if not tapped:
+                    self.device.click(target)
+                    tapped = True
+                else:
+                    # Some controls miss the 3 px track. Swipe inside the list,
+                    # then require the same endpoint and aligned cards as for a tap.
+                    start, end = (375, 235) if bottom else (235, 375)
+                    self.device.swipe((800 + dx, start), (800 + dx, end), name=marker.name)
         logger.warning('Failed to reach the restaurant menu end')
         return False
 
