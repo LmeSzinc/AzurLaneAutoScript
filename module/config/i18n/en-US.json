@@ -1416,7 +1416,7 @@
     },
     "UnlockSSRShip": {
       "name": "Unlock SSR Ship",
-      "help": ""
+      "help": "During the event, reserve PT for one copy of each SSR ship you haven't obtained. After the event, buy those copies before items in the filter.\nThe filter still applies to additional copies. The default \"All\" filter lists ShipSSR last."
     },
     "BuyURShip": {
       "name": "Buy X UR Ship(s)",
@@ -1433,7 +1433,7 @@
     },
     "CustomFilter": {
       "name": "Custom Filter",
-      "help": "To use your own filter, set \"Event Shop Filter\" to \"Custom\". All options have been defined at <https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_en>"
+      "help": "Set \"Event Shop Filter\" to \"Custom\" to use this filter.\nEventItem includes finished gear, gear skins, limited Meowfficers sold directly and Augment Modules. Use GearDesignPlan for gear blueprints and PR or DR for research blueprints of any series.\nIn older filters, EquipUR becomes EventItem and EquipSSR becomes EventItem > GearDesignPlan. Series-specific blueprints become PR or DR. Only the first occurrence of each group is kept.\n<https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_en>"
     }
   },
   "Commission": {
@@ -2206,7 +2206,8 @@
       "taihou": "Taihou",
       "aegir": "Ägir",
       "nakhimov": "Admiral Nakhimov",
-      "implacable": "Implacable"
+      "implacable": "Implacable",
+      "yorktown": "Yorktown"
     }
   },
   "Daily": {

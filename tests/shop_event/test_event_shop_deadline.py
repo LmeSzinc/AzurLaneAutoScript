@@ -1,4 +1,4 @@
-"""Tests for EventShopUI._get_event_deadline in module.shop_event.ui."""
+"""Tests for the event shop deadline and purchase phase."""
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -51,8 +51,14 @@ class TestExplicitYear:
     def test_custom_end_time(self, get_deadline):
         assert get_deadline(':2026.8.13~2026.9.314:59:59') == datetime(2026, 9, 3, 15, 0, 0)
 
-    def test_missing_time_assumes_end_of_day(self, get_deadline):
-        assert get_deadline(':2026.8.13~2026.9.3') == datetime(2026, 9, 4, 0, 0, 0)
+    @pytest.mark.parametrize('raw, expected', [
+        ('2026.6.5-2026.7.123:59:59.', datetime(2026, 7, 2)),
+        ('2026.6.5-2026.7.123:59:59..', datetime(2026, 7, 2)),
+        ('2026.6.52026.7.1.23:59:59.', datetime(2026, 7, 2)),
+        ('2025.2.13~2025.3.5.23:59:59', datetime(2025, 3, 6)),
+    ])
+    def test_tw_deadline_with_extra_dots(self, get_deadline, raw, expected):
+        assert get_deadline(raw) == expected
 
     def test_trailing_whitespace_after_time(self, get_deadline):
         assert get_deadline(':2026.8.13~2026.9.323:59:59 ') == datetime(2026, 9, 4, 0, 0, 0)
@@ -82,10 +88,6 @@ class TestGuessedYear:
     def test_year_rollover_picks_previous_year(self, get_deadline):
         result = get_deadline(':12.1-1.523:59:59', now=datetime(2027, 1, 10))
         assert result == datetime(2027, 1, 6, 0, 0, 0)
-
-    def test_missing_time_without_year(self, get_deadline):
-        result = get_deadline(':10.8-10.22', now=datetime(2026, 10, 15))
-        assert result == datetime(2026, 10, 23, 0, 0, 0)
 
     def test_closest_is_far_falls_back_to_current_year(self, get_deadline):
         """Closest candidate is 2025-09-30 (152 days away), violates 90 days, use 2026."""
@@ -123,7 +125,45 @@ class TestUnreadable:
         'garbage',
         ':2026.9.3',  # only one date
         ':2026.9.323:59:59',  # only one date with time
+        ':2026.8.13~2026.9.3',
+        ':10.8-10.22',
+        ':10.8-10.2214:59',
         '12345',
     ])
     def test_returns_none(self, get_deadline, raw):
         assert get_deadline(raw) is None
+
+
+class TestEventEnded:
+    def test_missing_time_retries_with_a_new_screenshot(self, monkeypatch):
+        monkeypatch.setattr(ui_module, 'server_time_offset', lambda: timedelta(0))
+        monkeypatch.setattr(ui_module, 'datetime', FrozenDatetime)
+        monkeypatch.setattr(FrozenDatetime, 'frozen_now', datetime(2026, 10, 16))
+        readings = Mock(side_effect=[':10.8-10.22', ':10.8-10.2214:59:59'])
+        monkeypatch.setattr(ui_module.OCR_EVENT_SHOP_DEADLINE, 'ocr', readings)
+        ui = object.__new__(EventShopUI)
+        ui.config = SimpleNamespace(EVENT_SHOP_IGNORE_DEADLINE=False)
+        ui.device = Mock()
+
+        assert ui.is_event_ended is True
+        ui.device.screenshot.assert_called_once_with()
+
+    @pytest.mark.parametrize('raw, server_now, ended', [
+        (':2026.12.16~2027.1.1323:59:59', datetime(2027, 1, 7, 23, 59, 59), False),
+        (':2026.12.16~2027.1.1323:59:59', datetime(2027, 1, 8), True),
+        (':10.8-10.2214:59:59', datetime(2026, 10, 15, 23, 59, 59), False),
+        (':10.8-10.2214:59:59', datetime(2026, 10, 16), True),
+        ('', datetime(2026, 10, 16), False),
+    ])
+    def test_event_ends_at_server_midnight_after_entry_closes(self, monkeypatch, raw, server_now, ended):
+        offset = timedelta(hours=16)
+        monkeypatch.setattr(ui_module, 'server_time_offset', lambda: offset)
+        monkeypatch.setattr(ui_module, 'datetime', FrozenDatetime)
+        monkeypatch.setattr(FrozenDatetime, 'frozen_now', server_now + offset)
+        monkeypatch.setattr(ui_module.OCR_EVENT_SHOP_DEADLINE, 'ocr', lambda image: raw)
+        ui = object.__new__(EventShopUI)
+        ui.config = SimpleNamespace(EVENT_SHOP_IGNORE_DEADLINE=False)
+        ui.device = SimpleNamespace(image=IMAGE)
+        ui.loop = Mock(return_value=[IMAGE])
+
+        assert ui.is_event_ended is ended

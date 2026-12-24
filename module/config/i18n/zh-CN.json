@@ -1416,7 +1416,7 @@
     },
     "UnlockSSRShip": {
       "name": "解锁SSR舰船",
-      "help": ""
+      "help": "活动期间为每种未获得的SSR舰船预留PT，活动结束后优先各买一艘。\n解锁后仍可按过滤器继续购买同名舰船。默认的“全部”过滤器将 ShipSSR 排在最后。"
     },
     "BuyURShip": {
       "name": "购买X只UR舰船",
@@ -1433,7 +1433,7 @@
     },
     "CustomFilter": {
       "name": "自定义过滤器",
-      "help": "使用自定义过滤器需将“活动商店过滤器”设置为“自定义”，并阅读 https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_cn"
+      "help": "将“活动商店过滤器”设为“自定义”后生效。\nEventItem 包括成品装备、装备外观、直兑限定指挥喵和特殊兵装。装备设计图使用 GearDesignPlan。科研蓝图按 PR 和 DR 筛选，不区分期数。\n旧过滤器中的 EquipUR 会替换为 EventItem，EquipSSR 会替换为 EventItem > GearDesignPlan。带期数的科研蓝图会合并为 PR 或 DR。重复项保留首次出现的位置。\nhttps://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_cn"
     }
   },
   "Commission": {
@@ -2206,7 +2206,8 @@
       "taihou": "大凤（鹩）",
       "aegir": "埃吉尔（埃格妮丝）",
       "nakhimov": "纳希莫夫海军上将",
-      "implacable": "怨仇"
+      "implacable": "怨仇",
+      "yorktown": "约克城"
     }
   },
   "Daily": {

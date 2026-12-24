@@ -1,3 +1,5 @@
+from itertools import groupby
+
 import cv2
 
 from module.base.button import ButtonGrid
@@ -12,11 +14,13 @@ from module.shop.assets import AMOUNT_PLUS, AMOUNT_MINUS, AMOUNT_MAX, SHOP_BUY_C
 from module.shop.clerk import OCR_SHOP_AMOUNT
 from module.shop_event.assets import *
 from module.shop_event.item import ITEM_SHAPE, EventShopItemGrid, DELTA_PRICE_BACKGROUND, DELTA_ITEM, \
-    PRICE_BACKGROUND_COLOR, PRICE_THRESHOLD
-from module.shop_event.ui import EventShopUI, EVENT_SHOP_SCROLL
+    PRICE_BACKGROUND_COLOR, PRICE_BACKGROUND_SIMILARITY
+from module.shop_event.ui import EVENT_SHOP_CATCHUP_SCROLL, EventShopUI
 from module.ui_white.assets import BACK_ARROW_WHITE
 
 DETECT_AREA = (221, 194, 1049, 632)
+SHOP_COLUMNS = 5
+SHOP_COLUMN_SPACING = 169
 
 
 class ItemNotFoundError(Exception):
@@ -24,12 +28,11 @@ class ItemNotFoundError(Exception):
 
 
 class EventShopClerk(EventShopUI):
-    pt_image = None
-    urpt_image = None
+    shop_template_folder = './assets/shop/event'
 
-    def _get_event_shop_grid(self):
-        # PRICE_THRESHOLD is a color similarity, color_mask takes a color tolerance
-        mask = color_mask(self.device.image, PRICE_BACKGROUND_COLOR, threshold=255 - PRICE_THRESHOLD)
+    @property
+    def shop_grid(self):
+        mask = color_mask(self.device.image, PRICE_BACKGROUND_COLOR, threshold=255 - PRICE_BACKGROUND_SIMILARITY)
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=8)
         mask = crop(mask,
@@ -50,164 +53,175 @@ class EventShopClerk(EventShopUI):
             y = 1 + DETECT_AREA[1]  # Start position is 1 pixel lower than detect area
             delta_y = 215
 
-        shop_grid = ButtonGrid(
+        return ButtonGrid(
             origin=(DETECT_AREA[0] + DELTA_ITEM[0], y + DELTA_ITEM[1]),
-            delta=(169, delta_y),
+            delta=(SHOP_COLUMN_SPACING, delta_y),
             button_shape=ITEM_SHAPE,
-            grid_shape=(5, row),
+            grid_shape=(SHOP_COLUMNS, row),
             name="EVENT_SHOP_GRID",
         )
-        return shop_grid
 
     @cached_property
-    def event_shop_items(self):
-        event_shop_items = EventShopItemGrid(grids=None, templates={})
-        event_shop_items.load_template_folder('./assets/shop/event')
-        return event_shop_items
+    def shop_event_items(self):
+        shop_event_items = EventShopItemGrid(grids=None, templates={})
+        shop_event_items.load_template_folder(self.shop_template_folder)
+        return shop_event_items
 
-    def event_shop_get_items(self, scroll_pos=None):
+    def shop_get_items(self, y=None, column=None):
+        """Read a full page or only the target slot at checkout."""
         self.ensure_no_info_bar()
+        shop_items = self.shop_event_items
         for attempt in range(3):
-            self.event_shop_items.grids = self._get_event_shop_grid()
-            if self.config.SHOP_EXTRACT_TEMPLATE:
-                self.event_shop_items.extract_template(self.device.image, './assets/shop/event')
-            self.event_shop_items.predict(self.device.image, name=True, amount=True, cost=False,
-                                          price=True, tag=True, counter=True, scroll_pos=scroll_pos)
-            shop_items = self.event_shop_items.items
-            # Invalid OCR uses 0/0; a valid sold-out counter is 0/N.
-            invalid = [item for item in shop_items if item.count == 0 and item.total_count == 0]
-            if not invalid:
-                break
-            if attempt >= 2:
-                message = f'Invalid event shop counter after {attempt + 1} scans: {[str(item) for item in invalid]}'
-                logger.error(message)
-                raise ItemNotFoundError(message)
-            logger.warning(f'Invalid event shop counter, retrying: {[str(item) for item in invalid]}')
-            self.device.screenshot()
+            grid = self.shop_grid
+            shop_items.grids = grid
+            button = None
+            if y is not None:
+                buttons = grid.buttons[column::SHOP_COLUMNS]
+                button = min(buttons, key=lambda b: abs(b.area[1] - y), default=None)
+                if not button or abs(button.area[1] - y) >= 100:
+                    raise ItemNotFoundError(f'Cannot locate event shop row at y={y}')
+            elif self.config.SHOP_EXTRACT_TEMPLATE:
+                shop_items.extract_template(self.device.image, self.shop_template_folder)
 
-        if len(shop_items):
-            min_row = self.event_shop_items.grids[0, 0].area[1]
-            row = [str(item) for item in shop_items if item.button[1] == min_row]
-            logger.info(f'Shop row 1: {row}')
-            row = [str(item) for item in shop_items if item.button[1] != min_row]
-            logger.info(f'Shop row 2: {row}')
-            return shop_items
-        else:
-            logger.info('No shop items found')
-            return []
+            items = shop_items.predict(self.device.image, has_urpt=self.event_shop_has_urpt, button=button)
+            # The cached grid only needs its templates between scans.
+            shop_items.items = []
+            if items and all(item.total_count and item.price for item in items):
+                return items
+            if attempt < 2:
+                logger.warning('Unreadable event shop price or counter, retrying')
+                self.device.screenshot()
+        raise ItemNotFoundError('Failed to read event shop items')
+
+    @staticmethod
+    def _same_row(previous, row):
+        if len(previous) != len(row):
+            return False
+        for left, right in zip(previous, row):
+            if (left.price, left.count, left.total_count) != (right.price, right.count, right.total_count):
+                return False
+            # Sold-out and locked overlays can change while scrolling.
+            if left.is_locked_meta != right.is_locked_meta:
+                return False
+            if left.count and not left.is_locked_meta and not left.same_icon(right):
+                return False
+        return True
+
+    def shop_scan_pages(self):
+        self.device.click_record_clear()
+        logger.hr('Event Shop Scan', level=2)
+        scroll = self.event_shop_scroll
+        scroll.set_top(main=self)
+        pos = 0.
+        while 1:
+            items = self.shop_get_items()
+            price_y = items[-1].button[1] - DELTA_ITEM[1] + DELTA_PRICE_BACKGROUND[1]
+            yield pos, items
+            if not 0 < scroll.length < scroll.total or pos >= 1 - scroll.edge_threshold:
+                logger.info('Event shop reached bottom')
+                return
+
+            distance = price_y - DETECT_AREA[1] - TEMPLATE_COST_PRICE_BACKGROUND.image.shape[0]
+            scroll.next_page(main=self, page=distance / (DETECT_AREA[3] - DETECT_AREA[1]))
+            current = float(scroll.cal_position(main=self))
+            if current <= pos:
+                raise ItemNotFoundError('Event shop scroll did not advance')
+            pos = current
 
     def scan_all(self):
-        items = []
-        self.device.click_record_clear()
+        """
+        Returns:
+            list[tuple]: Each section holds (goods, rows). Each row is (scroll position, screen y).
+        """
+        catchup = self.event_shop_scroll is EVENT_SHOP_CATCHUP_SCROLL
+        sections = []
+        previous = []
+        for position, items in self.shop_scan_pages():
+            page_rows = groupby(items, key=lambda item: item.button[1])
+            for y, group in page_rows:
+                row = list(group)
+                if row[0] is items[0] and self._same_row(previous, row):
+                    continue
+                # The catch-up offers occupy the first row above the regular section.
+                if not sections or (catchup and len(sections) == 1):
+                    sections.append(([], []))
+                goods, rows = sections[-1]
+                last_x = DETECT_AREA[0] + DELTA_ITEM[0] + (len(row) - 1) * SHOP_COLUMN_SPACING
+                if row[-1].button[0] != last_x or len(goods) % SHOP_COLUMNS:
+                    raise ItemNotFoundError('Missing slot in event shop row')
+                rows.append((position, y))
+                goods.extend(row)
+                logger.info(f'Shop row {position:.3f} y={y}: {[str(item) for item in row]}')
+                previous = row
+            for item in items:
+                item.release_scan()
+        return sections
 
-        logger.hr('Event Shop Scan', level=2)
-        EVENT_SHOP_SCROLL.set_top(main=self)
-        while 1:
-            new_items = self.event_shop_get_items(scroll_pos=EVENT_SHOP_SCROLL.cal_position(main=self))
-            if len(items):
-                old_last_row = [item for item in items if item.button[1] == items[-1].button[1]]
-                new_first_row = [item for item in new_items if item.button[1] == new_items[0].button[1]]
-                new_second_row = [item for item in new_items if item.button[1] != new_items[0].button[1]]
-                if len(old_last_row) == len(new_first_row) and all(
-                        old.name == new.name for old, new in zip(old_last_row, new_first_row)):
-                    logger.info('Ignore duplicated items')
-                    items += new_second_row
-                else:
-                    items += new_items
-            else:
-                items += new_items
-            if EVENT_SHOP_SCROLL.at_bottom(main=self):
-                logger.info('Event shop reach bottom')
-                break
-            else:
-                EVENT_SHOP_SCROLL.next_page(main=self, page=0.66)
-                continue
-        return items
+    def shop_buy_execute(self, item, row, column):
+        position, y = row
+        self.event_shop_scroll.set(position, main=self)
+        actual = self.shop_get_items(y, column)[0]
+        if not item.matches(actual):
+            raise ItemNotFoundError(f'Expected {item} at {row}, column {column}, got {actual}')
+        self.shop_buy_confirm(actual, amount=item.buy_amount)
 
-    def event_shop_buy_item(self, item_to_buy, amount=None):
-        scroll_pos = item_to_buy.scroll_pos
-        EVENT_SHOP_SCROLL.set(scroll_pos, main=self)
-        items = self.event_shop_get_items()
-        items = [item for item in items if item.name == item_to_buy.name
-                 and item.count == item_to_buy.count and item.price == item_to_buy.price]
-        if len(items) == 0:
-            logger.error(f'Item {item_to_buy} not found at scroll position {scroll_pos}')
-            logger.warning(f'Will try to rerun the task.')
-            raise ItemNotFoundError(f'Item {item_to_buy} not found at scroll position {scroll_pos}')
-        elif len(items) > 1:
-            logger.warning(f'Multiple items found for {item_to_buy} at scroll position {scroll_pos}, '
-                           f'buying the first one')
-        item = items[0]
-        # For ship items, while it may have multiple stock, can only buy one at a time.
-        if getattr(item, 'is_ship', False):
-            buy_times = item.count if amount is None else min(amount, item.count)
-            for _ in range(buy_times):
-                self.event_shop_buy_item_execute(item, amount=1)
-        else:
-            self.event_shop_buy_item_execute(item, amount=amount)
-
-    def event_shop_buy_item_execute(self, item, amount):
-        self.event_shop_handle_obstruct()
+    def shop_buy_confirm(self, item, amount):
+        timer = Timer(1, count=2)
+        if self.shop_obstruct_handle():
+            timer.start()
         executed = False
         amount_handled = False
-        timer = Timer(2, count=4).start()
         for _ in self.loop():
             if self.appear(AMOUNT_MAX, offset=(20, 20)):
-                if not amount_handled:
+                button = SHOP_BUY_CONFIRM_AMOUNT
+            elif self.appear(SHOP_BUY_CONFIRM, offset=(20, 40)):
+                button = SHOP_BUY_CONFIRM
+            elif self.appear(SHOP_EVENT_BUY_CONFIRM, offset=(20, 40)):
+                button = SHOP_EVENT_BUY_CONFIRM
+            else:
+                button = None
+
+            if button:
+                # The EN purchase dialog also matches the generic confirmation popup.
+                if executed:
+                    continue
+                if button == SHOP_BUY_CONFIRM_AMOUNT and not amount_handled:
                     self.device.click(AMOUNT_MAX)
                     if amount is not None:
                         self.ui_ensure_index(amount, letter=OCR_SHOP_AMOUNT, prev_button=AMOUNT_MINUS,
-                                             next_button=AMOUNT_PLUS,
-                                             skip_first_screenshot=False)
+                                             next_button=AMOUNT_PLUS, skip_first_screenshot=False)
                     amount_handled = True
-                    timer.reset()
-                    continue
                 else:
-                    self.device.click(SHOP_BUY_CONFIRM_AMOUNT)
+                    self.device.click(button)
                     executed = True
-                    timer.reset()
-                    continue
-            elif self.appear(SHOP_BUY_CONFIRM, offset=(20, 40)):
-                self.device.click(SHOP_BUY_CONFIRM)
-                executed = True
                 timer.reset()
                 continue
-            #EN event shop uses different confirm compared to normal shop
-            elif self.appear(SHOP_EVENT_BUY_CONFIRM, offset=(20, 40)):
-                self.device.click(SHOP_EVENT_BUY_CONFIRM)
-                executed = True
+            if self.handle_popup_confirm('meta_buy_confirm'):
                 timer.reset()
-                continue
-            elif self.handle_popup_confirm("meta_buy_confirm"):
-                timer.reset()
-                continue
             elif self.appear(BACK_ARROW_WHITE, offset=(20, 20)):
-                if not executed:
-                    if timer.reached():
-                        self.device.click(item)
-                        timer.reset()
+                if not timer.reached():
                     continue
-                elif timer.reached():
-                    break
-            elif timer.reached() and self.event_shop_handle_obstruct():
-                timer.reset()
-                continue
+                if not executed:
+                    self.device.click(item)
+                    timer.reset()
+                elif not self.info_bar_count():
+                    return
+            elif timer.reached():
+                if self.shop_obstruct_handle():
+                    timer.reset()
+                elif executed and item.name == 'ShipUR':
+                    # Skip the optional ship acquisition animation.
+                    self.device.click(SHOP_CLICK_SAFE_AREA)
+                    timer.reset()
 
-    def event_shop_handle_obstruct(self):
+    def shop_obstruct_handle(self):
         if self.handle_info_bar():
             return True
         if self.handle_get_meowfficer():
             return True
-        if self.appear(GET_SHIP, offset=(20, 20), interval=2):
-            logger.info(f'Shop obstruct: {GET_SHIP} -> {SHOP_CLICK_SAFE_AREA}')
-            self.device.click(SHOP_CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ITEMS_1, offset=(20, 20), interval=2):
-            logger.info(f'Shop obstruct: {GET_ITEMS_1} -> {SHOP_CLICK_SAFE_AREA}')
-            self.device.click(SHOP_CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ITEMS_3, offset=(20, 20), interval=2):
-            logger.info(f'Shop obstruct: {GET_ITEMS_3} -> {SHOP_CLICK_SAFE_AREA}')
-            self.device.click(SHOP_CLICK_SAFE_AREA)
-            return True
+        for button in (GET_SHIP, GET_ITEMS_1, GET_ITEMS_3):
+            if self.appear(button, offset=(20, 20)):
+                logger.info(f'Shop obstruct: {button} -> {SHOP_CLICK_SAFE_AREA}')
+                self.device.click(SHOP_CLICK_SAFE_AREA)
+                return True
         return False

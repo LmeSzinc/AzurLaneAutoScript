@@ -11,7 +11,7 @@ import module.config.server as server
 from module.base.button import ButtonGrid
 from module.base.decorator import cached_on_screenshot, cached_property, del_cached_property
 from module.base.timer import Timer
-from module.base.utils import area_offset, area_pad, color_similarity_2d, extract_letters
+from module.base.utils import area_offset, color_similarity_2d, extract_letters
 from module.exception import GameTooManyClickError
 from module.island.data import (
     DIC_ISLAND_ITEM, DIC_ISLAND_PRODUCTION_PLACE, DIC_ISLAND_RECIPE, DIC_ISLAND_SHOP_ITEM_TO_RECIPE,
@@ -60,6 +60,8 @@ RECIPE_GRID_BOTTOM_ORIGIN = (181, 71)
 RECIPE_PRODUCT_IMAGE_AREA = (24, 24, 112, 112)
 RECIPE_PRODUCT_NAME_AREA = (123, 23, 269, 46)
 RECIPE_PRODUCT_STOCK_AREA = (212, 92, 275, 110)
+# Tap midway down the left margin so the animation misses the yield marker, name and stock.
+RECIPE_CLICK_AREA = (6, 57, 12, 77)
 if server.server == 'jp':
     lang = 'jp'
 elif server.server == 'tw':
@@ -691,7 +693,7 @@ class IslandRecipe(IslandExchange, IslandShop):
                 button = self.recipe_grid.buttons[index]
                 # Relocate the product picture after OCR, before tapping inside the card.
                 target = Button(area=area_offset(RECIPE_PRODUCT_IMAGE_AREA, button.area[:2]), color=(),
-                                button=area_pad(button.button, pad=20), name=button.name)
+                                button=area_offset(RECIPE_CLICK_AREA, button.area[:2]), name=button.name)
                 target.load_color(self.device.image)
                 target._match_init = True
                 self.device.screenshot()
@@ -886,13 +888,15 @@ class IslandRecipe(IslandExchange, IslandShop):
             logger.info('Set recipe amount to max')
             return True
         logger.info(f'Set recipe amount to {batch_count}')
-        if ISLAND_RECIPE_AMOUNT_OCR.ocr(self.device.image) < batch_count:
-            # Check if already at max, if so, cannot set to desired amount
-            counters = self.get_recipe_ingredient_counters()
-            for counter in counters:
-                if counter[2] < 0:
-                    logger.warning('Insufficient ingredient for next recipe amount, cannot set recipe amount to desired value')
-                    return False
+        # MAX already accounts for ingredients and worker energy. Wait for the
+        # amount to refresh instead of inferring the limit from the current cost.
+        for _ in self.loop(timeout=2):
+            amount = ISLAND_RECIPE_AMOUNT_OCR.ocr(self.device.image)
+            if amount >= batch_count:
+                break
+        else:
+            logger.warning(f'Recipe amount did not reach {batch_count}, last read {amount}')
+            return False
         try:
             self.ui_ensure_index(index=batch_count, letter=ISLAND_RECIPE_AMOUNT_OCR,
                                  next_button=ISLAND_RECIPE_AMOUNT_PLUS,

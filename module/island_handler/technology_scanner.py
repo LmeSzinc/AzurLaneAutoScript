@@ -140,7 +140,7 @@ class IslandTechnologyScanner(IslandUI):
             technology_by_tab[info['tab'] - 2][index] = info['position']
         for tab in [2, 3, 4, 5, 6]:
             self.island_technology_side_navbar_ensure(tab=tab)
-            self.technology_reset_view()
+            self.technology_reset_view(skip_first_screenshot=False)
             position_x_old = None
             for _ in self.loop():
                 position_x = self.get_technology_view_position(tab=tab)

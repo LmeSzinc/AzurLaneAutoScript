@@ -821,7 +821,7 @@
       "event_20261008_cn": "自選輕量復刻",
       "event_20261022_cn": "飓风与雾霭回廊",
       "event_20261203_cn": "Capsule Rerun",
-      "event_20261216_cn": "To You My Hero",
+      "event_20261216_cn": "致我的主角",
       "raid_20200624": "特別演習埃塞克斯級(復刻)",
       "raid_20210708": "復刻穿越彼方的水線",
       "raid_20220127": "演習神秘事件調查",
@@ -1416,7 +1416,7 @@
     },
     "UnlockSSRShip": {
       "name": "解鎖SSR艦船",
-      "help": ""
+      "help": "活動期間為每種未獲得的SSR艦船預留PT，活動結束後優先各買一艘。\n解鎖後仍可依過濾器繼續購買同名艦船。預設的「全部」過濾器將 ShipSSR 排在最後。"
     },
     "BuyURShip": {
       "name": "購買X艘UR艦船",
@@ -1433,7 +1433,7 @@
     },
     "CustomFilter": {
       "name": "自定義活動商店過濾器",
-      "help": "使用自定義過濾器需將 \"活動商店過濾器\" 設定為 \"自定義過濾器\"，並閱讀 https://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_cn"
+      "help": "將「活動商店過濾器」設為「自定義」後生效。\nEventItem 包含成品裝備、裝備外觀、直接兌換的限定指揮喵和特殊兵裝。裝備設計圖使用 GearDesignPlan。科研藍圖按 PR 和 DR 篩選，不區分期數。\n舊過濾器中的 EquipUR 會替換為 EventItem，EquipSSR 會替換為 EventItem > GearDesignPlan。帶期數的科研藍圖會合併為 PR 或 DR。重複項目保留首次出現的位置。\nhttps://github.com/LmeSzinc/AzurLaneAutoScript/wiki/filter_string_cn"
     }
   },
   "Commission": {
@@ -2206,7 +2206,8 @@
       "taihou": "大鳳",
       "aegir": "埃吉爾",
       "nakhimov": "納希莫夫海軍上將",
-      "implacable": "怨仇"
+      "implacable": "怨仇",
+      "yorktown": "約克鎮"
     }
   },
   "Daily": {

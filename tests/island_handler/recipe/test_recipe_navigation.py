@@ -376,6 +376,12 @@ def test_recipe_selection_relocates_before_click_and_refreshes_after_snapping():
     assert name == 'RECIPE_GRID_0_2'
     assert 181 < left < right < 461
     assert 369 < top < bottom < 503
+    # Keep the tap centered in the left margin after the card snaps into place.
+    assert top + bottom == 2 * 369 + RECIPE_SIZE[1]
+    assert right < 181 + recipe_module.RECIPE_PRODUCT_IMAGE_AREA[0]
+    # The closest corner must still leave room for the tap animation.
+    anchor_x, anchor_y = recipe_module.RECIPE_ANCHOR_AREA[:2]
+    assert (181 + anchor_x - right) ** 2 + (369 + anchor_y - bottom) ** 2 >= 50 ** 2
     assert main.recipe_grid.origin[1] == 71
     assert main.recipe_ids == [604007, 604008, 604101, 604102]
     assert state.clears == 1
