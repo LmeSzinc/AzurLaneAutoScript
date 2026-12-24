@@ -182,7 +182,16 @@ class PlatformWindows(PlatformBase, EmulatorManager):
             self.execute(f'"{Emulator.single_to_console(exe)}" quit --name {instance.name}')
         elif instance == Emulator.MEmuPlayer:
             # F:\Program Files\Microvirt\MEmu\memuc.exe stop -n MEmu_0
-            self.execute(f'"{Emulator.single_to_console(exe)}" stop -n {instance.name}')
+            # Don't let a late stop command close the next instance during boot.
+            process = self.execute(f'"{Emulator.single_to_console(exe)}" stop -n {instance.name}')
+            try:
+                code = process.wait(timeout=30)
+                if code:
+                    logger.warning(f'MEmu stop exited with code {code} for {instance.name}')
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise
         else:
             raise EmulatorUnknown(f'Cannot stop an unknown emulator instance: {instance}')
 
@@ -317,9 +326,10 @@ class PlatformWindows(PlatformBase, EmulatorManager):
 
     def emulator_start(self):
         logger.hr('Emulator start', level=1)
-        for _ in range(3):
-            # Stop
-            if not self._emulator_function_wrapper(self._emulator_stop):
+        memu = self.emulator_instance == Emulator.MEmuPlayer
+        for attempt in range(3):
+            # MEmu cold starts need no stop. Only restart after a failed launch.
+            if (attempt or not memu) and not self._emulator_function_wrapper(self._emulator_stop):
                 return False
             # Start
             if self._emulator_function_wrapper(self._emulator_start):
@@ -329,7 +339,7 @@ class PlatformWindows(PlatformBase, EmulatorManager):
                 else:
                     # Start command was sent but emulator didn't come online, stop and start again
                     continue
-            else:
+            elif not memu:
                 # Failed to start, stop and start again
                 if self._emulator_function_wrapper(self._emulator_stop):
                     continue
