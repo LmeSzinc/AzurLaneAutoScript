@@ -21,8 +21,8 @@ from module.device.env import IS_LINUX, IS_MACINTOSH, IS_WINDOWS
 from module.device.method.pool import WORKER_POOL
 from module.device.method.remove_warning import remove_shell_warning
 from module.device.method.utils import (PackageNotInstalled, RETRY_TRIES, get_serial_pair, handle_adb_error,
-                                        handle_unknown_host_service, possible_reasons, random_port, recv_all,
-                                        retry_sleep)
+                                        handle_unknown_host_service, is_port_using, possible_reasons, random_port,
+                                        recv_all, retry_sleep)
 from module.exception import EmulatorNotRunningError, RequestHumanTakeover
 from module.logger import logger
 from module.map.map_grids import SelectedGrids
@@ -46,7 +46,7 @@ def retry(func):
             except RequestHumanTakeover:
                 break
             # When adb server was killed
-            except ConnectionResetError as e:
+            except (ConnectionResetError, ConnectionRefusedError) as e:
                 logger.error(e)
 
                 def init():
@@ -898,16 +898,19 @@ class Connection(ConnectionAttr):
         """
            Reboot adb client if no device found, otherwise try reconnecting device.
         """
-        if self.config.Emulator_AdbRestart and len(self.list_device()) == 0:
-            # Restart Adb
+        restart = self.config.Emulator_AdbRestart
+        if restart and not is_port_using(self.adb_server_port):
+            # adbutils starts a missing server on the first query. Asking for
+            # devices here would start it, see an empty list and kill it again.
+            logger.warning(f'ADB server on port {self.adb_server_port} exited or crashed. '
+                           f'Reconnecting with {self.adb_binary}')
+            self.release_resource()
+        elif restart and not self.list_device():
             self.adb_restart()
-            # Connect to device
-            self.adb_connect()
-            self.detect_device()
         else:
             self.adb_disconnect()
-            self.adb_connect()
-            self.detect_device()
+        self.adb_connect()
+        self.detect_device()
 
     @Config.when(DEVICE_OVER_HTTP=True)
     def adb_reconnect(self):
@@ -1007,31 +1010,37 @@ class Connection(ConnectionAttr):
         logger.attr('Device Orientation', f'{o} ({Connection._orientation_description.get(o, "Unknown")})')
         return o
 
-    @retry
     def list_device(self):
         """
         Returns:
             SelectedGrids[AdbDeviceWithStatus]:
         """
+        # Retry the host query directly. The device retry decorator calls
+        # adb_reconnect(), which itself needs a device list.
+        for attempt in range(RETRY_TRIES):
+            if attempt:
+                time.sleep(retry_sleep(attempt))
+            try:
+                with self.adb_client._connect(timeout=5) as c:
+                    c.send_command("host:devices")
+                    c.check_okay()
+                    output = c.read_string_block()
+                break
+            except (ConnectionError, socket.timeout, AdbError) as e:
+                logger.warning(f'ADB device query failed: {e}')
+                if isinstance(e, AdbError) and handle_unknown_host_service(e):
+                    self.adb_start_server()
+        else:
+            logger.critical(f'Cannot list devices using {self.adb_binary}. Check for ADB server crashes, '
+                            'conflicting ADB versions or local proxies.')
+            raise RequestHumanTakeover
+
         devices = []
-        try:
-            with self.adb_client._connect() as c:
-                c.send_command("host:devices")
-                c.check_okay()
-                output = c.read_string_block()
-                for line in output.splitlines():
-                    parts = line.strip().split("\t")
-                    if len(parts) != 2:
-                        continue
-                    device = AdbDeviceWithStatus(self.adb_client, parts[0], parts[1])
-                    devices.append(device)
-        except ConnectionResetError as e:
-            # Happens only on CN users.
-            # ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有的连接。
-            logger.error(e)
-            if '强迫关闭' in str(e):
-                logger.critical('无法连接至ADB服务，请关闭UU加速器、原神私服、以及一些劣质代理软件。'
-                                '它们会劫持电脑上所有的网络连接，包括Alas与模拟器之间的本地连接。')
+        for line in output.splitlines():
+            parts = line.strip().split("\t")
+            if len(parts) != 2:
+                continue
+            devices.append(AdbDeviceWithStatus(self.adb_client, parts[0], parts[1]))
         return SelectedGrids(devices)
 
     def detect_device(self):

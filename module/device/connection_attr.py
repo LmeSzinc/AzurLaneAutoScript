@@ -327,8 +327,7 @@ class ConnectionAttr:
         return file
 
     @cached_property
-    def adb_client(self) -> AdbClient:
-        host = '127.0.0.1'
+    def adb_server_port(self) -> int:
         port = 5037
 
         # Trying to get adb port from env
@@ -339,6 +338,12 @@ class ConnectionAttr:
             except ValueError:
                 logger.warning(f'Invalid environ variable ANDROID_ADB_SERVER_PORT={port}, using default port')
 
+        return port
+
+    @cached_property
+    def adb_client(self) -> AdbClient:
+        host = '127.0.0.1'
+        port = self.adb_server_port
         logger.attr('AdbClient', f'AdbClient({host}, {port})')
         return AdbClient(host, port)
 
