@@ -20,6 +20,7 @@ class PQInteract(UI):
         'aegir': (PRIVATE_QUARTERS_SHIP_AEGIR, PRIVATE_QUARTERS_PAGE_LOCALE_LOFT),
         'nakhimov': (PRIVATE_QUARTERS_SHIP_NAKHIMOV, PRIVATE_QUARTERS_PAGE_LOCALE_VILLA),
         'implacable': (PRIVATE_QUARTERS_SHIP_IMPLACABLE, PRIVATE_QUARTERS_PAGE_LOCALE_VILLA),
+        'yorktown': (PRIVATE_QUARTERS_SHIP_YORKTOWN, PRIVATE_QUARTERS_PAGE_LOCALE_VILLA),
     }
 
     def _pq_handle_dialogue(self):
@@ -221,7 +222,7 @@ class PQInteract(UI):
         # Rare case in the middle of dialogue, so address
         # before initiating room exit
         if (not self.appear(PRIVATE_QUARTERS_ROOM_CHECK, offset=(20, 20)) and
-            not self.appear(PRIVATE_QUARTERS_INTERACT, offset=(-10, 0, 0, 65))):
+            not self.appear(PRIVATE_QUARTERS_INTERACT, offset=(-10, 0, 0, 80))):
                 self._pq_handle_dialogue()
 
         self.interval_clear(PRIVATE_QUARTERS_ROOM_BACK)
@@ -237,14 +238,15 @@ class PQInteract(UI):
     def pq_interact(self):
         """
         Execute target interact routine
-        offset=(-10, 0, 0, 65) to account for position of asset
-        top_x=-10, bottom_y=65
+        offset=(-10, 0, 0, 80) to account for position of asset
+        top_x=-10, bottom_y=80
         Depending on intimacy level, the asset may shift
         Parameters identified as stable and server transparent
         """
         # Click target ship girl for 1st stage sequence
         logger.hr(f'Interact Start', level=2)
-        interact_offset = (-10, 0, 0, 65)
+        # yorktown very first interact (no gift button yet + overall lower button for her) is lower than 65, so changed from 65 to 80
+        interact_offset = (-10, 0, 0, 80)
         click_timer = Timer(1.5, count=3).start()
         skip_first_screenshot = True
         while 1:
