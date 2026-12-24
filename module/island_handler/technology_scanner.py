@@ -6,9 +6,11 @@ from module.base.button import ButtonGrid
 from module.base.decorator import cached_property
 from module.base.mask import Mask
 from module.base.utils import color_mask, rgb2luma, load_image, random_rectangle_vector, area_offset, crop
+from module.exception import GameStuckError
 from module.island_handler.assets import *
 from module.island.data import DIC_ISLAND_TECHNOLOGY
 from module.island.ui import IslandUI
+from module.logger import logger
 from module.ui.navbar import Navbar
 from module.ui.page import page_island_technology
 
@@ -91,16 +93,17 @@ class IslandTechnologyScanner(IslandUI):
                     self.device.click(self._island_technology_side_navbar.grids.buttons[tab-2])
                     continue
                 else:
-                    self._island_technology_side_navbar.set(self, upper=tab-1)
-                    return True
+                    return self._island_technology_side_navbar.set(self, upper=tab-1)
         return False
 
     def get_technology_view_position(self, tab):
         globe_view = load_image(f'./assets/island/technology/technology_chart_{tab}.png')
         extracted_flowchart = extract_flowchart(self.device.image)
+        # A blank transition frame yields a perfect match at x=0 with CCOEFF_NORMED.
+        if not cv2.countNonZero(extracted_flowchart):
+            return None
         result = cv2.matchTemplate(globe_view, extracted_flowchart, cv2.TM_CCOEFF_NORMED)
-        _, similarity, _, loca = cv2.minMaxLoc(result)
-        # print(similarity)
+        _, _, _, loca = cv2.minMaxLoc(result)
         return loca[0]
 
     def _island_technology_swipe(self, forward=True):
@@ -111,58 +114,87 @@ class IslandTechnologyScanner(IslandUI):
         )
         self.device.drag(p1, p2, segments=2, shake=(0, 25), point_random=(0, 0, 0, 0), shake_random=(0, -5, 0, 5))
 
-    def technology_reset_view(self, skip_first_screenshot=True):
-        active = self._island_technology_side_navbar_get_active()
-        for _ in range(10):  # tab 5 has 4400 length, so 5 swipes are not enough
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-            position_x = self.get_technology_view_position(tab=active)
+    def technology_reset_view(self, tab):
+        # The navbar can change before the chart does. Confirm the origin on
+        # two fresh frames and allow a full return from the far end of tab 5.
+        at_start = False
+        # At ~300 px per drag the longest tab takes about 15 drags.
+        for _ in range(22):
+            self.device.screenshot()
+            if self._island_technology_side_navbar_get_active() != tab:
+                at_start = False
+                continue
+            position_x = self.get_technology_view_position(tab)
+            if position_x is None:
+                at_start = False
+                continue
             if position_x < 3:
-                break
+                if at_start:
+                    return True
+                at_start = True
+                continue
+            at_start = False
             self._island_technology_swipe(forward=False)
-        self.device.click_record_remove('DRAG')
+            self.device.click_record_remove('DRAG')
+        return False
+
+    def _scan_technology_tab(self, tab, positions):
+        if not self.island_technology_side_navbar_ensure(tab=tab) or not self.technology_reset_view(tab):
+            logger.warning(f'Cannot locate the start of technology tab {tab}')
+            return None
+
+        # Absence from the result means unseen, not locked.
+        result = {}
+        previous = None
+        stalled = 0
+        for _ in self.loop(timeout=45):
+            if self._island_technology_side_navbar_get_active() != tab:
+                break
+            position = self.get_technology_view_position(tab)
+            if position is None:
+                continue
+            if previous is not None and position - previous < 5:
+                stalled += 1
+                if stalled >= 2:
+                    break
+            else:
+                stalled = 0
+            previous = position
+            for index, (tech_x, y) in positions.items():
+                x = LEFT_STRIP + tech_x - position
+                if not DETECTION_AREA[0] - BUTTON_AREA[0] <= x <= DETECTION_AREA[2] - BUTTON_AREA[2]:
+                    continue
+                if y > DETECTION_AREA_MASK[1] + BUTTON_AREA[1] and x >= DETECTION_AREA_MASK[0]:
+                    continue
+                button = crop(self.device.image, area=area_offset(BUTTON_AREA, (x, y)))
+                result[index] = result.get(index, False) or bool(np.mean(rgb2luma(button)) > 160)
+            if len(result) == len(positions):
+                return result
+            self._island_technology_swipe(forward=True)
+            self.device.click_record_remove('DRAG')
+        logger.warning(f'Incomplete technology tab {tab}: observed {len(result)}/{len(positions)}, x={previous}')
+        return None
 
     def scan_all(self):
-        all_technology = {}
-        for index in DIC_ISLAND_TECHNOLOGY.keys():
-            if DIC_ISLAND_TECHNOLOGY[index]['tech_belong'] not in [2, 3, 4, 5, 6]:
+        by_tab = {tab: {} for tab in range(2, 7)}
+        for index, info in DIC_ISLAND_TECHNOLOGY.items():
+            if info['tech_belong'] in by_tab:
+                tab, position = get_technology_tab_and_position(index)
+                by_tab[tab][index] = position
+
+        result = {}
+        for tab, positions in by_tab.items():
+            if not positions:
                 continue
-            tab, position = get_technology_tab_and_position(index)
-            all_technology[index] = {
-                'tab': tab,
-                'position': position,
-                'active': False,
-            }
-        technology_by_tab = [{} for _ in range(5)]
-        for index, info in all_technology.items():
-            technology_by_tab[info['tab'] - 2][index] = info['position']
-        for tab in [2, 3, 4, 5, 6]:
-            self.island_technology_side_navbar_ensure(tab=tab)
-            self.technology_reset_view(skip_first_screenshot=False)
-            position_x_old = None
-            for _ in self.loop():
-                position_x = self.get_technology_view_position(tab=tab)
-                if position_x_old is not None:
-                    if position_x - position_x_old < 5:
-                        break
-                position_x_old = position_x
-                for index, (tech_pos_x, tech_pos_y) in technology_by_tab[tab - 2].items():
-                    tech_pos_x_in_view = tech_pos_x - position_x
-                    if (DETECTION_AREA[0] - BUTTON_AREA[0] <= LEFT_STRIP + tech_pos_x_in_view <= DETECTION_AREA[2] - BUTTON_AREA[2]
-                        and not (
-                            tech_pos_y > DETECTION_AREA_MASK[1] + BUTTON_AREA[1]
-                            and LEFT_STRIP + tech_pos_x_in_view >= DETECTION_AREA_MASK[0]
-                            )):
-                        tech_button = crop(self.device.image, area=area_offset(BUTTON_AREA, (LEFT_STRIP + tech_pos_x_in_view, tech_pos_y)))
-                        luma = rgb2luma(tech_button)
-                        color = np.mean(luma.flatten())
-                        if color > 160:
-                            all_technology[index]['active'] = True
-                self._island_technology_swipe(forward=True)
-                self.device.click_record_remove('DRAG')
-        return {index: info['active'] for index, info in all_technology.items()}
+            for _ in range(2):
+                status = self._scan_technology_tab(tab, positions)
+                if status is not None:
+                    result.update(status)
+                    break
+            else:
+                # Abort before the planner can persist an incomplete tree or solve against it.
+                raise GameStuckError(f'Incomplete island technology scan on tab {tab} after two attempts')
+        return result
 
     def get_technology_status(self, dump_key=None):
         self.ui_ensure(page_island_technology)
