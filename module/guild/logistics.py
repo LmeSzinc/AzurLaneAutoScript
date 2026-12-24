@@ -267,6 +267,7 @@ class GuildLogistics(GuildBase):
         exchange_interval = Timer(1.5, count=3)
         click_interval = Timer(0.5, count=1)
         supply_checked = False
+        supply_clicks = 0
         mission_checked = False
         exchange_checked = False
         exchange_count = 0
@@ -293,13 +294,18 @@ class GuildLogistics(GuildBase):
             if self._is_in_guild_logistics():
                 # Supply
                 if not supply_checked and self._guild_logistics_supply_available():
-                    if click_interval.reached():
-                        self.device.click(GUILD_SUPPLY)
-                        click_interval.reset()
                     confirm_timer.reset()
-                    continue
-                else:
-                    supply_checked = True
+                    if not click_interval.reached():
+                        continue
+                    # Officers may need to buy and then claim. With insufficient
+                    # funds the button stays active after every confirmation.
+                    if supply_clicks < 3:
+                        self.device.click(GUILD_SUPPLY)
+                        supply_clicks += 1
+                        click_interval.reset()
+                        continue
+                    logger.warning('Guild supply still active after 3 clicks, skipping supply')
+                supply_checked = True
                 # Mission
                 if not mission_checked and self._guild_logistics_mission_available():
                     if click_interval.reached():
