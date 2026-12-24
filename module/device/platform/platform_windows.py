@@ -182,7 +182,14 @@ class PlatformWindows(PlatformBase, EmulatorManager):
             self.execute(f'"{Emulator.single_to_console(exe)}" quit --name {instance.name}')
         elif instance == Emulator.MEmuPlayer:
             # F:\Program Files\Microvirt\MEmu\memuc.exe stop -n MEmu_0
-            self.execute(f'"{Emulator.single_to_console(exe)}" stop -n {instance.name}')
+            # A pending memuc stop can close the instance we are about to launch.
+            process = self.execute(f'"{Emulator.single_to_console(exe)}" stop -n {instance.name}')
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise
         else:
             raise EmulatorUnknown(f'Cannot stop an unknown emulator instance: {instance}')
 
