@@ -109,16 +109,16 @@ class StorageHandler(GlobeOperation, ZoneManager):
                 continue
             if self.handle_story_skip():
                 continue
-            # Rescan loggers before confirming that storage is stable.
+            # Wait for the inventory to settle before locating the next logger.
             if logger_template:
-                if self.is_in_storage():
-                    items = logger_template.match_multi(rgb2gray(self.device.image), similarity=0.5)
-                    if items:
-                        confirm_timer.reset()
-                        if self.appear(STORAGE_CHECK, offset=(20, 20), interval=5):
-                            self.device.click(items[0])
-                    elif confirm_timer.reached():
-                        break
+                if not confirm_timer.reached():
+                    continue
+                items = logger_template.match_multi(rgb2gray(self.device.image), similarity=0.5)
+                if not items:
+                    break
+                if self.appear(STORAGE_CHECK, offset=(20, 20), interval=5):
+                    self.device.click(items[0])
+                    confirm_timer.reset()
                 continue
             # Use item
             if self.appear(STORAGE_CHECK, offset=(20, 20), interval=5):
