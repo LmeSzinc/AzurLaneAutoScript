@@ -241,16 +241,19 @@ class OSMapOperation(MapOrderHandler, MissionHandler, PortHandler, StorageHandle
         logger.hr('Map exit')
         confirm_timer = Timer(1, count=2)
         changed = False
+        exit_seen = False
         for _ in self.loop():
-            # End
-            if changed and self.is_in_map():
-                if confirm_timer.reached():
+            special = self.is_in_special_zone()
+            if special:
+                exit_seen = True
+            # A story portal may have returned us to a regular zone already.
+            # Only accept the overview button in its normal, unshifted position.
+            already_out = not exit_seen and self.appear(MAP_GOTO_GLOBE, offset=(20, 20))
+            if not special and (changed or already_out) and self.is_in_map():
+                if confirm_timer.start().reached():
                     break
             else:
-                confirm_timer.reset()
-            # If MAP_EXIT still appears, we haven't exit this zone yet
-            if self.appear(MAP_EXIT, offset=(20, 20)):
-                confirm_timer.reset()
+                confirm_timer.clear()
 
             # Click
             if self.appear_then_click(MAP_EXIT, offset=(20, 20), interval=3):
