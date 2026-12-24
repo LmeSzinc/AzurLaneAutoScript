@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 
 from module.base.button import Button
@@ -16,6 +17,17 @@ from module.os.radar import Radar
 # Centered numeral area at 1280x720, with four pixels of positional tolerance.
 WALK_COUNTER_SEARCH_AREA = (570, 249, 598, 274)
 WALK_COUNTER_SIMILARITY = 0.95
+
+
+def _walk_badge_arc():
+    # Counter centre (584, 261). Only the upper left arc survives both
+    # two-digit numbers and overlap with the next fleet on the right.
+    y, x = np.mgrid[-14:9, -16:-6]
+    coverage = np.clip(1.7 - np.abs(np.hypot(x, y) - 11.2), 0, 1)
+    return (coverage * 255).astype(np.uint8)
+
+
+WALK_BADGE_ARC = _walk_badge_arc()
 
 
 class OSCamera(OSMapOperation, Camera):
@@ -53,6 +65,28 @@ class OSCamera(OSMapOperation, Camera):
         """
         self.radar.predict(self.device.image)
         self.radar.show()
+
+    def walk_grid_offset(self):
+        """Return the grid offset without substituting a centered view on detection failure."""
+        self._view_init()
+        try:
+            self.view.load(self.device.image)
+        except MapDetectionError:
+            return None
+        return self.view.backend.homo_loca
+
+    def walk_badge_appear(self):
+        """Detect the turn badge without reading its value in the fleet-following view."""
+        image = self.image_crop((564, 243, 582, 274), copy=False)
+        gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+        scores = cv2.matchTemplate(gray, WALK_BADGE_ARC, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (x, y) = cv2.minMaxLoc(scores)
+        if score < 0.65:
+            return False
+        # Normalized correlation alone also matches faint patterns on the sea.
+        h, w = WALK_BADGE_ARC.shape
+        patch = gray[y:y + h, x:x + w]
+        return bool(patch[WALK_BADGE_ARC > 216].mean() > 170)
 
     def get_walk_counter(self):
         """

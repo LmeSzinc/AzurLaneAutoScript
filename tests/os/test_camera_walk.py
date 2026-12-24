@@ -41,3 +41,28 @@ def test_get_walk_counter(name, expected):
     camera.device = SimpleNamespace(image=image)
 
     assert camera.get_walk_counter() == expected
+
+
+@pytest.mark.parametrize('name', [
+    f'reference/93/counter_{n:02d}_jp' for n in range(1, 11)
+] + [
+    f'obscured/93/frame_{n:06d}_jp' for n in (247, 248, 249, 422, 423, 424, 425)
+])
+def test_walk_badge_visible(name):
+    path = SCREENSHOTS / f'{name}.png'
+    if not path.is_file():
+        pytest.skip(f'Local screenshot fixture is unavailable: {path}')
+    camera = object.__new__(OSCamera)
+    with Image.open(path) as screenshot:
+        camera.device = SimpleNamespace(image=np.array(screenshot.convert('RGB')))
+    assert camera.walk_badge_appear()
+
+
+@pytest.mark.parametrize('offset,brightness,visible', [(-4, 255, True), (4, 255, True), (0, 90, False), (0, 0, False)])
+def test_walk_badge_contrast_and_position(offset, brightness, visible):
+    import cv2
+    image = np.zeros((720, 1280, 3), dtype=np.uint8)
+    cv2.circle(image, (584 + offset, 261 - offset), 11, (brightness,) * 3, 2, cv2.LINE_AA)
+    camera = object.__new__(OSCamera)
+    camera.device = SimpleNamespace(image=image)
+    assert camera.walk_badge_appear() is visible
