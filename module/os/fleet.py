@@ -238,6 +238,10 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         record = None
         confirm_timer = Timer(0.6, count=2).start()
         for _ in self.loop(skip_first=skip_first_screenshot):
+            if self.handle_tb_message():
+                record = None
+                confirm_timer.reset()
+                continue
             self.update_os()
             current = self.view.backend.homo_loca
             logger.attr('homo_loca', current)
