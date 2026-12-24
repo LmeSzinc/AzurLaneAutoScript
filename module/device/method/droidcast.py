@@ -16,6 +16,10 @@ from module.exception import RequestHumanTakeover
 from module.logger import logger
 
 
+# Android 6 through Android 13, inclusive.
+DROIDCAST_SDK = range(23, 34)
+
+
 class DroidCastVersionIncompatible(Exception):
     pass
 

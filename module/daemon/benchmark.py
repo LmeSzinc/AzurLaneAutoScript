@@ -10,6 +10,7 @@ from module.base.utils import float2str as float2str_
 from module.base.utils import random_rectangle_point
 from module.campaign.campaign_ui import CampaignUI
 from module.daemon.daemon_base import DaemonBase
+from module.device.method.droidcast import DROIDCAST_SDK
 from module.exception import RequestHumanTakeover
 from module.logger import logger
 
@@ -190,6 +191,8 @@ class Benchmark(ModuleBase):
             screenshot = remove('aScreenCap', 'aScreenCap_nc')
         if self.device.is_chinac_phone_cloud:
             screenshot = remove('ADB_nc', 'aScreenCap_nc')
+        if sdk not in DROIDCAST_SDK or self.device.is_bluestacks_air:
+            screenshot = remove('DroidCast', 'DroidCast_raw')
         if self.device.nemu_ipc_available():
             screenshot.append('nemu_ipc')
         if self.device.ldopengl_available():
@@ -225,16 +228,13 @@ class BenchmarkTool(Benchmark, DaemonBase, CampaignUI):
         if device == 'android_phone_vmos':
             screenshot = ['ADB', 'aScreenCap', 'DroidCast', 'DroidCast_raw']
             click = ['ADB', 'Hermit', 'MaaTouch']
-        # Droidcast on SDK 23 (Android 6.0) to SDK 32 (Android 12)
-        if not (23 <= sdk <= 32):
+        if sdk not in DROIDCAST_SDK or self.device.is_bluestacks_air:
             screenshot = remove('DroidCast', 'DroidCast_raw')
 
         if self.device.nemu_ipc_available():
             screenshot.append('nemu_ipc')
         if self.device.ldopengl_available():
             screenshot.append('ldopengl')
-        if self.device.is_bluestacks_air:
-            screenshot = [l for l in screenshot if 'DroidCast' not in l]
 
         scene = self.config.Benchmark_TestScene
         if 'screenshot' not in scene:
