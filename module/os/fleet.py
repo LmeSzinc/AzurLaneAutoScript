@@ -959,7 +959,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
     @staticmethod
     def fleet_walk_limit(outside, step=3):
-        if np.linalg.norm(outside) <= 3:
+        if np.linalg.norm(outside) <= step:
             return outside
         if step == 1:
             grids = np.array([
@@ -968,14 +968,15 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         else:
             grids = np.array([
                 (0, -3), (0, 3), (-3, 0), (3, 0),
-                (2, -2), (2, 2), (-2, 2), (2, 2),
+                (2, -2), (2, 2), (-2, 2), (-2, -2),
             ])
         degree = np.sum(grids * outside, axis=1) / np.linalg.norm(grids, axis=1) / np.linalg.norm(outside)
-        return grids[np.argmax(degree)]
+        return tuple(grids[np.argmax(degree)])
 
     _nearest_object_click_timer = Timer(2)
 
     def click_nearest_object(self):
+        """Run one semi-auto move, returning whether a waypoint was clicked."""
         if not self._nearest_object_click_timer.reached():
             return False
         if not self.appear(MAP_GOTO_GLOBE, offset=(200, 20)):
@@ -983,22 +984,30 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         if self.appear(PORT_ENTER, offset=(20, 20)):
             return False
 
-        self.update_os()
-        self.view.predict()
-        self.radar.predict(self.device.image)
-        self.radar.show()
+        if self.walk_badge_appear():
+            return False
+        if self.handle_tb_message():
+            return False
+        self.predict_radar()
         nearest = self.radar.nearest_object()
         if nearest is None:
             self._nearest_object_click_timer.reset()
             return False
 
         step = 1 if self.appear(FLEET_EMP_DEBUFF, offset=(50, 20)) else 3
-        nearest = self.fleet_walk_limit(nearest.location, step=step)
-        try:
-            nearest = self.convert_radar_to_local(nearest)
-        except KeyError:
-            logger.info('Radar grid not on local map')
+        waypoint = self.fleet_walk_limit(nearest.location, step=step)
+        self.update_os()
+        self.view.predict()
+        grid = self._waypoint_grid(waypoint)
+        if grid is None:
             self._nearest_object_click_timer.reset()
             return False
-        self.device.click(nearest)
-        self._nearest_object_click_timer.reset()
+
+        # Skipping the scene can skip the required shop or event choice too.
+        with self.config.temporary(STORY_ALLOW_SKIP=False):
+            result = self.os_goto(grid)
+        if result in ('recheck', 'unreachable'):
+            self._nearest_object_click_timer.reset()
+        else:
+            self._nearest_object_click_timer.clear()
+        return True

@@ -1,12 +1,13 @@
 from functools import partial
 from types import SimpleNamespace
-from unittest.mock import Mock, call
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
 import module.os.fleet as fleet
 from module.combat.assets import GET_ITEMS_1
 from module.combat.combat import Combat as BaseCombat
+from module.daemon.os_daemon import AzurLaneDaemon
 from module.exception import GameStuckError, RequestHumanTakeover
 from module.handler.assets import STORY_SKIP_3
 from module.os_handler.assets import CLICK_SAFE_AREA
@@ -28,8 +29,8 @@ def manual(frame_clock):
     return partial(_manual, frame_clock)
 
 
-def _manual(clock, frames, interval=1.):
-    main = object.__new__(fleet.OSFleet)
+def _manual(clock, frames, interval=1., cls=fleet.OSFleet):
+    main = object.__new__(cls)
     frames = iter(frames)
     main.device = Mock(image='map')
     main.device.screenshot.side_effect = lambda: setattr(main.device, 'image', 'map')
@@ -65,6 +66,28 @@ def _manual(clock, frames, interval=1.):
     main.is_in_map = lambda: main.device.image in ('map', 'moving', 'searching', 'reward_tip', 'blocked', 'tb')
     main.match_template_color = lambda *a, **kw: main.is_in_map()
     main.walk_badge_appear = lambda: int(main.device.image == 'moving')
+    return main
+
+
+def _daemon(manual, frames, location=(0, -1), enemy=False, akashi=False, emp=False):
+    main = manual(frames, cls=AzurLaneDaemon)
+    main.config = MagicMock()
+    main._nearest_object_click_timer = Mock()
+    main.view = Mock()
+    main.radar = Mock()
+    main.radar.nearest_object.return_value = SimpleNamespace(location=location, is_enemy=enemy)
+    main.convert_radar_to_local = Mock(return_value=SimpleNamespace(is_akashi=akashi))
+    appear = main.appear
+
+    def daemon_appear(button, **kwargs):
+        if button is fleet.MAP_GOTO_GLOBE:
+            return True
+        if button is fleet.FLEET_EMP_DEBUFF:
+            return emp
+        return appear(button, **kwargs)
+
+    main.appear = daemon_appear
+    main.os_goto = Mock(wraps=main.os_goto)
     return main
 
 
@@ -581,3 +604,82 @@ class TestOSGotoEarlyStop:
         check = Mock(return_value=True)
         assert main.os_goto('target', early_stop=check) == 'combat'
         check.assert_not_called()
+
+
+class TestDaemonClickNearestObject:
+    @pytest.mark.parametrize('interaction', ['combat', 'akashi'])
+    def test_daemon_handles_interaction_before_map_settles(self, manual, interaction):
+        event = 'battle' if interaction == 'combat' else 'shop'
+        main = _daemon(manual, ['moving', 'map', event] + STABLE_MAP,
+                       enemy=interaction == 'combat', akashi=interaction == 'akashi')
+        assert main.click_nearest_object()
+        grid = main.convert_radar_to_local.return_value
+        main.os_goto.assert_called_once_with(grid)
+        main.config.temporary.assert_called_once_with(STORY_ALLOW_SKIP=False)
+        main.device.click.assert_called_once_with(grid)
+        if interaction == 'combat':
+            main.combat.assert_called_once_with(
+                expected_end=main._os_goto_combat_end, fleet_index=1, save_get_items=None,
+            )
+            main.os_shop_buy.assert_not_called()
+        else:
+            main.os_shop_buy.assert_called_once_with(select_func=main.os_shop_get_item_to_buy_in_akashi)
+            main.ui_back.assert_called_once()
+            main.combat.assert_not_called()
+        main._nearest_object_click_timer.clear.assert_called_once()
+
+    @pytest.mark.parametrize('location,emp,waypoint', [
+        ((-3, -3), False, (-2, -2)),
+        ((0, 2), True, (0, 1)),
+        ((4, 0), False, (3, 0)),
+    ])
+    def test_daemon_uses_stop_at_intermediate_waypoints(self, manual, location, emp, waypoint):
+        main = _daemon(manual, ['moving'] + STABLE_MAP, location=location, enemy=True, emp=emp)
+        assert main.click_nearest_object()
+        main.convert_radar_to_local.assert_called_once_with(waypoint)
+        main.os_goto.assert_called_once_with(main.convert_radar_to_local.return_value)
+
+    def test_daemon_unknown_object_can_open_shop(self, manual):
+        main = _daemon(manual, ['moving', 'story_skip', 'shop'] + STABLE_MAP)
+        assert main.click_nearest_object()
+        main.os_shop_buy.assert_called_once_with(select_func=main.os_shop_get_item_to_buy_in_akashi)
+
+    @pytest.mark.parametrize('frames', [['blocked'], STABLE_MAP])
+    def test_daemon_returns_to_outer_loop_after_failed_move(self, manual, frames):
+        main = _daemon(manual, frames, enemy=True)
+        assert main.click_nearest_object()
+        main._nearest_object_click_timer.reset.assert_called_once()
+        main.device.click.assert_called_once()
+
+    @pytest.mark.parametrize('reason', ['walking', 'tb', 'port', 'empty', 'missing', 'offscreen', 'cooldown'])
+    def test_daemon_skips_invalid_moves(self, manual, reason):
+        main = _daemon(manual, [])
+        if reason == 'walking':
+            main.device.image = 'moving'
+            main.handle_tb_message = Mock()
+        elif reason == 'tb':
+            main.handle_tb_message = Mock(return_value=True)
+        elif reason == 'port':
+            main.appear = lambda *a, **kw: True
+        elif reason == 'empty':
+            main.radar.nearest_object.return_value = None
+        elif reason == 'missing':
+            main.convert_radar_to_local.return_value = None
+        elif reason == 'offscreen':
+            main.convert_radar_to_local.side_effect = KeyError
+        else:
+            main._nearest_object_click_timer.reached.return_value = False
+        assert not main.click_nearest_object()
+        if reason == 'walking':
+            main.handle_tb_message.assert_not_called()
+        main.os_goto.assert_not_called()
+        main.device.click.assert_not_called()
+
+    @pytest.mark.parametrize('target', ['enemy', 'akashi'])
+    def test_daemon_rescans_after_stable_map_without_expected_interaction(self, manual, target):
+        main = _daemon(manual, ['moving'] + STABLE_MAP, enemy=target == 'enemy', akashi=target == 'akashi')
+        assert main.click_nearest_object()
+        main.os_goto.assert_called_once_with(main.convert_radar_to_local.return_value)
+        main.combat.assert_not_called()
+        main.os_shop_buy.assert_not_called()
+        main._nearest_object_click_timer.clear.assert_called_once()
