@@ -95,6 +95,9 @@ class LoginHandler(UI):
                 continue
             if self.handle_urgent_commission():
                 continue
+            # 2026.12.24 New BUY_SKIN_GIVE_GIFT popup on login
+            if self.handle_buy_skin_give_gift_popup():
+                continue
             # Popups appear at page_main
             if self.ui_page_main_popups():
                 return True
@@ -103,6 +106,16 @@ class LoginHandler(UI):
                 continue
 
         return True
+
+    def handle_buy_skin_give_gift_popup(self):
+        """Tick "Don't remind me again" or confirm if already checked."""
+        offset = (5, 5)
+        if not self.appear(BUY_SKIN_GIVE_GIFT_CONFIRM, offset=offset, similarity=0.9):
+            return False
+        if self.appear(BUY_SKIN_GIVE_GIFT_CHECKED, offset=offset):
+            self.device.click(BUY_SKIN_GIVE_GIFT_CONFIRM)
+            return True
+        return self.appear_then_click(BUY_SKIN_GIVE_GIFT_UNCHECKED, offset=offset)
 
     _user_agreement_timer = Timer(1, count=2)
 

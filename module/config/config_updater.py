@@ -8,6 +8,7 @@ from deploy.utils import DEPLOY_TEMPLATE, poor_yaml_read, poor_yaml_write
 from module.base.timer import timer
 from module.config.deep import deep_default, deep_get, deep_iter, deep_pop, deep_set
 from module.config.env import IS_ON_PHONE_CLOUD
+from module.config.redirect_utils.shop_filter import event_shop_redirect
 from module.config.server import VALID_CHANNEL_PACKAGE, VALID_PACKAGE, VALID_SERVER_LIST, to_package, to_server
 from module.config.utils import *
 from module.config.redirect_utils.utils import *
@@ -659,6 +660,7 @@ class ConfigUpdater:
         #  'IslandProduction.IslandProduction.UseWorkerjuuByDefault'),
         # UseManjuuByDefault never shipped, UseWorkerjuuByDefault is a new key,
         # so there is nothing to migrate and the redirect stays disabled.
+        ('EventShop.EventShop.CustomFilter', 'EventShop.EventShop.CustomFilter', event_shop_redirect),
     ]
     redirection += [
         (

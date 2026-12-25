@@ -281,9 +281,9 @@ class IslandRestaurant(IslandDock):
     def _restaurant_menu_to_end(self, bottom):
         marker = ISLAND_RESTAURANT_SCROLL_BOTTOM if bottom else ISLAND_RESTAURANT_SCROLL_TOP
         dx = self._restaurant_offset_x
-        # Tap the centre of the 3 px track. Its upper end reveals the last row of dishes.
         x1, y1, x2, y2 = marker.area
-        x = (x1 + x2) // 2 + dx
+        # Round up on the 3 px track because minitouch can shift taps left by almost a pixel.
+        x = (x1 + x2 + 1) // 2 + dx
         y = (y1 + y2) // 2
         target = Button(area=(), color=(), button=(x, y - 1, x, y + 1), name=marker.name)
         offset = (dx - 20, 0, dx + 20, 0)

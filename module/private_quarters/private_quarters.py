@@ -14,7 +14,7 @@ class PrivateQuarters(PQInteract, PQShop):
         'cn': (),
         'en': (),
         'jp': (),
-        'tw': ('implacable',),
+        'tw': ('yorktown',),
     }
 
     def _pq_get_daily_count(self, retry=3):
