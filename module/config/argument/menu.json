@@ -118,6 +118,7 @@
       "OpsiDaemon",
       "EventStory",
       "IslandProductionPlanner",
+      "DockScan",
       "Benchmark",
       "AzurLaneUncensored",
       "GameManager"
