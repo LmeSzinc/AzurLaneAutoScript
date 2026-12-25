@@ -374,6 +374,11 @@ class Connection(ConnectionAttr):
     def has_nemuinit(self) -> bool:
         # Some MuMu Mac builds have no `nemud.*` props
         res = self.adb_shell(['ls', '/system/bin/nemuinit'])
+        # Root is not required, tested with uid=2000(shell)
+        # Exists:            '/system/bin/nemuinit'
+        # Not exists:        'ls: /system/bin/nemuinit: No such file or directory'
+        # Permission denied: 'ls: /system/bin/nemuinit: Permission denied'
+        # Only the first case returns True
         logger.attr('nemuinit', res)
         return res.strip() == '/system/bin/nemuinit'
 
