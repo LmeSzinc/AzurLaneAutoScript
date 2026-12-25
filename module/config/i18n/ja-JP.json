@@ -2903,7 +2903,7 @@
   "OpsiDaemon": {
     "_info": {
       "name": "OpsiDaemon._info.name",
-      "help": "OpsiDaemon._info.help"
+      "help": "戦闘準備、リザルト、ストーリー、ポップアップを自動で処理します。海域の切り替えは手動で行ってください。付近の敵や物資の自動選択がオフの場合は目標も手動で選択してください。"
     },
     "RepairShip": {
       "name": "OpsiDaemon.RepairShip.name",
@@ -2911,7 +2911,7 @@
     },
     "SelectEnemy": {
       "name": "OpsiDaemon.SelectEnemy.name",
-      "help": "OpsiDaemon.SelectEnemy.help"
+      "help": "付近の敵や物資を選択し、戦闘を自動で行います。明石に遭遇すると、明石ショップのフィルターに従って商品を自動購入します。取りこぼしや誤操作があった場合は手動で対応してください。"
     }
   },
   "EventStory": {

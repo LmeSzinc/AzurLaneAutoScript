@@ -27,48 +27,50 @@ fleet_lock.add_state('off', check_button=OS_FLEET_UNLOCKED)
 class MapEventHandler(EnemySearchingHandler):
     ash_popup_canceled = False
 
+    def tb_message_appear(self):
+        """Check the portrait without advancing the current frame."""
+        return self.appear(TB_MESSAGE, offset=(15, 15))
+
+    def handle_tb_message(self):
+        """Wait for TB's side message to clear before a manual map scan."""
+        if not self.tb_message_appear():
+            return False
+        # The portrait can remain visible behind story options.
+        if not self.match_template_color(IN_MAP, offset=(200, 5)):
+            return False
+
+        confirm = Timer(0.3, count=1)
+        for _ in self.loop(skip_first=False):
+            if not self.match_template_color(IN_MAP, offset=(200, 5)):
+                break
+            # Consecutive messages can have a blank frame between them.
+            if self.tb_message_appear():
+                confirm.clear()
+            elif confirm.start().reached():
+                break
+        return True
+
     def handle_map_get_items(self, interval=2, drop=None):
         if self.is_in_map():
             return False
 
-        if self.appear(GET_ITEMS_1, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ITEMS_1} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ITEMS_2, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ITEMS_2} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ITEMS_3, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ITEMS_3} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ADAPTABILITY, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ADAPTABILITY} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_MEOWFFICER_ITEMS_1, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_MEOWFFICER_ITEMS_1} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_MEOWFFICER_ITEMS_2, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_MEOWFFICER_ITEMS_2} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
+        # Prefer the usual layouts. GET_ITEMS_2 also matches some GET_ITEMS_3 screens.
+        buttons = (GET_ITEMS_1, GET_ITEMS_3, GET_ITEMS_2, GET_ADAPTABILITY,
+                   GET_MEOWFFICER_ITEMS_1, GET_MEOWFFICER_ITEMS_2)
+        button = next((b for b in buttons if self.appear(b, offset=(5, 5))), None)
+        if button is None:
+            return False
 
-        return False
+        timer = self.get_interval_timer(button, interval=interval, renew=True)
+        if not timer.reached():
+            return False
+        if drop:
+            drop.handle_add(main=self, before=2)
+        logger.info(f'{button} -> {CLICK_SAFE_AREA}')
+        self.device.click(CLICK_SAFE_AREA)
+        # Recording the drop can take the entire interval before the click.
+        timer.reset()
+        return True
 
     def handle_map_archives(self, drop=None):
         if self.appear(MAP_ARCHIVES, interval=5):

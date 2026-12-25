@@ -108,42 +108,10 @@ class Combat(Combat_, MapEventHandler):
         return False
 
     def handle_get_items(self, drop=None):
-        """
-        Click CLICK_SAFE_AREA instead of button itself.
-
-        Args:
-            drop (DropImage):
-
-        Returns:
-            bool:
-        """
-        if getattr(self, '_disable_handle_get_items', False):
-            return False
-        if self.appear(GET_ITEMS_1, offset=5, interval=self.battle_status_click_interval):
-            if drop:
-                drop.handle_add(self, before=2)
-            self.device.click(CLICK_SAFE_AREA)
-            self.interval_reset(BATTLE_STATUS_S)
-            self.interval_reset(BATTLE_STATUS_A)
-            self.interval_reset(BATTLE_STATUS_B)
+        # The expected_end callback may already have handled this reward.
+        if self.handle_map_get_items(drop=drop):
+            self.interval_reset([BATTLE_STATUS_S, BATTLE_STATUS_A, BATTLE_STATUS_B])
             return True
-        if self.appear(GET_ITEMS_2, offset=5, interval=self.battle_status_click_interval):
-            if drop:
-                drop.handle_add(self, before=2)
-            self.device.click(CLICK_SAFE_AREA)
-            self.interval_reset(BATTLE_STATUS_S)
-            self.interval_reset(BATTLE_STATUS_A)
-            self.interval_reset(BATTLE_STATUS_B)
-            return True
-        if self.appear(GET_ADAPTABILITY, offset=5, interval=self.battle_status_click_interval):
-            if drop:
-                drop.handle_add(self, before=2)
-            self.device.click(CLICK_SAFE_AREA)
-            self.interval_reset(BATTLE_STATUS_S)
-            self.interval_reset(BATTLE_STATUS_A)
-            self.interval_reset(BATTLE_STATUS_B)
-            return True
-
         return False
 
     def _os_combat_expected_end(self):
@@ -160,12 +128,7 @@ class Combat(Combat_, MapEventHandler):
         self.__os_combat_drop = drop
         if expected_end is None:
             expected_end = self._os_combat_expected_end
-        # disable handle_get_items and use only handle_map_get_items
-        self._disable_handle_get_items = True
-        try:
-            super().combat_status(drop=drop, expected_end=expected_end)
-        finally:
-            self._disable_handle_get_items = False
+        super().combat_status(drop=drop, expected_end=expected_end)
 
     def combat(self, *args, save_get_items=False, **kwargs):
         """
@@ -183,6 +146,8 @@ class Combat(Combat_, MapEventHandler):
 
             try:
                 super().combat(*args, save_get_items=save_get_items, **kwargs)
+                # EXP screen clicks must not count toward the following map rewards.
+                self.device.click_record_clear()
                 break
             except ContinuousCombat:
                 logger.info('Continuous combat detected')

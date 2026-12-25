@@ -171,10 +171,14 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
 
     def port_goto(self, allow_port_arrive=True):
         """
-        Wraps `port_goto()`, handle walk_out_of_step
+        Retry the port approach by re-entering the zone after a failed move.
+
+        Args:
+            allow_port_arrive (bool): Require the entrance button if True,
+                or rely on the fleet's radar position if False.
 
         Returns:
-            bool: If success
+            bool: Whether the fleet reached the port.
         """
         for _ in range(3):
             try:
@@ -669,6 +673,7 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         """
         logger.hr('Clear question', level=2)
         for _ in range(3):
+            self.handle_tb_message()
             grid = self.radar.predict_question(self.device.image, in_port=self.zone.is_port)
             if grid is None:
                 logger.info('No question mark above current fleet on this radar')
@@ -682,17 +687,23 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
             self.view.show()
 
             grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
+            if grid.is_akashi:
+                wait_for = 'akashi'
+            elif grid.is_logging_tower or grid.is_scanning_device:
+                wait_for = 'story'
+            else:
+                wait_for = 'stop'
             with self.config.temporary(STORY_ALLOW_SKIP=False):
-                result = self.wait_until_walk_stable(
-                    drop=drop, walk_out_of_step=False, confirm_timer=Timer(1.5, count=4))
-            if 'akashi' in result:
+                result = self.os_goto(grid, wait_for=wait_for, drop=drop)
+            if result == 'unreachable':
+                return False
+            if result == 'akashi':
                 self._solved_map_event.add('is_akashi')
                 return True
-            elif 'event' in result and grid.is_logging_tower:
+            elif result == 'story' and grid.is_logging_tower:
                 self._solved_map_event.add('is_logging_tower')
                 return True
-            elif 'event' in result and grid.is_scanning_device:
+            elif result == 'story' and grid.is_scanning_device:
                 self._solved_map_event.add('is_scanning_device')
                 self.os_auto_search_run(drop=drop)
                 return True
@@ -797,11 +808,9 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
                 and grids and grids[0].is_exploration_container:
             grid = grids[0]
             logger.info(f'Found exploration container on {grid}')
-            self.device.click(grid)
             with self.config.temporary(STORY_ALLOW_SKIP=False, STORY_OPTION=1):
-                result = self.wait_until_walk_stable(
-                    drop=drop, walk_out_of_step=False, confirm_timer=Timer(1.5, count=4))
-            if 'event' in result:
+                result = self.os_goto(grid, wait_for='get_items', drop=drop)
+            if result == 'get_items':
                 self._solved_map_event.add('is_exploration_container')
                 return True
             else:
@@ -811,9 +820,8 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         if 'is_exploration_reward' not in self._solved_map_event and grids and grids[0].is_exploration_reward:
             grid = grids[0]
             logger.info(f'Found exploration reward on {grid}')
-            self.device.click(grid)
-            result = self.wait_until_walk_stable(drop=drop, walk_out_of_step=False, confirm_timer=Timer(1.5, count=4))
-            if 'event' in result:
+            result = self.os_goto(grid, wait_for='get_items', drop=drop)
+            if result == 'get_items':
                 self._solved_map_event.add('is_exploration_reward')
                 return True
             else:
@@ -823,21 +831,12 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         if 'is_akashi' not in self._solved_map_event and grids and grids[0].is_akashi:
             grid = grids[0]
             logger.info(f'Found Akashi on {grid}')
-            fleet = self.convert_radar_to_local((0, 0))
-            if fleet.distance_to(grid) > 1:
-                self.device.click(grid)
-                with self.config.temporary(STORY_ALLOW_SKIP=False):
-                    result = self.wait_until_walk_stable(drop=drop, walk_out_of_step=False)
-                if 'akashi' in result:
-                    self._solved_map_event.add('is_akashi')
-                    return True
-                else:
-                    return False
-            else:
-                logger.info(f'Akashi ({grid}) is near current fleet ({fleet})')
-                self.handle_akashi_supply_buy(grid)
-                self._solved_map_event.add('is_akashi')
-                return True
+            with self.config.temporary(STORY_ALLOW_SKIP=False):
+                result = self.os_goto(grid, wait_for='akashi', drop=drop)
+            if result != 'akashi':
+                return False
+            self._solved_map_event.add('is_akashi')
+            return True
 
         grids = self.view.select(is_scanning_device=True)
         if 'is_scanning_device' not in self._solved_map_event and grids and grids[0].is_scanning_device:
@@ -848,12 +847,10 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
                 self._solved_map_event.add('is_scanning_device')
                 return True
 
-            self.device.click(grid)
             with self.config.temporary(STORY_ALLOW_SKIP=False):
-                result = self.wait_until_walk_stable(
-                    drop=drop, walk_out_of_step=False, confirm_timer=Timer(1.5, count=4))
-            self.os_auto_search_run(drop=drop)
-            if 'event' in result:
+                result = self.os_goto(grid, wait_for='story', drop=drop)
+            if result == 'story':
+                self.os_auto_search_run(drop=drop)
                 self._solved_map_event.add('is_scanning_device')
                 return True
             else:
@@ -863,11 +860,9 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         if 'is_logging_tower' not in self._solved_map_event and grids and grids[0].is_logging_tower:
             grid = grids[0]
             logger.info(f'Found logging tower on {grid}')
-            self.device.click(grid)
             with self.config.temporary(STORY_ALLOW_SKIP=False):
-                result = self.wait_until_walk_stable(
-                    drop=drop, walk_out_of_step=False, confirm_timer=Timer(1.5, count=4))
-            if 'event' in result:
+                result = self.os_goto(grid, wait_for='story', drop=drop)
+            if result == 'story':
                 self._solved_map_event.add('is_logging_tower')
                 return True
             else:
@@ -880,8 +875,9 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
                 and grids[0].is_fleet_mechanism:
             grid = grids[0]
             logger.info(f'Found fleet mechanism on {grid}')
-            self.device.click(grid)
-            self.wait_until_walk_stable(drop=drop, walk_out_of_step=False, confirm_timer=Timer(1.5, count=4))
+            result = self.os_goto(grid, drop=drop, early_stop=self.tb_message_appear)
+            if result != 'stopped':
+                return False
 
             if self._solved_fleet_mechanism:
                 logger.info('All fleet mechanism are solved')

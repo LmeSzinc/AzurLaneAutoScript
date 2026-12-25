@@ -8,20 +8,19 @@ from module.base.filter import Filter
 from module.base.timer import Timer
 from module.base.utils import point_limit
 from module.config.utils import dict_to_kv
-from module.exception import MapWalkError
-from module.handler.assets import MAINTENANCE_ANNOUNCE
+from module.exception import GameStuckError, MapWalkError
+from module.handler.assets import MAINTENANCE_ANNOUNCE, STORY_SKIP_3
 from module.logger import logger
 from module.map.fleet import Fleet
 from module.map.map_grids import SelectedGrids
-from module.map.utils import location_ensure
 from module.map_detection.utils import area2corner, corner2inner
 from module.ocr.ocr import Ocr
 from module.os.assets import FLEET_EMP_DEBUFF, MAP_EXIT, MAP_GOTO_GLOBE, STRONGHOLD_PERCENTAGE, TEMPLATE_EMPTY_HP
 from module.os.camera import OSCamera
 from module.os.map_base import OSCampaignMap
 from module.os_ash.ash import OSAsh
-from module.os_combat.combat import Combat, BATTLE_PREPARATION, SIREN_PREPARATION
-from module.os_handler.assets import AUTO_SEARCH_REWARD, CLICK_SAFE_AREA, IN_MAP, PORT_ENTER
+from module.os_combat.combat import Combat, ContinuousCombat, BATTLE_PREPARATION, SIREN_PREPARATION
+from module.os_handler.assets import AUTO_SEARCH_REWARD, IN_MAP, PORT_ENTER
 from module.os_shop.assets import PORT_SUPPLY_CHECK
 from module.ui.assets import BACK_ARROW
 
@@ -35,11 +34,22 @@ def limit_walk(location, step=3):
     return x, y
 
 
+def radar_waypoint(location, has_fleet_step=False):
+    """Clip a radar destination to the visible sea before applying the step limit.
+
+    Args:
+        location: Grid offset (dx, dy) from the current fleet. Right and down are positive.
+        has_fleet_step (bool): Limit the waypoint to three tiles of movement.
+    """
+    waypoint = point_limit(location, area=(-4, -2, 3, 2))
+    return limit_walk(waypoint) if has_fleet_step else waypoint
+
+
 class BossFleet:
     def __init__(self, fleet_index):
         self.fleet_index = fleet_index
         self.fleet = str(fleet_index)
-        self.standby_loca = (0, 0)
+        self.standby_loca = (0, 0)  # Offset from the boss. Zero means no standby slot assigned.
 
     def __str__(self):
         return f'Fleet-{self.fleet}'
@@ -238,6 +248,10 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         record = None
         confirm_timer = Timer(0.6, count=2).start()
         for _ in self.loop(skip_first=skip_first_screenshot):
+            if self.handle_tb_message():
+                record = None
+                confirm_timer.reset()
+                continue
             self.update_os()
             current = self.view.backend.homo_loca
             logger.attr('homo_loca', current)
@@ -251,174 +265,171 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
         logger.info('Camera stabled')
 
-    def wait_until_walk_stable(self, confirm_timer=None, skip_first_screenshot=False, walk_out_of_step=True, drop=None):
-        """
-        Wait until homo_loca stabled.
-        DETECTION_BACKEND must be 'homography'.
+    def os_goto(self, grid, wait_for='stop', drop=None, early_stop=None):
+        """Click a grid and wait for a stable map after any required interaction.
+
+        After a full dock interrupts combat, locate the fleet again and retry.
+        The dock handler manages enhancement, retirement and any failures.
 
         Args:
-            confirm_timer (Timer):
-            skip_first_screenshot (bool):
-            walk_out_of_step (bool): If catch walk_out_of_step error.
-                Default to True, use False in abyssal zones.
-            drop (DropImage):
+            grid (OSGrid): A grid in the current predicted view.
+            wait_for (str): 'stop' for movement alone, or one of 'story',
+                'get_items', 'akashi', 'combat'. Use 'get_items' to wait
+                through dialogue and optional item confirmation for a reward.
+            drop (DropImage): Optional drop recorder.
+            early_stop (callable): For 'stop' only, return early if this check
+                succeeds on an idle map frame after movement. Otherwise wait
+                for the usual stable map.
 
-        Returns：
-            str: Things that fleet met on its way,
-                'event', 'search', 'akashi', 'combat',
-                or their combinations like 'event_akashi', 'event_combat',
-                or an empty string '' if nothing met.
+        Returns:
+            str: The requested interaction once the map is stable. 'story'
+            covers dialogue choices, confirmations and skipped scenes.
+            It does not confirm which option was selected. Visiting the shop
+            returns 'akashi' even if there was dialogue before entry.
+            'stopped' means movement ended. 'recheck' asks the caller to rescan
+            if no movement was detected or the engagement marker is ambiguous or missing.
+            Neither proves arrival.
+            Combat returns 'combat' after post-battle map events settle, for
+            any wait condition. A map info bar while stopped before the first
+            interaction returns 'unreachable'.
 
         Raises:
-            MapWalkError: If unable to goto such grid.
+            ValueError: Unknown wait condition, before clicking.
+            GameStuckError: The wait condition could not be confirmed.
         """
-        logger.hr('Wait until walk stable')
-        record = None
-        enemy_searching_appear = False
-        self.device.screenshot_interval_set(0.35)
-        if confirm_timer is None:
-            confirm_timer = Timer(0.8, count=2)
-        result = set()
-        # Record story history to clear click record
-        clicked_story = False
-        stuck_timer = Timer(20, count=5).start()
-        confirm_timer.reset()
+        if wait_for not in ('stop', 'story', 'get_items', 'akashi', 'combat'):
+            raise ValueError(f'Unknown manual walk condition: {wait_for}')
+        logger.hr(f'OpSi goto {grid}')
+        logger.info(f'OpSi goto {grid}, wait_for={wait_for}')
+        self.handle_info_bar()
+        self.handle_tb_message()
+        while 1:
+            self.device.click(grid)
+            outcome = self._os_goto_wait(wait_for, drop, early_stop=early_stop)
+            if outcome != 'dock_full':
+                logger.info(f'OpSi goto {grid} result: {outcome}')
+                return outcome
 
-        def abyssal_expected_end():
-            # add handle_map_event() because OSCombat.combat_status() removes get_items
-            if self.handle_map_event(drop=drop):
-                return False
-            return self.is_in_map()
+            # Radar skips the fleet's own cell. The old grid moved with the camera.
+            self.update_os()
+            engaged = [cell for cell in self.view if cell.predict_caught_by_siren()]
+            if len(engaged) != 1:
+                logger.info(f'Expected one engagement marker after dock interruption, found {len(engaged)}')
+                return 'recheck'
+            grid = engaged[0]
+            logger.info(f'Retry combat at {grid} after dock interruption')
 
-        for _ in self.loop(skip_first=skip_first_screenshot):
-            # Map event
-            event = self.handle_map_event(drop=drop)
-            if event:
-                confirm_timer.reset()
-                stuck_timer.reset()
-                result.add('event')
-                if event == 'story_skip':
-                    clicked_story = True
-                elif event == 'map_get_items':
-                    # story_skip -> map_get_items means abyssal progress reward is received
-                    if clicked_story:
-                        logger.info('Got items from story')
-                        self.device.click_record_clear()
-                        clicked_story = False
+    def _os_walk_frame(self, previous_offset):
+        """Classify movement and keep an offset only for consecutive grid comparisons."""
+        if not self.is_in_map():
+            return 'unknown', None
+        if self.walk_badge_appear():
+            return 'walking', None
+        # The map UI can still match by luminance during a fade.
+        if not self.match_template_color(IN_MAP, offset=(200, 5)):
+            return 'unknown', None
+
+        # The camera may keep scrolling after the last step.
+        offset = self.walk_grid_offset()
+        if (offset is not None and previous_offset is not None
+                and np.linalg.norm(np.subtract(offset, previous_offset)) >= 5.5):
+            return 'walking', offset
+        return 'idle', offset
+
+    def _os_goto_combat_end(self):
+        """Return map rewards to the walk loop and catch back-to-back ambushes."""
+        if self.is_in_map():
+            return True
+        if self.combat_appear():
+            raise ContinuousCombat
+        return False
+
+    def _handle_os_walk_event(self, drop, *, check_info_bar, dock_full):
+        """Check for combat or handle one event on a non-walking frame."""
+        if self.combat_appear():
+            return 'combat'
+        if self.enemy_searching_appear():
+            return 'searching'
+        if check_info_bar and self.handle_info_bar():
+            return 'unreachable'
+        if self.appear(PORT_SUPPLY_CHECK, offset=(20, 20)):
+            self.handle_akashi_supply_buy()
+            return 'akashi'
+
+        # The entry click can return False even when the dock is full.
+        if self.retirement_appear():
+            self.handle_retirement()
+            return 'dock_full'
+        if dock_full and self.handle_retirement():
+            return 'dock_full'
+        return self.handle_map_event(drop=drop)
+
+    def _os_goto_wait(self, wait_for, drop=None, early_stop=None):
+        """Wait for movement or the requested interaction, then confirm a stable map."""
+        expected_event = {'story': 'story_skip', 'get_items': 'map_get_items'}.get(wait_for)
+        confirm_timer = Timer(1.5, count=3)
+        previous_offset = None
+        # What a stable map would confirm. A click alone does not prove movement.
+        stable_result = 'recheck' if wait_for == 'stop' else None
+        interacted = False
+        last_event = None
+
+        for _ in self.loop(skip_first=False):
+            if stable_result in ('combat', 'akashi'):
+                # Movement is over. Dialogue and rewards can still cover the map.
+                on_map = self.is_in_map()
+                idle = on_map and not self.appear(STORY_SKIP_3, offset=(20, 20))
+                if stable_result == 'combat' and not on_map and self.combat_appear():
+                    event = 'combat'
                 else:
-                    # Handled other events, clear history
-                    clicked_story = False
-                continue
-            if self.handle_retirement():
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.handle_walk_out_of_step():
-                if walk_out_of_step:
-                    raise MapWalkError('walk_out_of_step')
-                else:
+                    event = self.handle_map_event(drop=drop)
+                # A TB message can separate two ambushes after the map returns.
+                if stable_result == 'combat' and idle and not event:
+                    idle = not self.tb_message_appear()
+            else:
+                frame, previous_offset = self._os_walk_frame(previous_offset)
+                if frame == 'walking':
+                    if stable_result == 'recheck':
+                        stable_result = 'stopped'
+                    confirm_timer.clear()
                     continue
-            if self.handle_popup_confirm('WALK_UNTIL_STABLE'):
-                # Confirm to submit items, in siren scanning devices
-                confirm_timer.reset()
-                stuck_timer.reset()
+
+                idle = frame == 'idle'
+                event = self._handle_os_walk_event(
+                    drop, check_info_bar=idle and not interacted, dock_full=stable_result == 'dock_full')
+                if event == 'unreachable':
+                    return event
+                if event in ('combat', 'akashi', 'dock_full'):
+                    stable_result = event
+                elif expected_event and event == expected_event:
+                    stable_result = wait_for
+
+            if event == 'combat':
+                self.combat(expected_end=self._os_goto_combat_end, fleet_index=self.fleet_show_index,
+                            save_get_items=drop)
+
+            # A scan interrupts idle confirmation without changing the last interaction.
+            if event and event != 'searching':
+                # Each story reward starts a new click sequence (issue #3664).
+                if last_event == 'story_skip' and event == 'map_get_items':
+                    self.device.click_record_clear()
+                last_event = event
+                if event in ('story_skip', 'map_get_items', 'dock_full'):
+                    interacted = True
+
+            if event or not idle:
+                confirm_timer.clear()
+                previous_offset = None
                 continue
 
-            # Accident click
-            if self.is_in_globe():
-                self.os_globe_goto_map()
-                confirm_timer.reset()
-                stuck_timer.reset()
+            if stable_result is None:
                 continue
-            if self.is_in_storage():
-                self.storage_quit()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.is_in_os_mission():
-                self.os_mission_quit()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.handle_os_game_tips():
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            if self.is_in_map_order():
-                self.order_quit()
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
+            if stable_result == 'stopped' and early_stop is not None and early_stop():
+                return 'stopped'
+            if confirm_timer.start().reached():
+                return stable_result
 
-            # Combat
-            if self.combat_appear():
-                # Use ui_back() for testing, because there are too few abyssal loggers every month.
-                # self.ui_back(check_button=self.is_in_map)
-                self.combat(expected_end=abyssal_expected_end, fleet_index=self.fleet_show_index, save_get_items=drop)
-                confirm_timer.reset()
-                stuck_timer.reset()
-                result.add('event')
-                continue
-
-            # Akashi shop
-            if self.appear(PORT_SUPPLY_CHECK, offset=(20, 20)):
-                self.interval_clear(PORT_SUPPLY_CHECK)
-                self.handle_akashi_supply_buy(CLICK_SAFE_AREA)
-                confirm_timer.reset()
-                stuck_timer.reset()
-                result.add('akashi')
-                continue
-
-            # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
-            if self.appear_then_click(AUTO_SEARCH_REWARD, offset=(50, 50), interval=3):
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-
-            # Enemy searching
-            if not enemy_searching_appear and self.enemy_searching_appear():
-                enemy_searching_appear = True
-                confirm_timer.reset()
-                stuck_timer.reset()
-                continue
-            else:
-                if enemy_searching_appear:
-                    self.handle_enemy_flashing()
-                    self.device.sleep(0.3)
-                    logger.info('Enemy searching appeared.')
-                    enemy_searching_appear = False
-                    confirm_timer.reset()
-                    stuck_timer.reset()
-                    result.add('search')
-                if self.is_in_map():
-                    self.enemy_searching_color_initial()
-
-            # Arrive
-            # Check colors, because screen goes black when something is unlocking.
-            # A direct use of IN_MAP, basically `self.is_in_map() and IN_MAP.match_template_color()`
-            if self.match_template_color(IN_MAP, offset=(200, 5)):
-                self.update_os()
-                current = self.view.backend.homo_loca
-                logger.attr('homo_loca', current)
-                # Max known distance is 4.48px, homo_loca between ( 56,  60) and ( 52,  58)
-                if record is None or (current is not None and np.linalg.norm(np.subtract(current, record)) < 5.5):
-                    if confirm_timer.reached():
-                        break
-                else:
-                    if stuck_timer.reached():
-                        logger.warning(f"homo_loca stuck at current view, try reset.")
-                        if self.fleet_reset_view():
-                            stuck_timer.reset()
-                    confirm_timer.reset()
-                record = current
-            else:
-                confirm_timer.reset()
-                stuck_timer.reset()
-
-        result = '_'.join(result)
-        logger.info(f'Walk stabled, result: {result}')
-        self.device.screenshot_interval_set()
-        return result
+        raise GameStuckError(f'Manual move ended without confirming {wait_for}')
 
     def fleet_reset_view(self):
         """
@@ -435,55 +446,45 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
     def port_goto(self, allow_port_arrive=True):
         """
-        A simple and poor implement to goto port. Searching port on radar.
+        Follow radar waypoints to the port.
 
-        In OpSi, camera always focus to fleet when fleet is moving which mess up `self.goto()`.
-        In most situation, we use auto search to clear a map in OpSi, and classic methods are deprecated.
-        But we still need to move fleet toward port, this method is for this situation.
+        Args:
+            allow_port_arrive (bool): If True, require the port entrance button.
+                If False, stop when the radar places the port at the fleet's position.
 
         Raises:
-            MapWalkError: If unable to goto such grid.
-                Probably clicking at land, center of port, or fleet itself.
+            MapWalkError: The waypoint is unreachable or the required button never appears.
         """
+        def port_visible():
+            return self.appear(PORT_ENTER, offset=(20, 20))
+
         confirm_timer = Timer(3, count=6).start()
         while 1:
-            # Calculate destination
+            self.handle_tb_message()
+            if allow_port_arrive and port_visible():
+                logger.info('Arrive port (port_arrive)')
+                break
+
             grid = self.radar.port_predict(self.device.image)
             logger.info(f'Port route at {grid}')
             if grid is None:
                 self.device.screenshot()
                 continue
 
-            radar_arrive = np.linalg.norm(grid) == 0
-            port_arrive = self.appear(PORT_ENTER, offset=(20, 20))
-            if allow_port_arrive and port_arrive:
-                logger.info('Arrive port (port_arrive)')
-                break
-            elif allow_port_arrive and (not port_arrive and radar_arrive):
+            if not np.any(grid):
+                if not allow_port_arrive:
+                    logger.info('Arrive port (radar_arrive)')
+                    break
                 if confirm_timer.reached():
                     logger.warning('Arrive port on radar but port entrance not appear')
                     raise MapWalkError
-                else:
-                    logger.info('Arrive port on radar but port entrance not appear, confirming')
-                    self.device.screenshot()
-                    continue
-            elif not allow_port_arrive and radar_arrive:
-                logger.info('Arrive port (radar_arrive)')
-                break
-            else:
-                confirm_timer.reset()
+                self.device.screenshot()
+                continue
 
-            # Update local view
-            self.update_os()
-            self.predict()
-
-            # Click way point
-            grid = point_limit(grid, area=(-4, -2, 3, 2))
-            grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
-
-            # Wait until arrived
-            self.wait_until_walk_stable()
+            confirm_timer.reset()
+            result = self._goto_waypoint(radar_waypoint(grid), early_stop=port_visible if allow_port_arrive else None)
+            if result == 'unreachable':
+                raise MapWalkError('Port waypoint unreachable')
 
     def fleet_set(self, index=1, skip_first_screenshot=True):
         """
@@ -519,70 +520,107 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
         return fleets
 
-    def relative_goto(self, has_fleet_step=False, near_by=False, relative_position=(0, 0), index=0, **kwargs):
-        logger.hr('Relative goto')
+    def _waypoint_grid(self, waypoint):
+        """A radar waypoint may fall outside the view even after the camera-center fallback."""
+        try:
+            return self.convert_radar_to_local(waypoint)
+        except KeyError:
+            logger.info('Radar grid not on local map')
+            return None
+
+    def _goto_waypoint(self, waypoint, *, view_ready=False, **kwargs):
+        """Convert one radar waypoint to a clickable grid in the current view.
+
+        Args:
+            waypoint (tuple): Grid offset from the fleet. (0, 0) returns 'arrived' without a click.
+            view_ready (bool): Reuse the local view already predicted for this screenshot.
+            **kwargs: Forwarded to os_goto.
+        """
+        if waypoint == (0, 0):
+            logger.info('Already at radar destination')
+            return 'arrived'
+
+        if not view_ready:
+            self.update_os()
+            self.predict()
+        grid = self._waypoint_grid(waypoint)
+        if grid is None:
+            self.device.screenshot()
+            return 'recheck'
+        return self.os_goto(grid, **kwargs)
+
+    def relative_goto(self, has_fleet_step=False, near_by=False, relative_position=(0, 0), index=0,
+                      drop=None, **kwargs):
+        """Move one waypoint toward a position relative to a radar target.
+
+        Args:
+            has_fleet_step (bool): Limit the waypoint to three tiles of movement.
+            near_by (bool): Sort matches by distance from the fleet, nearest first.
+            relative_position (tuple): Grid offset (dx, dy) from the selected target.
+                For example, (3, -2) means three tiles right and two above it.
+            index (int): Zero-based index into the matches after optional sorting.
+            drop (DropImage): Optional drop recorder.
+            **kwargs: Filters for radar.select, e.g. is_port=True.
+
+        Returns:
+            str: 'recheck' if no target matched, otherwise the waypoint result.
+        """
         logger.info(f'Relative goto, {dict_to_kv(kwargs)}')
-
-        # Update local view
-        # Not screenshots taking, reuse the old one
-        self.update_os()
-        self.predict()
+        self.handle_tb_message()
         self.predict_radar()
-
-        # Calculate destination
         grids = self.radar.select(**kwargs)
+        if not grids:
+            logger.info('No position to goto, stop')
+            self.device.screenshot()
+            return 'recheck'
         if near_by:
             grids = grids.sort_by_camera_distance((0, 0))
-        if grids:
-            # Click way point
-            grid = np.add(location_ensure(grids[index]), relative_position)
-
-            grid = point_limit(grid, area=(-4, -2, 3, 2))
-            if has_fleet_step:
-                grid = limit_walk(grid)
-            grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
-        else:
-            logger.info('No position to goto, stop')
-
-        # Wait until arrived
-        # Having new screenshots
-        self.wait_until_walk_stable(confirm_timer=Timer(1.5, count=4), walk_out_of_step=False)
+        destination = np.add(grids[index].location, relative_position)
+        return self._goto_waypoint(radar_waypoint(destination, has_fleet_step), drop=drop)
 
     def go_month_boss_room(self, is_normal=True):
+        """Approach the monthly boss room from the nearest port marker.
+
+        Args:
+            is_normal (bool): Look for an exclamation mark in normal mode.
+                In hard mode, use a question mark once the exclamation mark is gone.
+        """
         logger.hr('Goto room entrance')
-        logger.info(f'Goto room entrance, is_normal={is_normal}')
+        # Approach the entrance from two grids below it.
         while 1:
             if self.appear(MAP_EXIT, offset=(20, 20)):
                 break
 
-            # 2 grids below the entrance
-            self.relative_goto(has_fleet_step=True, near_by=True, relative_position=(3, -2), is_port=True)
-
-            self.update_os()
-            self.predict()
-            self.predict_radar()
-            grid = self.radar.select(is_port=True).first_or_none()
-            if grid is not None and grid.location == (-3, 2):
-                logger.info('At room entrance')
+            result = self.relative_goto(has_fleet_step=True, near_by=True, relative_position=(3, -2), is_port=True)
+            if result == 'arrived':
                 break
 
         logger.hr('Enter room entrance')
         while 1:
             if self.appear(MAP_EXIT, offset=(20, 20)):
-                logger.info('Entered boss room')
                 break
 
-            if is_normal:
-                self.relative_goto(has_fleet_step=True, near_by=True, is_exclamation=True)
-            else:
-                if self.radar.select(is_exclamation=True).count:
+            self.handle_tb_message()
+            self.predict_radar()
+            entrances = self.radar.select(is_exclamation=True)
+            if not is_normal:
+                if entrances:
                     logger.warning('Trying to enter month boss hard mode but is_exclamation exists')
-                    self.relative_goto(has_fleet_step=True, near_by=True, is_exclamation=True)
                 else:
-                    self.relative_goto(has_fleet_step=True, near_by=True, is_question=True)
+                    entrances = self.radar.select(is_question=True)
+            if not entrances:
+                self.device.screenshot()
+                continue
+            entrance = entrances.sort_by_camera_distance((0, 0))[0]
+            self._goto_waypoint(radar_waypoint(entrance.location, has_fleet_step=True))
+        logger.info('Entered boss room')
 
     def question_goto(self, has_fleet_step=False):
+        """Follow the first question mark on each radar scan until none remain or the route is blocked.
+
+        Args:
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+        """
         logger.hr('Question goto')
         while 1:
             # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
@@ -590,8 +628,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 self.device.screenshot()
                 continue
 
-            # Update local view
-            # Not screenshots taking, reuse the old one
+            self.handle_tb_message()
             self.update_os()
             self.predict()
             self.predict_radar()
@@ -602,80 +639,91 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 if self.fleet_reset_view():
                     self.wait_until_camera_stable()
                     continue
-            # Calculate destination
-            grids = self.radar.select(is_question=True)
-            if grids:
-                # Click way point
-                grid = location_ensure(grids[0])
-                grid = point_limit(grid, area=(-4, -2, 3, 2))
-                if has_fleet_step:
-                    grid = limit_walk(grid)
-                grid = self.convert_radar_to_local(grid)
-                self.device.click(grid)
-            else:
+
+            questions = self.radar.select(is_question=True)
+            if not questions:
                 logger.info('No question mark to goto, stop')
                 break
 
-            # Wait until arrived
-            # Having new screenshots
-            self.wait_until_walk_stable(confirm_timer=Timer(1.5, count=4), walk_out_of_step=False)
-
-    def month_boss_goto_additional(self, location=(0, 0), has_fleet_step=False, drop=None):
-        self.update_os()
-        self.predict()
-        self.predict_radar()
-
-        # Calculate destination
-        grids = self.radar.select(is_question=True)
-        if grids:
-            # Click way point
-            grid = np.add(location_ensure(grids[0]), location)
-            # Use the releative position of the question to find the entrance of the boss area
-            grid = np.add(grid, (1, -6))
-            grid = point_limit(grid, area=(-4, -2, 3, 2))
-            if has_fleet_step:
-                grid = limit_walk(grid)
-            if grid == (0, 0):
-                logger.info(f'Arrive destination: boss {location}')
-            grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
-        else:
-            logger.info('No boss to goto, stop')
-        self.wait_until_walk_stable(confirm_timer=Timer(1.5, count=4), walk_out_of_step=False, drop=drop)
-
-    def boss_goto(self, location=(0, 0), has_fleet_step=False, drop=None, is_month=False):
-        logger.hr('BOSS goto')
-
-        if is_month:
-            self.month_boss_goto_additional(location=location, has_fleet_step=has_fleet_step, drop=drop)
-
-        while 1:
-            # Update local view
-            # Not screenshots taking, reuse the old one
-            self.update_os()
-            self.predict()
-            self.predict_radar()
-
-            # Calculate destination
-            grids = self.radar.select(is_enemy=True)
-            if grids:
-                # Click way point
-                grid = np.add(location_ensure(grids[0]), location)
-                grid = point_limit(grid, area=(-4, -2, 3, 2))
-                if has_fleet_step:
-                    grid = limit_walk(grid)
-                if grid == (0, 0):
-                    logger.info(f'Arrive destination: boss {location}')
-                    break
-                grid = self.convert_radar_to_local(grid)
-                self.device.click(grid)
-            else:
-                logger.info('No boss to goto, stop')
+            waypoint = radar_waypoint(questions[0].location, has_fleet_step)
+            result = self._goto_waypoint(waypoint, view_ready=True)
+            if result == 'unreachable':
+                self.predict_radar()
+                break
+            if result == 'arrived':
                 break
 
-            # Wait until arrived
-            # Having new screenshots
-            self.wait_until_walk_stable(confirm_timer=Timer(4, count=6), walk_out_of_step=False, drop=drop)
+    def month_boss_approach(self, relative_position=(0, 0), has_fleet_step=True, drop=None):
+        """Use question marks to approach the monthly boss before it appears on radar.
+
+        Args:
+            relative_position (tuple): Same offset as in boss_goto, applied to the
+                position estimated from question marks. A standby fleet (nonzero
+                offset) takes at most one approach waypoint before rescanning for the boss.
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+            drop (DropImage): Optional drop recorder.
+
+        Returns:
+            str or None: The standby waypoint result or 'combat' if a fight occurred.
+                Return None when the boss is visible or a standby fleet has no question mark.
+        """
+        second_move = False
+        while 1:
+            self.handle_tb_message()
+            self.predict_radar()
+            if self.radar.select(is_enemy=True):
+                return
+
+            questions = self.radar.select(is_question=True)
+            if not questions:
+                if relative_position != (0, 0):
+                    return
+                self.device.screenshot()
+                continue
+
+            if second_move and questions.count > 1:
+                destination = questions[1].location
+            else:
+                offset = (1, -7) if second_move else (1, -6)
+                destination = np.add(questions[0].location, offset)
+            waypoint = radar_waypoint(np.add(destination, relative_position), has_fleet_step)
+            result = self._goto_waypoint(waypoint, drop=drop)
+            # Standby fleets only use a single question mark to get in range.
+            if relative_position != (0, 0) or result == 'combat':
+                return result
+            second_move = not second_move
+
+    def boss_goto(self, relative_position=(0, 0), has_fleet_step=False, drop=None):
+        """Follow the boss on radar, recalculating the destination after each move.
+
+        Args:
+            relative_position (tuple): Fixed grid offset (dx, dy) from the boss.
+                (0, 0) attacks the boss. A nonzero offset selects a standby tile,
+                e.g. (-1, -1) is one tile left and one tile above the boss.
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+            drop (DropImage): Optional drop recorder.
+
+        Returns:
+            str or None: 'arrived', 'combat' or 'unreachable'. None if no enemy is on radar.
+        """
+        logger.hr('BOSS goto')
+        while 1:
+            self.handle_tb_message()
+            self.predict_radar()
+            boss = self.radar.select(is_enemy=True).first_or_none()
+            if boss is None:
+                logger.info('No boss on radar')
+                return None
+
+            waypoint = radar_waypoint(np.add(boss.location, relative_position), has_fleet_step)
+            # Clipping a standby destination behind the boss can land on the boss itself.
+            if relative_position != (0, 0) and waypoint == boss.location:
+                x, y = waypoint
+                waypoint = (x + 1 if x <= 0 else x - 1, y)
+            wait_for = 'combat' if waypoint == boss.location else 'stop'
+            result = self._goto_waypoint(waypoint, wait_for=wait_for, drop=drop)
+            if result in ('arrived', 'combat', 'unreachable'):
+                return result
 
     def get_boss_leave_button(self):
         for grid in self.view:
@@ -762,8 +810,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         All fleets take turns in attacking the boss.
 
         Args:
-            has_fleet_step (bool):
-            is_month (bool)
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+            is_month (bool): Approach via question marks before tracking the monthly boss.
 
         Returns:
             bool: If success to clear.
@@ -802,28 +850,27 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
                 # Check fleet
                 self.handle_os_map_fleet_lock(enable=False)
-                if self.fleet_low_resolve_appear():
+                standby = self.fleet_low_resolve_appear()
+                relative_position = fleet.standby_loca if standby else (0, 0)
+                if standby:
                     logger.warning('Skip using current fleet because of the low resolve debuff')
-                    self.boss_goto(location=fleet.standby_loca, has_fleet_step=has_fleet_step, drop=drop,
-                                   is_month=is_month)
+                    if relative_position == (0, 0):
+                        continue
+
+                approach = None
+                if is_month:
+                    approach = self.month_boss_approach(relative_position, has_fleet_step, drop)
+                result = self.boss_goto(relative_position, has_fleet_step, drop)
+                if result is None:
+                    result = approach
+                if standby:
                     continue
 
-                # Ensure boss is appear
-                if is_month:
-                    while not self.radar.select(is_enemy=True):
-                        self.relative_goto(has_fleet_step=True, is_question=True, relative_position=(1, -6), index=0)
-                        try:
-                            self.relative_goto(has_fleet_step=True, is_question=True, index=1)
-                        except IndexError:
-                            self.relative_goto(has_fleet_step=True, is_question=True, relative_position=(1, -7),
-                                               index=0)
-
-                # Attack
-                self.boss_goto(location=(0, 0), has_fleet_step=has_fleet_step, drop=drop, is_month=is_month)
-
-                # End
+                # The monthly room also has question marks on the approach.
                 self.predict_radar()
-                if self.radar.select(is_question=True):
+                if is_month and (result != 'combat' or self.radar.select(is_enemy=True)):
+                    logger.info('Monthly boss clear not confirmed')
+                elif self.radar.select(is_question=True):
                     logger.info('BOSS clear')
                     if drop.count:
                         drop.add(self.device.image)
@@ -833,7 +880,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 # Standby
                 self.boss_leave()
                 if fleet.standby_loca != (0, 0):
-                    self.boss_goto(location=fleet.standby_loca, has_fleet_step=has_fleet_step, drop=drop)
+                    self.boss_goto(relative_position=fleet.standby_loca,
+                                   has_fleet_step=has_fleet_step, drop=drop)
                 else:
                     if drop.count:
                         drop.add(self.device.image)
@@ -911,7 +959,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
     @staticmethod
     def fleet_walk_limit(outside, step=3):
-        if np.linalg.norm(outside) <= 3:
+        if np.linalg.norm(outside) <= step:
             return outside
         if step == 1:
             grids = np.array([
@@ -920,14 +968,15 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         else:
             grids = np.array([
                 (0, -3), (0, 3), (-3, 0), (3, 0),
-                (2, -2), (2, 2), (-2, 2), (2, 2),
+                (2, -2), (2, 2), (-2, 2), (-2, -2),
             ])
         degree = np.sum(grids * outside, axis=1) / np.linalg.norm(grids, axis=1) / np.linalg.norm(outside)
-        return grids[np.argmax(degree)]
+        return tuple(grids[np.argmax(degree)])
 
     _nearest_object_click_timer = Timer(2)
 
     def click_nearest_object(self):
+        """Run one semi-auto move, returning whether a waypoint was clicked."""
         if not self._nearest_object_click_timer.reached():
             return False
         if not self.appear(MAP_GOTO_GLOBE, offset=(200, 20)):
@@ -935,22 +984,30 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         if self.appear(PORT_ENTER, offset=(20, 20)):
             return False
 
-        self.update_os()
-        self.view.predict()
-        self.radar.predict(self.device.image)
-        self.radar.show()
+        if self.walk_badge_appear():
+            return False
+        if self.handle_tb_message():
+            return False
+        self.predict_radar()
         nearest = self.radar.nearest_object()
         if nearest is None:
             self._nearest_object_click_timer.reset()
             return False
 
         step = 1 if self.appear(FLEET_EMP_DEBUFF, offset=(50, 20)) else 3
-        nearest = self.fleet_walk_limit(nearest.location, step=step)
-        try:
-            nearest = self.convert_radar_to_local(nearest)
-        except KeyError:
-            logger.info('Radar grid not on local map')
+        waypoint = self.fleet_walk_limit(nearest.location, step=step)
+        self.update_os()
+        self.view.predict()
+        grid = self._waypoint_grid(waypoint)
+        if grid is None:
             self._nearest_object_click_timer.reset()
             return False
-        self.device.click(nearest)
-        self._nearest_object_click_timer.reset()
+
+        # Skipping the scene can skip the required shop or event choice too.
+        with self.config.temporary(STORY_ALLOW_SKIP=False):
+            result = self.os_goto(grid)
+        if result in ('recheck', 'unreachable'):
+            self._nearest_object_click_timer.reset()
+        else:
+            self._nearest_object_click_timer.clear()
+        return True

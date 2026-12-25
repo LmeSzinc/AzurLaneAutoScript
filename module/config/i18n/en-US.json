@@ -2903,7 +2903,7 @@
   "OpsiDaemon": {
     "_info": {
       "name": "OpSi Semi-auto Clicking",
-      "help": "Useful when attacking logger zones or OpSi story, can save on tons of manual clicks\nAlas will click combat preparation, click combat drop, skip story, and close popups\nYou only need to choose the enemies and switch to different zones yourself"
+      "help": "Alas handles battle preparation, results, stories and popups. Switch zones manually. If automatic clearing is off, select targets yourself."
     },
     "RepairShip": {
       "name": "Repair Ships When Nearing Port",
@@ -2911,7 +2911,7 @@
     },
     "SelectEnemy": {
       "name": "Clear nearby enemies and resources",
-      "help": "Clean nearby enemies and resources, and find new enemies or materials after cleaning, which usually clears the entire map. If some of them haven't been cleared, you need to solve them manually"
+      "help": "Alas targets nearby enemies and resources, fights battles and buys items from Akashi using your Akashi Shop Filter. Handle any missed targets or incorrect clicks manually."
     }
   },
   "EventStory": {
