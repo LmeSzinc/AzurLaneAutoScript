@@ -143,10 +143,8 @@ class Device(Screenshot, Control, AppControl):
         # if self.config.Emulator_ScreenshotMethod != 'nemu_ipc' and self.config.Emulator_ControlMethod == 'nemu_ipc':
         #     logger.warning('When not using nemu_ipc, both screenshot and control should not use nemu_ipc')
         #     self.config.Emulator_ControlMethod = 'minitouch'
-        # Allow Hermit on VMOS only
-        if self.config.Emulator_ControlMethod == 'Hermit' and not self.is_vmos:
-            logger.warning('ControlMethod Hermit is allowed on VMOS only')
-            self.config.Emulator_ControlMethod = 'MaaTouch'
+        # Hermit is selected explicitly by the user.
+        # Do not gate it by the forwarded ADB port: AndVM's Serial port is dynamic.
         if self.config.Emulator_ScreenshotMethod == 'ldopengl' \
                 and self.config.Emulator_ControlMethod == 'minitouch':
             logger.warning('Use MaaTouch on ldplayer')
