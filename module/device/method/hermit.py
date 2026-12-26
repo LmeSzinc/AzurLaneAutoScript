@@ -48,9 +48,8 @@ def retry(func):
                 text = str(e)
                 if 'Connection aborted' in text:
                     # Hermit not installed or not running
-                    # ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
+                    # Do not adb_reconnect here: AndVM's forwarded port becomes offline after adb disconnect.
                     def init():
-                        self.adb_reconnect()
                         self.hermit_init()
                 else:
                     # Lost connection, adb server was killed
@@ -112,18 +111,20 @@ class Hermit(Adb):
     def hermit_init(self):
         logger.hr('Hermit init')
 
-        self.app_stop_adb(self._hermit_package_name)
-        # self.uninstall_hermit()
+        package = self._hermit_package_name
+        installed = self.adb_shell(['pm', 'path', package]).strip()
+        if not installed.startswith('package:'):
+            logger.warning(f'{package} not found, installing hermit')
+            self.adb_command(['install', '-r', '-t', self.config.HERMIT_FILEPATH_LOCAL])
+
+        self.app_stop_adb(package)
 
         logger.info('Try to start hermit')
-        if self.app_start_adb(self._hermit_package_name, allow_failure=True):
-            # Success to start hermit
+        if self.app_start_adb(package, allow_failure=True):
             logger.info('Success to start hermit')
         else:
-            # Hermit not installed
-            logger.warning(f'{self._hermit_package_name} not found, installing hermit')
-            self.adb_command(['install', '-t', self.config.HERMIT_FILEPATH_LOCAL])
-            self.app_start_adb(self._hermit_package_name)
+            logger.critical(f'{package} start failed, check {self.config.HERMIT_FILEPATH_LOCAL}')
+            raise RequestHumanTakeover
 
         # Enable accessibility service
         self.hermit_enable_accessibility()

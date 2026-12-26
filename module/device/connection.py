@@ -118,7 +118,7 @@ class Connection(ConnectionAttr):
             self.detect_device()
 
         # Connect
-        self.adb_connect(wait_device=False)
+        self.adb_connect(wait_device=self.is_network_device)
         logger.attr('AdbDevice', self.adb)
 
         # Package
@@ -698,7 +698,7 @@ class Connection(ConnectionAttr):
         cmd = ['push', local, remote]
         return self.adb_command(cmd)
 
-    def _wait_device_appear(self, serial, first_devices=None):
+    def _wait_device_appear(self, serial, first_devices=None, timeout=5.2):
         """
         Args:
             serial:
@@ -707,8 +707,7 @@ class Connection(ConnectionAttr):
         Returns:
             bool: If appear
         """
-        # Wait a little longer than 5s
-        timeout = Timer(5.2).start()
+        timer = Timer(timeout).start()
         first_log = True
         while 1:
             if first_devices is not None:
@@ -721,7 +720,7 @@ class Connection(ConnectionAttr):
                 if device.serial == serial and device.status == 'device':
                     return True
             # Delay and check later
-            if timeout.reached():
+            if timer.reached():
                 break
             if first_log:
                 logger.info(f'Waiting device appear: {serial}')
@@ -746,8 +745,15 @@ class Connection(ConnectionAttr):
         """
         # Disconnect offline device before connecting
         devices = self.list_device()
+        target_offline = False
         for device in devices:
             if device.status == 'offline':
+                if device.serial == self.serial and not self.config.Emulator_AdbDisconnectOnOffline:
+                    logger.warning(
+                        f'Target device {device.serial} is offline, skip adb disconnect'
+                    )
+                    target_offline = True
+                    continue
                 logger.warning(f'Device {device.serial} is offline, disconnect it before connecting')
                 msg = self.adb_client.disconnect(device.serial)
                 if msg:
@@ -758,6 +764,15 @@ class Connection(ConnectionAttr):
                 pass
             else:
                 logger.warning(f'Device {device.serial} is is having a unknown status: {device.status}')
+
+        if target_offline:
+            if wait_device and self._wait_device_appear(self.serial, timeout=15):
+                return True
+            logger.warning(
+                f'Target device {self.serial} is offline. '
+                f'Restart its ADB forward and retry.'
+            )
+            raise EmulatorNotRunningError
 
         # Skip connecting emulator-5554 and android phones, as they should be auto connected once plugged in
         if 'emulator-' in self.serial:
@@ -786,6 +801,9 @@ class Connection(ConnectionAttr):
             # Connected to 127.0.0.1:59865
             # Already connected to 127.0.0.1:59865
             if 'connected' in msg:
+                if wait_device and not self._wait_device_appear(self.serial, timeout=15):
+                    logger.warning(f'Connected to {self.serial}, but device is not online')
+                    continue
                 return True
             # bad port number '598265' in '127.0.0.1:598265'
             elif 'bad port' in msg:
@@ -905,7 +923,8 @@ class Connection(ConnectionAttr):
             self.adb_connect()
             self.detect_device()
         else:
-            self.adb_disconnect()
+            if self.config.Emulator_AdbDisconnectOnOffline:
+                self.adb_disconnect()
             self.adb_connect()
             self.detect_device()
 

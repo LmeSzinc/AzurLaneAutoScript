@@ -484,6 +484,10 @@
     "AdbRestart": {
       "name": "Emulator.AdbRestart.name",
       "help": "Emulator.AdbRestart.help"
+    },
+    "AdbDisconnectOnOffline": {
+      "name": "デバイスがオフラインのときに ADB を切断",
+      "help": "再接続前にオフラインデバイスで adb disconnect を実行します。AndVM など転送 ADB ポートを使うデバイスでは無効にしてください。切断後にポートが復旧しない場合があります。"
     }
   },
   "EmulatorInfo": {

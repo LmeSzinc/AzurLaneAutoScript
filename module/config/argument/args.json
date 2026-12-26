@@ -146,6 +146,10 @@
       "AdbRestart": {
         "type": "checkbox",
         "value": false
+      },
+      "AdbDisconnectOnOffline": {
+        "type": "checkbox",
+        "value": true
       }
     },
     "EmulatorInfo": {
