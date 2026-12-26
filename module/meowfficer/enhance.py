@@ -54,6 +54,7 @@ class MeowfficerEnhance(MeowfficerBase):
         # Must confirm selected
         # Dotted yellow/white circle
         # around target meowfficer
+        attempts = 0
         click_timer = Timer(3, count=6)
         while 1:
             if skip_first_screenshot:
@@ -65,11 +66,17 @@ class MeowfficerEnhance(MeowfficerBase):
                 click_timer.reset()
                 continue
 
-            if self.image_color_count(MEOWFFICER_SELECT_GRID[x, y], color=(255, 255, 255), threshold=9, count=100):
-                break
+            # A dotted ring can cover only 98 white pixels. An unselected
+            # bottom-row label can contribute a full 70-pixel scanline.
+            if self.image_color_count(MEOWFFICER_SELECT_GRID[x, y], color=(255, 255, 255), threshold=9, count=85):
+                return True
 
             if click_timer.reached():
+                if attempts >= 3:
+                    logger.warning(f'Could not confirm selection of meowfficer {index + 1}')
+                    return False
                 self.device.click(MEOWFFICER_FEED_GRID[x, y])
+                attempts += 1
                 click_timer.reset()
 
     def meow_feed_scan(self):
@@ -344,7 +351,8 @@ class MeowfficerEnhance(MeowfficerBase):
         for _ in range(2):
             # Select target meowfficer
             # for enhancement
-            self._meow_select()
+            if not self._meow_select():
+                return 'selection_failed'
 
             if self._meow_get_level() >= 30:
                 logger.info('Current meowfficer is already leveled max')
