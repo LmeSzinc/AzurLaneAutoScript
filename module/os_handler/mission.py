@@ -11,6 +11,14 @@ from module.os.globe_operation import GlobeOperation
 from module.os.globe_zone import Zone, ZoneManager
 from module.os_handler.assets import *
 
+# Search offsets of the 4 visible slots in mission list, from top to bottom
+MISSION_LIST_SLOT_OFFSETS = [
+    (-20, -50, 20, 50),
+    (-20, 63, 20, 163),
+    (-20, 176, 20, 276),
+    (-20, 289, 20, 389)
+]
+
 
 class MissionAtCurrentZone(Exception):
     pass
@@ -114,16 +122,20 @@ class MissionHandler(GlobeOperation, ZoneManager):
         """
         self.os_mission_enter()
 
-        checkout_offset = (20, 20)
-        if self.appear(MISSION_MONTHLY_BOSS, offset=(20, 20)):
-            # If monthly BOSS hasn't been killed, there is always a task.
-            logger.info('Monthly BOSS mission found, checking missions bellow it')
-            checkout_offset = (-20, 100, 20, 150)
+        checkout_offset = None
 
-        if not self.match_template_color(MISSION_CHECKOUT, offset=checkout_offset):
+        for offset in MISSION_LIST_SLOT_OFFSETS:
+            # Monthly BOSS also has MISSION_CHECKOUT, skip it
+            if self.appear(MISSION_MONTHLY_BOSS, offset=offset):
+                continue
             # If not having enough items to claim a mission,
             # there will still be MISSION_CHECKOUT, but button is transparent.
             # So here needs to use both template matching and color detection.
+            if self.match_template_color(MISSION_CHECKOUT, offset=offset):
+                checkout_offset = offset
+                break
+
+        if not checkout_offset:
             logger.info('No more OS missions')
             self.os_mission_quit()
             return False
