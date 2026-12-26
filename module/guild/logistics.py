@@ -267,6 +267,8 @@ class GuildLogistics(GuildBase):
         exchange_interval = Timer(1.5, count=3)
         click_interval = Timer(0.5, count=1)
         supply_checked = False
+        supply_clicked = False
+        purchase_confirmed = False
         mission_checked = False
         exchange_checked = False
         exchange_count = 0
@@ -278,7 +280,20 @@ class GuildLogistics(GuildBase):
                 self.device.screenshot()
 
             # Handle all popups
-            if self.handle_popup_confirm('GUILD_LOGISTICS'):
+            # A successful purchase still needs a click to claim the supply.
+            # If that click opens another purchase prompt, funds may be short.
+            if supply_clicked and purchase_confirmed:
+                if self.handle_popup_cancel('GUILD_LOGISTICS'):
+                    logger.warning('Guild supply purchase prompted again, skipping supply')
+                    supply_checked = True
+                    supply_clicked = False
+                    confirm_timer.reset()
+                    exchange_interval.reset()
+                    continue
+            elif self.handle_popup_confirm('GUILD_LOGISTICS'):
+                if supply_clicked:
+                    purchase_confirmed = True
+                    supply_clicked = False
                 confirm_timer.reset()
                 exchange_interval.reset()
                 continue
@@ -295,11 +310,13 @@ class GuildLogistics(GuildBase):
                 if not supply_checked and self._guild_logistics_supply_available():
                     if click_interval.reached():
                         self.device.click(GUILD_SUPPLY)
+                        supply_clicked = True
                         click_interval.reset()
                     confirm_timer.reset()
                     continue
                 else:
                     supply_checked = True
+                    supply_clicked = False
                 # Mission
                 if not mission_checked and self._guild_logistics_mission_available():
                     if click_interval.reached():
