@@ -968,7 +968,8 @@
       "help": "Fleet.Fleet1Formation.help",
       "line_ahead": "line_ahead",
       "double_line": "double_line",
-      "diamond": "diamond"
+      "diamond": "diamond",
+      "fantasque": "fantasque"
     },
     "Fleet1Mode": {
       "name": "Fleet.Fleet1Mode.name",
@@ -1003,7 +1004,8 @@
       "help": "Fleet.Fleet2Formation.help",
       "line_ahead": "line_ahead",
       "double_line": "double_line",
-      "diamond": "diamond"
+      "diamond": "diamond",
+      "fantasque": "fantasque"
     },
     "Fleet2Mode": {
       "name": "Fleet.Fleet2Mode.name",

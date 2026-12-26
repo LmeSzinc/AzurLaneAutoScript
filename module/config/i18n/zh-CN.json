@@ -968,7 +968,8 @@
       "help": "",
       "line_ahead": "单纵阵",
       "double_line": "复纵阵",
-      "diamond": "轮形阵"
+      "diamond": "轮形阵",
+      "fantasque": "fantasque"
     },
     "Fleet1Mode": {
       "name": "一队自律模式",
@@ -1003,7 +1004,8 @@
       "help": "",
       "line_ahead": "单纵阵",
       "double_line": "复纵阵",
-      "diamond": "轮形阵"
+      "diamond": "轮形阵",
+      "fantasque": "fantasque"
     },
     "Fleet2Mode": {
       "name": "二队自律模式",

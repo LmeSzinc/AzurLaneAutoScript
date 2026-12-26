@@ -1,16 +1,68 @@
+import numpy as np
+
+from module.base.timer import Timer
+from module.base.utils import area_pad
 from module.combat.assets import GET_ITEMS_1
 from module.handler.assets import *
 from module.handler.info_handler import InfoHandler
 from module.logger import logger
 from module.template.assets import (TEMPLATE_FORMATION_1, TEMPLATE_FORMATION_2,
-                                    TEMPLATE_FORMATION_3)
+                                    TEMPLATE_FORMATION_3, TEMPLATE_FORMATION_FANTASQUE)
 from module.ui.switch import Switch
 
+class FormationSwitch(Switch):
+    def get(self, main):
+        current = 'unknown'
+        for data in self.state_list:
+            button = data['check_button']
+            if main.appear(button, offset=data['offset']) and self._has_gold_frame(main, button):
+                current = data['state']
+        return current
+
+    def set(self, state, main):
+        logger.info(f'{self.name} set to {state}')
+        target = self.get_data(state)
+        click_timer = Timer(1, count=2)
+        missing_timer = Timer(2, count=4).start()
+        for _ in main.loop(timeout=10):
+            if self.get(main=main) == state:
+                return True
+            # Fantasque button is always visible if the fleet has it
+            if state == 'fantasque':
+                if main.appear(target['check_button'], offset=target['offset']):
+                    missing_timer.reset()
+                elif missing_timer.reached():
+                    logger.warning('Fleet has no fantasque formation')
+                    return False
+            if not click_timer.reached():
+                continue
+            # Fantasque has its own button, the other three share one
+            for data in self.state_list:
+                if (data['state'] == 'fantasque') != (state == 'fantasque'):
+                    continue
+                if main.appear(data['check_button'], offset=data['offset']):
+                    main.device.click(data['check_button'])
+                    click_timer.reset()
+                    break
+        logger.warning(f'Failed to set formation to {state}')
+        return False
+
+    @staticmethod
+    def _has_gold_frame(main, button, pad=9, band=6, count=300):
+        area = area_pad(button.button, pad=-pad)
+        image = main.image_crop(area, copy=False)
+        diff = np.abs(image[:, :, :3].astype(int) - (249, 222, 74))
+        gold = diff.max(axis=2) <= 30
+        gold[band:-band, band:-band] = False
+        total = int(gold.sum())
+        return total > count
+
 # 2023.10.19, icons on one row increased from 2 to 3
-FORMATION = Switch('Formation', offset=(100, 200))
+FORMATION = FormationSwitch('Formation', offset=(100, 200))
 FORMATION.add_state('line_ahead', check_button=FORMATION_1)
 FORMATION.add_state('double_line', check_button=FORMATION_2)
 FORMATION.add_state('diamond', check_button=FORMATION_3)
+FORMATION.add_state('fantasque', check_button=FORMATION_FANTASQUE)
 
 SUBMARINE_HUNT = Switch('Submarine_hunt', offset=(200, 200))
 SUBMARINE_HUNT.add_state('on', check_button=SUBMARINE_HUNT_ON)
@@ -64,7 +116,7 @@ class StrategyHandler(InfoHandler):
     def strategy_set_execute(self, formation=None, sub_view=None, sub_hunt=None):
         """
         Args:
-            formation (str): 'line_ahead', 'double_line', 'diamond', or None for don't change
+            formation (str): 'line_ahead', 'double_line', 'diamond', 'fantasque', or None for don't change
             sub_view (bool):
             sub_hunt (bool):
 
@@ -92,6 +144,16 @@ class StrategyHandler(InfoHandler):
             else:
                 logger.warning('Setting up submarine_hunt but no icon appears')
 
+    def strategy_verify(self, expected_formation, timeout=1.0):
+        actual = 'unknown'
+        for _ in self.loop(skip_first=False, timeout=timeout):
+            actual = self._strategy_get_from_map_buff()
+            if actual == expected_formation:
+                logger.info(f'Formation verified: {actual}')
+                return True
+        logger.warning(f'Formation verify failed: expected {expected_formation}, got {actual}')
+        return False
+
     def handle_strategy(self, index):
         """
 
@@ -115,6 +177,9 @@ class StrategyHandler(InfoHandler):
             sub_view=False,
             sub_hunt=bool(self.config.Submarine_Fleet) and self.config.Submarine_Mode in ['hunt_only', 'hunt_and_boss']
         )
+        if not self.strategy_verify(expected_formation):
+            self.strategy_close()
+            return False
         self.strategy_close()
         self.__setattr__(f'fleet_{index}_formation_fixed', True)
         return True
@@ -131,6 +196,8 @@ class StrategyHandler(InfoHandler):
             buff = 'line_ahead'
         elif TEMPLATE_FORMATION_3.match(image):
             buff = 'diamond'
+        elif TEMPLATE_FORMATION_FANTASQUE.match(image):
+            buff = 'fantasque'
         else:
             buff = 'unknown'
 
