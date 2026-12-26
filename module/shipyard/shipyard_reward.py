@@ -188,21 +188,20 @@ class RewardShipyard(ShipyardUI):
         # right-aligned together
         # Retrieve information from page_main instead
         self.ui_ensure(page_main)
-        timeout = Timer(1, count=1).start()
-        skip_first_screenshot = True
+        # The main page can appear before the coin digits finish rendering.
+        timeout = Timer(2, count=2).start()
+        previous = self._shipyard_get_coin()
         while True:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-
-            self._coin_count = self._shipyard_get_coin()
-
-            if self._coin_count > 0:
+            self.device.screenshot()
+            coins = self._shipyard_get_coin()
+            if coins > 0 and coins == previous:
+                self._coin_count = coins
                 break
             if timeout.reached():
-                logger.warning('Assumes that OCR_COIN is in the right place')
+                logger.warning('Unstable coin count, only buying free blueprints')
+                self._coin_count = 0
                 break
+            previous = coins
 
         self.ui_goto(page_shipyard)
         if not self.shipyard_set_focus(series=series, index=index) \
