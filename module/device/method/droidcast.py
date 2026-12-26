@@ -20,6 +20,10 @@ class DroidCastVersionIncompatible(Exception):
     pass
 
 
+class DroidCastNotRunning(Exception):
+    pass
+
+
 def retry(func):
     @wraps(func)
     def retry_wrapper(self, *args, **kwargs):
@@ -64,6 +68,12 @@ def retry(func):
             # requests.exceptions.ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
             # ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=20482): Read timed out. (read timeout=3)
             except (requests.exceptions.ConnectionError, requests.exceptions.ReadTimeout) as e:
+                logger.error(e)
+
+                def init():
+                    self.droidcast_init()
+            # DroidCast process is alive but not listening, or failed to start
+            except DroidCastNotRunning as e:
                 logger.error(e)
 
                 def init():
@@ -309,6 +319,12 @@ class DroidCast(Uiautomator2):
             except requests.exceptions.ConnectionError:
                 logger.attr('DroidCast', 'offline')
 
+        # DroidCast_raw may fail to bind the port silently when the old instance
+        # hasn't released it yet, leaving a process alive but not listening.
+        # HTTP checks alone cannot tell this from a normal startup.
+        if not self._droidcast_port_listening():
+            raise DroidCastNotRunning('DroidCast is not listening on port 53516 after startup timeout')
+
         logger.warning('Wait DroidCast startup timeout, assume started')
         return False
 
@@ -339,6 +355,32 @@ class DroidCast(Uiautomator2):
         Stop DroidCast processes.
         """
         logger.info('Stopping DroidCast')
+        killed = False
         for proc in self._iter_droidcast_proc():
             logger.info(f'Kill pid={proc.pid}')
             self.adb_shell(['kill', '-s', 9, proc.pid])
+            killed = True
+        if killed:
+            # kill -9 is asynchronous. Starting a new instance before the old one
+            # releases port 53516 makes DroidCast_raw fail to bind silently and
+            # keep running without listening.
+            timeout = Timer(5).start()
+            while self._droidcast_port_listening():
+                if timeout.reached():
+                    logger.warning('Wait DroidCast port release timeout')
+                    break
+                self.sleep(0.25)
+
+    def _droidcast_port_listening(self) -> bool:
+        """
+        Check if port 53516 is in LISTEN state on the device,
+        by reading /proc/net/tcp and /proc/net/tcp6.
+        """
+        resp = self.adb_shell(['cat', '/proc/net/tcp', '/proc/net/tcp6'])
+        for line in resp.splitlines():
+            fields = line.split()
+            # sl local_address rem_address st ...
+            # st 0A means TCP_LISTEN, 53516 = 0xD10C
+            if len(fields) > 3 and fields[3] == '0A' and fields[1].endswith(':D10C'):
+                return True
+        return False
