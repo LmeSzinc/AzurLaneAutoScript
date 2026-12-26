@@ -55,6 +55,7 @@ Emulator:
     ]
   ScreenshotDedithering: false
   AdbRestart: false
+  AdbDisconnectOnOffline: true
 EmulatorInfo:
   Emulator:
     value: auto
