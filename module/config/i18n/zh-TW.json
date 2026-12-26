@@ -484,6 +484,10 @@
     "AdbRestart": {
       "name": "在檢測不到設備的時候嘗試重啟adb",
       "help": ""
+    },
+    "AdbDisconnectOnOffline": {
+      "name": "裝置離線時斷開 ADB",
+      "help": "重新連線前先對離線裝置執行 adb disconnect。AndVM 等轉送 ADB 連接埠的裝置建議關閉，否則斷開後連接埠可能無法恢復"
     }
   },
   "EmulatorInfo": {

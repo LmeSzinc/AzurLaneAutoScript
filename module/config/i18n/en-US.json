@@ -484,6 +484,10 @@
     "AdbRestart": {
       "name": "Try to restart adb when no device found",
       "help": ""
+    },
+    "AdbDisconnectOnOffline": {
+      "name": "Disconnect ADB when device is offline",
+      "help": "Run adb disconnect for offline devices before reconnecting. Disable for forwarded ADB endpoints such as AndVM, which may not recover after disconnect."
     }
   },
   "EmulatorInfo": {
