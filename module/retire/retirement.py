@@ -2,7 +2,7 @@ from module.base.button import ButtonGrid
 from module.base.timer import Timer
 from module.base.utils import color_similar, get_color, resize
 from module.combat.assets import GET_ITEMS_1
-from module.exception import RequestHumanTakeover, ScriptError
+from module.exception import GameStuckError, RequestHumanTakeover, ScriptError
 from module.handler.assets import AUTO_SEARCH_MAP_OPTION_OFF, AUTO_SEARCH_MAP_OPTION_ON
 from module.logger import logger
 from module.retire.assets import *
@@ -563,7 +563,8 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
         Returns:
             Button: Button to click to remove ship from retire list
         """
-        swipe_count = 0
+        best_position = 1.0
+        stalled = 0
         disappear_confirm = Timer(2, count=6)
         top_checked = False
         while 1:
@@ -593,16 +594,22 @@ class Retirement(Enhancement, QuickRetireSettingHandler):
                 logger.info('Find common CV from bottom to top')
                 RETIRE_CONFIRM_SCROLL.set_bottom(main=self)
                 continue
+
+            position = RETIRE_CONFIRM_SCROLL.cal_position(main=self)
+            if position < RETIRE_CONFIRM_SCROLL.edge_threshold:
+                logger.info('Scroll bar reached top, stop')
+                break
+            # Large retirement lists need more than a fixed number of swipes.
+            # Only clear repeated swipe records after measurable progress.
+            if position < best_position - 0.01:
+                best_position = position
+                stalled = 0
+                self.device.click_record_remove(RETIRE_CONFIRM_SCROLL.name)
             else:
-                if RETIRE_CONFIRM_SCROLL.at_top(main=self):
-                    logger.info('Scroll bar reached top, stop')
-                    break
-                # Swipe prev page
-                if swipe_count >= 7:
-                    logger.info('Reached maximum swipes to find common CV')
-                    break
-                RETIRE_CONFIRM_SCROLL.prev_page(main=self)
-                swipe_count += 1
+                stalled += 1
+                if stalled >= 4:
+                    raise GameStuckError('Retirement list stopped moving while looking for a common CV')
+            RETIRE_CONFIRM_SCROLL.prev_page(main=self)
 
         return button
 
