@@ -6,6 +6,7 @@ from module.base.button import ButtonGrid
 from module.base.decorator import cached_property
 from module.base.mask import Mask
 from module.base.utils import color_mask, rgb2luma, load_image, random_rectangle_vector, area_offset, crop
+from module.exception import GameStuckError
 from module.island_handler.assets import *
 from module.island.data import DIC_ISLAND_TECHNOLOGY
 from module.island.ui import IslandUI
@@ -141,13 +142,11 @@ class IslandTechnologyScanner(IslandUI):
         for tab in [2, 3, 4, 5, 6]:
             self.island_technology_side_navbar_ensure(tab=tab)
             self.technology_reset_view(skip_first_screenshot=False)
-            position_x_old = None
+            unseen = set(technology_by_tab[tab - 2])
+            stalled = 0
             for _ in self.loop():
                 position_x = self.get_technology_view_position(tab=tab)
-                if position_x_old is not None:
-                    if position_x - position_x_old < 5:
-                        break
-                position_x_old = position_x
+                before = len(unseen)
                 for index, (tech_pos_x, tech_pos_y) in technology_by_tab[tab - 2].items():
                     tech_pos_x_in_view = tech_pos_x - position_x
                     if (DETECTION_AREA[0] - BUTTON_AREA[0] <= LEFT_STRIP + tech_pos_x_in_view <= DETECTION_AREA[2] - BUTTON_AREA[2]
@@ -155,11 +154,19 @@ class IslandTechnologyScanner(IslandUI):
                             tech_pos_y > DETECTION_AREA_MASK[1] + BUTTON_AREA[1]
                             and LEFT_STRIP + tech_pos_x_in_view >= DETECTION_AREA_MASK[0]
                             )):
+                        unseen.discard(index)
                         tech_button = crop(self.device.image, area=area_offset(BUTTON_AREA, (LEFT_STRIP + tech_pos_x_in_view, tech_pos_y)))
                         luma = rgb2luma(tech_button)
                         color = np.mean(luma.flatten())
                         if color > 160:
                             all_technology[index]['active'] = True
+                # A missed swipe can leave the same viewport on screen. Locked
+                # technologies count towards coverage just like unlocked ones.
+                if not unseen:
+                    break
+                stalled = stalled + 1 if len(unseen) == before else 0
+                if stalled >= 3:
+                    raise GameStuckError(f'Island technology tab {tab} still has {len(unseen)} unseen technologies')
                 self._island_technology_swipe(forward=True)
                 self.device.click_record_remove('DRAG')
         return {index: info['active'] for index, info in all_technology.items()}
