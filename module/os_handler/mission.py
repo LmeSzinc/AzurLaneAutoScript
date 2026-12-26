@@ -87,6 +87,7 @@ class MissionHandler(GlobeOperation, ZoneManager):
                 continue
             if self.handle_map_get_items():
                 confirm_timer.reset()
+                self._os_mission_submitted = True
                 continue
             if self.handle_info_bar():
                 confirm_timer.reset()
