@@ -3,7 +3,7 @@ from datetime import datetime
 
 from module.campaign.campaign_status import CampaignStatus
 from module.coalition.assets import *
-from module.config.config_updater import COALITIONS, EVENTS, GEMS_FARMINGS, HOSPITAL, MARITIME_ESCORTS, RAIDS
+from module.config.config_updater import COALITIONS, EVENTS, GEMS_FARMINGS, HOSPITAL, RAIDS
 from module.config.utils import DEFAULT_TIME
 from module.logger import logger
 from module.ui.assets import CAMPAIGN_MENU_GOTO_EVENT, CAMPAIGN_MENU_NO_EVENT
@@ -94,7 +94,7 @@ class CampaignEvent(CampaignStatus):
             in: page_event or page_sp
         """
         limit = self.config.EventGeneral_TimeLimit
-        tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS + MARITIME_ESCORTS + HOSPITAL
+        tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS + HOSPITAL
         command = self.config.Scheduler_Command
         if command not in tasks or limit == DEFAULT_TIME:
             return False
@@ -255,7 +255,7 @@ class CampaignEvent(CampaignStatus):
         if command in GEMS_FARMINGS and self.stage_is_main(self.config.Campaign_Name):
             return False
 
-        tasks = RAIDS + COALITIONS + MARITIME_ESCORTS
+        tasks = RAIDS + COALITIONS
         tasks = [t for t in tasks if self.config.is_task_enabled(t)]
         if tasks:
             logger.info('New event ongoing, disable old raid event tasks')
@@ -270,7 +270,7 @@ class CampaignEvent(CampaignStatus):
         to be foolproof if user forgot to disable event tasks when event is over and another raid is ongoing
         """
         command = self.config.Scheduler_Command
-        if command not in RAIDS + COALITIONS + MARITIME_ESCORTS:
+        if command not in RAIDS + COALITIONS:
             return False
 
         events = [t for t in EVENTS if self.config.is_task_enabled(t)]

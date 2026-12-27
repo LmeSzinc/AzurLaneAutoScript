@@ -27,7 +27,7 @@ class ManualConfig:
     > IslandOrder > IslandTransport
     > Daily > Hard > OpsiAshBeacon > OpsiAshAssist > OpsiMonthBoss
     > Sos > EventSp > EventA > EventB > EventC > EventD
-    > RaidDaily > CoalitionSp > WarArchives > MaritimeEscort
+    > RaidDaily > CoalitionSp > WarArchives
     > Event > Event2 > Raid > Hospital > Coalition > Main > Main2 > Main3
     > IslandProduction
     > OpsiMeowfficerFarming
