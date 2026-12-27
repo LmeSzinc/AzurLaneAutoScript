@@ -2,9 +2,10 @@ from module.base.timer import Timer
 from module.campaign.campaign_event import CampaignEvent
 from module.exception import ScriptEnd, ScriptError
 from module.logger import logger
-from module.raid.assets import RAID_REWARDS
+from module.raid.assets import RAID_REWARDS, RPG_GOTO_STAGE, RPG_GOTO_STORY
 from module.raid.raid import Raid, raid_ocr
-from module.ui.page import page_campaign_menu, page_raid, page_rpg_stage
+from module.ui.page import page_campaign_menu, page_raid, page_rpg
+from module.ui.switch import Switch
 
 
 class RaidRun(Raid, CampaignEvent):
@@ -105,7 +106,12 @@ class RaidRun(Raid, CampaignEvent):
             if not self.is_raid_rpg():
                 self.ui_ensure(page_raid)
             else:
-                self.ui_ensure(page_rpg_stage)
+                self.ui_ensure(page_rpg)
+                # The button shows the mode it switches to.
+                mode_switch = Switch('RPGMode', offset=(30, 30))
+                mode_switch.add_state('story', RPG_GOTO_STAGE)
+                mode_switch.add_state('battle', RPG_GOTO_STORY)
+                mode_switch.set('battle', main=self)
                 self.raid_rpg_swipe()
             self.disable_event_on_raid()
 

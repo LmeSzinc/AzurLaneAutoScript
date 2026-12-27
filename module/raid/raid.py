@@ -12,7 +12,7 @@ from module.map.map_operation import MapOperation
 from module.ocr.ocr import Digit, DigitCounter
 from module.raid.assets import *
 from module.raid.combat import RaidCombat
-from module.ui.page import page_raid, page_rpg_stage
+from module.ui.page import page_raid, page_rpg
 
 
 class RaidCounterPostMixin(DigitCounter):
@@ -366,10 +366,8 @@ class Raid(MapOperation, RaidCombat, CampaignEvent):
     def raid_expected_end(self):
         if self.appear_then_click(RAID_REWARDS, offset=(30, 30), interval=3):
             return False
-        if self.is_raid_rpg():
-            return self.appear(page_rpg_stage.check_button, offset=(30, 30))
-        else:
-            return self.ui_page_appear(page_raid, offset=(30, 30))
+        page = page_rpg if self.is_raid_rpg() else page_raid
+        return self.ui_page_appear(page, offset=(30, 30))
 
     def raid_execute_once(self, mode, raid):
         """
