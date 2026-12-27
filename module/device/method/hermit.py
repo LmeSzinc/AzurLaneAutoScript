@@ -41,22 +41,13 @@ def retry(func):
                 logger.error(e)
 
                 def init():
-                    self.adb_reconnect()
+                    self.hermit_recover()
             # When unable to send requests
             except requests.exceptions.ConnectionError as e:
                 logger.error(e)
-                text = str(e)
-                if 'Connection aborted' in text:
-                    # Hermit not installed or not running
-                    # Do not adb_reconnect here: AndVM's forwarded port becomes offline after adb disconnect.
-                    def init():
-                        self.hermit_init()
-                else:
-                    # Lost connection, adb server was killed
-                    # HTTPConnectionPool(host='127.0.0.1', port=20269):
-                    # Max retries exceeded with url: /click?x=500&y=500
-                    def init():
-                        self.adb_reconnect()
+
+                def init():
+                    self.hermit_recover()
             # AdbError
             except AdbError as e:
                 if handle_adb_error(e):
@@ -73,8 +64,7 @@ def retry(func):
                 logger.error(e)
 
                 def init():
-                    self.adb_reconnect()
-                    self.hermit_init()
+                    self.hermit_recover(force_restart=True)
             # Unknown, probably a trucked image
             except Exception as e:
                 logger.exception(e)
@@ -104,6 +94,7 @@ class Hermit(Adb):
     _hermit_port = 9999
     _hermit_package_name = 'com.lookcos.hermit'
     _hermit_accessibility_component = 'com.lookcos.hermit/com.lookcos.hermit.AccessbilityCore'
+    _hermit_activity_name = '.MainActivity'
 
     @property
     def _hermit_url(self):
@@ -151,6 +142,43 @@ class Hermit(Adb):
         self.app_start_adb(self._hermit_package_name, allow_failure=True)
         return self.hermit_wait_accessibility_bound()
 
+    def hermit_wait_ready(self, timeout=5):
+        timer = Timer(timeout).start()
+        while 1:
+            try:
+                self.hermit_session.get(self._hermit_url, timeout=1)
+                return True
+            except requests.exceptions.RequestException:
+                if timer.reached():
+                    return False
+                time.sleep(0.2)
+
+    def hermit_ready(self, timeout=1):
+        return (self.hermit_wait_ready(timeout=timeout)
+                and self.hermit_accessibility_enabled()
+                and self.hermit_accessibility_bound())
+
+    def hermit_reset_session(self):
+        if 'hermit_session' in self.__dict__:
+            local_port = self._hermit_port
+            if local_port != 9999:
+                try:
+                    self.adb_forward_remove(f'tcp:{local_port}')
+                except Exception as e:
+                    logger.warning(f'Unable to remove Hermit forward: {e}')
+            self.__dict__.pop('hermit_session', None)
+        self._hermit_port = 9999
+
+    def hermit_recover(self, force_restart=False):
+        if not force_restart and self.hermit_ready(timeout=1):
+            return
+        self.hermit_reset_session()
+        if not force_restart and self.hermit_ready(timeout=2):
+            return
+        self.hermit_init()
+        if not self.hermit_ready(timeout=2):
+            raise HermitError('Hermit HTTP service is not ready after recovery')
+
     def hermit_init(self):
         logger.hr('Hermit init')
 
@@ -169,6 +197,14 @@ class Hermit(Adb):
 
         # Enable accessibility service
         self.hermit_enable_accessibility()
+
+        # Hermit's HTTP server lives in MainActivity; after enabling accessibility
+        # via settings the app may still be on the accessibility page.
+        # Use a plain component start. `am start` with MAIN/LAUNCHER may return
+        # "Warning: Activity not started" and leave the HTTP server unstarted.
+        self.adb_shell(['am', 'start', '-n', f'{self._hermit_package_name}/{self._hermit_activity_name}'])
+        if not self.hermit_wait_ready():
+            logger.warning('Hermit HTTP service is not ready after init')
 
         # Hide Hermit
         # 0 -->  "KEYCODE_UNKNOWN"
