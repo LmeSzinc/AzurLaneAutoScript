@@ -48,9 +48,8 @@ def retry(func):
                 text = str(e)
                 if 'Connection aborted' in text:
                     # Hermit not installed or not running
-                    # ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
+                    # Do not adb_reconnect here: AndVM's forwarded port becomes offline after adb disconnect.
                     def init():
-                        self.adb_reconnect()
                         self.hermit_init()
                 else:
                     # Lost connection, adb server was killed
@@ -104,10 +103,53 @@ class Hermit(Adb):
     """
     _hermit_port = 9999
     _hermit_package_name = 'com.lookcos.hermit'
+    _hermit_accessibility_component = 'com.lookcos.hermit/com.lookcos.hermit.AccessbilityCore'
 
     @property
     def _hermit_url(self):
         return f'http://127.0.0.1:{self._hermit_port}'
+
+    def hermit_accessibility_settings(self):
+        services = self.adb_shell(['settings', 'get', 'secure', 'enabled_accessibility_services']).strip()
+        enabled = self.adb_shell(['settings', 'get', 'secure', 'accessibility_enabled']).strip()
+        return services, enabled
+
+    def hermit_accessibility_enabled(self):
+        services, enabled = self.hermit_accessibility_settings()
+        return self._hermit_package_name in services and enabled == '1'
+
+    def hermit_accessibility_bound(self):
+        result = self.adb_shell(['dumpsys', 'accessibility'])
+        for line in result.splitlines():
+            if 'Bound services' in line and 'Hermit' in line:
+                return True
+        return False
+
+    def hermit_wait_accessibility_bound(self, timeout=5):
+        timer = Timer(timeout).start()
+        while 1:
+            if self.hermit_accessibility_bound():
+                return True
+            if timer.reached():
+                return False
+            time.sleep(0.3)
+
+    def hermit_enable_accessibility_by_settings(self):
+        services, _ = self.hermit_accessibility_settings()
+        if self._hermit_package_name not in services:
+            if services in ('', 'null'):
+                services = self._hermit_accessibility_component
+            else:
+                services = f'{services},{self._hermit_accessibility_component}'
+            self.adb_shell(['settings', 'put', 'secure', 'enabled_accessibility_services', services])
+        self.adb_shell(['settings', 'put', 'secure', 'accessibility_enabled', '1'])
+        if self.hermit_wait_accessibility_bound():
+            return True
+
+        logger.warning('Hermit accessibility service is enabled but not bound, restarting Hermit')
+        self.app_stop_adb(self._hermit_package_name)
+        self.app_start_adb(self._hermit_package_name, allow_failure=True)
+        return self.hermit_wait_accessibility_bound()
 
     def hermit_init(self):
         logger.hr('Hermit init')
@@ -152,6 +194,17 @@ class Hermit(Adb):
             RequestHumanTakeover: If failed and user should do it manually.
         """
         logger.hr('Enable accessibility service')
+        if self.hermit_accessibility_enabled() and self.hermit_accessibility_bound():
+            logger.info('Hermit accessibility service already enabled')
+            return
+
+        try:
+            if self.hermit_enable_accessibility_by_settings():
+                logger.info('Hermit accessibility service enabled by settings')
+                return
+        except AdbError as e:
+            logger.warning(f'Unable to enable Hermit accessibility by settings: {e}')
+
         interval = Timer(0.3)
         timeout = Timer(10, count=10).start()
         while 1:
@@ -182,7 +235,8 @@ class Hermit(Adb):
                 # or uiautomator will get the access.
                 break
             if appear('//*[@class="android.widget.Switch" and @checked="true"]'):
-                raise HermitError('Accessibility service already enable but get error')
+                logger.info('Hermit accessibility service already enabled')
+                break
 
             # End
             if timeout.reached():
