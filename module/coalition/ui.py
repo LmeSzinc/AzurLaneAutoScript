@@ -5,7 +5,7 @@ from module.combat.combat import Combat
 from module.exception import CampaignNameError, RequestHumanTakeover, ScriptError
 from module.logger import logger
 from module.ui.assets import BACK_ARROW
-from module.ui.page import page_coalition
+from module.ui.page import page_coalition, page_little_academy
 from module.ui.switch import Switch
 
 
@@ -44,7 +44,8 @@ class VeritasSwitch(Switch):
 
 class CoalitionUI(Combat):
     def in_coalition(self):
-        # The same as raid
+        if self.config.Campaign_Event == 'coalition_20240627':
+            return self.ui_page_appear(page_little_academy, offset=(20, 20))
         return self.ui_page_appear(page_coalition, offset=(20, 20))
 
     def in_coalition_20251120_difficulty_selection(self):
@@ -70,9 +71,9 @@ class CoalitionUI(Combat):
                 mode_switch.add_state('story', FROSTFALL_MODE_STORY)
                 mode_switch.add_state('battle', FROSTFALL_MODE_BATTLE)
         elif event == 'coalition_20240627':
-            mode_switch = Switch('CoalitionMode', offset=(20, 20))
-            mode_switch.add_state('story', ACADEMY_MODE_BATTLE)
-            mode_switch.add_state('battle', ACADEMY_MODE_STORY)
+            mode_switch = Switch('CoalitionMode', is_selector=True, offset=(20, 20))
+            mode_switch.add_state('story', ACADEMY_MODE_STORY)
+            mode_switch.add_state('battle', ACADEMY_MODE_BATTLE)
         elif event == 'coalition_20250626':
             mode_switch = NeoncitySwitch('CoalitionMode', offset=(20, 20))
             mode_switch.add_state('story', NEONCITY_MODE_STORY)
