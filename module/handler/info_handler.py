@@ -8,7 +8,7 @@ from module.exception import GameNotRunningError
 from module.handler.assets import *
 from module.logger import logger
 from module.os_handler.assets import CLICK_SAFE_AREA as OS_CLICK_SAFE_AREA
-from module.ui_white.assets import POPUP_CANCEL_WHITE, POPUP_CONFIRM_WHITE, POPUP_SINGLE_WHITE
+from module.ui_white.assets import POPUP_CANCEL_WHITE, POPUP_CONFIRM_WHITE
 
 
 def info_letter_preprocess(image):
@@ -135,11 +135,6 @@ class InfoHandler(ModuleBase):
 
         return False
 
-    def handle_popup_single_white(self, interval=2):
-        if self.appear_then_click(POPUP_SINGLE_WHITE, offset=(20, 20), interval=interval):
-            return True
-        return False
-
     def popup_interval_clear(self):
         self.interval_clear([
             POPUP_CANCEL, POPUP_CONFIRM,
@@ -156,7 +151,8 @@ class InfoHandler(ModuleBase):
         Returns:
             bool:
         """
-        appear = self.appear(GET_MISSION, offset=True, interval=2)
+        # Exclude the BuildShipRemindLayer confirm button at y offsets +27 to +30.
+        appear = self.appear(GET_MISSION, offset=(-3, -30, 3, 25), interval=2)
         if appear:
             logger.info('Get urgent commission')
             if drop:

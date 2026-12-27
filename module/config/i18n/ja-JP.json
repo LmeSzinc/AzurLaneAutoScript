@@ -358,7 +358,7 @@
     },
     "Serial": {
       "name": "エミュレーターの Serial",
-      "help": "一般的なエミュレーターの Serial は以下のリストを参照してください\n\"auto\" を指定するとエミュレーターを自動検出します。複数のエミュレーターが起動している場合や、自動検出に対応していないエミュレーターを使用する場合は \"auto\" が使えないため、手動で入力する必要があります\n\nエミュレーターのデフォルト Serial：\n- BlueStacks 127.0.0.1:5555\n- BlueStacks4 Hyper-V 版は \"bluestacks4-hyperv\" で自動接続、マルチインスタンスは \"bluestacks4-hyperv-2\" のように指定\n- BlueStacks5 Hyper-V 版は \"bluestacks5-hyperv\" で自動接続、マルチインスタンスは \"bluestacks5-hyperv-1\" のように指定\n- NoxPlayer 127.0.0.1:62001\n- NoxPlayer 64bit 127.0.0.1:59865\n- MuMuPlayer/MuMuPlayer X 127.0.0.1:7555\n- MuMuPlayer12 127.0.0.1:16384\n- MEmu Player 127.0.0.1:21503\n- LDPlayer emulator-5554 または 127.0.0.1:5555\n複数のエミュレーターインスタンスが起動している場合、デフォルトの Serial はそのうち 1 つに割り当てられ、残りは競合を避けるために別の Serial を使用します\nconsole.bat で `adb devices` を実行して確認するか、エミュレーターの公式ドキュメントに従って入力してください"
+      "help": "一般的なエミュレーターの Serial は以下のリストを参照してください\n\"auto\" を指定するとエミュレーターを自動検出します。複数のエミュレーターが起動している場合や、自動検出に対応していないエミュレーターを使用する場合は \"auto\" が使えないため、手動で入力する必要があります\n\nエミュレーターのデフォルト Serial：\n- BlueStacks 127.0.0.1:5555\n- BlueStacks4 Hyper-V 版は \"bluestacks4-hyperv\" で自動接続、マルチインスタンスは \"bluestacks4-hyperv-2\" のように指定\n- BlueStacks5 Hyper-V 版は \"bluestacks5-hyperv\" で自動接続、マルチインスタンスは \"bluestacks5-hyperv-1\" のように指定\n- NoxPlayer 127.0.0.1:62001\n- NoxPlayer 64bit 127.0.0.1:59865\n- MuMuPlayer/MuMuPlayer X 127.0.0.1:7555\n- MuMuPlayer12 127.0.0.1:16384\n- TapTap Emulator 127.0.0.1:16416\n- MEmu Player 127.0.0.1:21503\n- LDPlayer emulator-5554 または 127.0.0.1:5555\n複数のエミュレーターインスタンスが起動している場合、デフォルトの Serial はそのうち 1 つに割り当てられ、残りは競合を避けるために別の Serial を使用します\nconsole.bat で `adb devices` を実行して確認するか、エミュレーターの公式ドキュメントに従って入力してください"
     },
     "PackageName": {
       "name": "ゲームサーバー",

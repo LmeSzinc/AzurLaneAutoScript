@@ -5,9 +5,7 @@ from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2, GET_SHIP
 from module.exception import (GameNotRunningError, GamePageUnknownError,
                               RequestHumanTakeover, ScriptError)
 from module.exercise.assets import EXERCISE_PREPARATION
-from module.handler.assets import (AUTO_SEARCH_MENU_EXIT, BATTLE_PASS_NEW_SEASON, BATTLE_PASS_NOTICE, GAME_TIPS,
-                                   LOGIN_ANNOUNCE, LOGIN_ANNOUNCE_2, LOGIN_CHECK, LOGIN_RETURN_SIGN,
-                                   MAINTENANCE_ANNOUNCE, MONTHLY_PASS_NOTICE, OPENGL_WARNING_POPUP)
+from module.handler.assets import *
 from module.handler.info_handler import InfoHandler
 from module.logger import logger
 from module.map.assets import (FLEET_PREPARATION, MAP_PREPARATION,
@@ -371,9 +369,7 @@ class UI(InfoHandler):
     _opsi_reset_fleet_preparation_click = 0
 
     def ui_page_main_popups(self):
-        """
-        Handle popups appear at page_main, page_reward
-        """
+        """Handle one popup on page_main or page_reward. Take a new screenshot after a click."""
         # Guild popup
         if self.handle_guild_popup_cancel():
             return True
@@ -381,7 +377,7 @@ class UI(InfoHandler):
         # Daily reset
         if self.appear_then_click(LOGIN_ANNOUNCE, offset=(30, 30), interval=3):
             return True
-        if self.appear_then_click(LOGIN_ANNOUNCE_2, offset=(30, 30), interval=3):
+        if self.handle_reminder(LOGIN_ANNOUNCE_2, LOGIN_ANNOUNCE_UNCHECKED):
             return True
         if self.appear_then_click(GET_ITEMS_1, offset=True, interval=3):
             return True
@@ -389,11 +385,15 @@ class UI(InfoHandler):
             return True
         if self.appear_then_click(GET_SHIP, offset=(20, 20), interval=5):
             return True
-        if self.appear_then_click(LOGIN_RETURN_SIGN, offset=(30, 30), interval=3):
+        if self.handle_reflux():
+            return True
+        if self.appear(RERUN_SELECT_CHECK, offset=(30, 30), interval=3):
+            logger.info(f'UI additional: {RERUN_SELECT_CHECK} -> {SHOP_BACK_ARROW}')
+            self.device.click(SHOP_BACK_ARROW)
             return True
         if self.appear(EVENT_LIST_CHECK, offset=(30, 30), interval=5):
             logger.info(f'UI additional: {EVENT_LIST_CHECK} -> {GOTO_MAIN}')
-            if self.appear_then_click(GOTO_MAIN, offset=(30, 30)):
+            if self.appear_then_click(GOTO_MAIN, offset=(30, 30), interval=5):
                 return True
         # Monthly pass is about to expire
         if self.appear_then_click(MONTHLY_PASS_NOTICE, offset=(30, 30), interval=3):
@@ -410,11 +410,23 @@ class UI(InfoHandler):
             logger.info(f'UI additional: {BATTLE_PASS_NEW_SEASON} -> {BACK_ARROW}')
             self.device.click(BACK_ARROW)
             return True
-        # Item expired offset=(37, 72), skin expired, offset=(24, 68)
-        if self.handle_popup_single(offset=(-6, 48, 54, 88), name='ITEM_EXPIRED'):
+        # 2026.12.24 New BUY_SKIN_GIVE_GIFT popup on the main page
+        if self.handle_reminder(BUY_SKIN_GIVE_GIFT_CONFIRM, BUY_SKIN_GIVE_GIFT_UNCHECKED):
             return True
-        # Mail full popup
-        if self.handle_popup_single_white():
+        # AttireOverDueUI and SkinOverDueUI can appear consecutively.
+        # The same confirm button is 13 px left and 4 px higher on SkinOverDueUI.
+        for name, offset in (('AVATAR_EXPIRED', (5, 5)), ('SKIN_EXPIRED', (-18, -9, -8, 1))):
+            if self.appear(AVATAR_EXPIRED, offset=offset):
+                if not self.get_interval_timer(name, interval=3).reached_and_reset():
+                    return False
+                logger.info(f'UI additional: {name}')
+                self.device.click(AVATAR_EXPIRED)
+                return True
+        # BuildShipRemindLayer
+        if self.appear_then_click(POPUP_CONFIRM, offset=(-155, 2, -144, 35), interval=2):
+            return True
+        # MailTipsLayer: the confirm button opens the mailbox.
+        if self.appear_then_click(MAIL_FULL, offset=(10, 10), interval=2):
             return True
         # OpenGL render warning popup
         if self.appear(OPENGL_WARNING_POPUP, offset=(20, 20), interval=3):
@@ -438,6 +450,48 @@ class UI(InfoHandler):
                 return True
 
         return False
+
+    def handle_reflux(self):
+        """Handle the return event and finish its guide before resuming navigation."""
+        # The envelope only accepts clicks after it zooms into place.
+        if self.appear_then_click(LOGIN_RETURN_ENVELOPE, offset=(1, 1), similarity=0.95, interval=3):
+            # RefluxAnimationPlayer registers the close action after the opening animation.
+            self.interval_reset(LOGIN_RETURN_INFO)
+            return True
+        if self.appear_then_click(LOGIN_RETURN_INFO, offset=(30, 30), interval=3):
+            return True
+        handled = self.handle_reminder(LOGIN_RETURN_SIGN, LOGIN_RETURN_SIGN_UNCHECKED)
+        if handled:
+            # ManualsScene shares the back button, but only RefluxScene has the letter.
+            if not self.appear(REFLUX_LETTER, offset=(5, 5)):
+                return True
+            if self.appear(LOGIN_RETURN_SIGN_UNCHECKED, offset=(5, 5)):
+                return True
+
+        # The main page is visible before the guide starts and before it accepts clicks again.
+        confirm = Timer(2).start() if handled else None
+        for _ in self.loop(skip_first=not handled):
+            for guide in (REFLUX_GUIDE_1, REFLUX_GUIDE_2, REFLUX_GUIDE_3):
+                if self.appear(guide, offset=(5, 5)):
+                    if self.get_interval_timer(guide, interval=3).reached_and_reset():
+                        self.device.click(guide)
+                    confirm = Timer(0.8).start()
+                    break
+            else:
+                if confirm is None:
+                    return False
+                if confirm.reached():
+                    return True
+
+    def handle_reminder(self, close, unchecked):
+        """Tick an empty checkbox or close the page if it is checked or absent."""
+        if not self.appear(close, offset=(30, 30)):
+            return False
+        button = unchecked if self.appear(unchecked, offset=(5, 5)) else close
+        if not self.get_interval_timer(button, interval=3).reached_and_reset():
+            return False
+        self.device.click(button)
+        return True
 
     def ui_page_os_popups(self):
         """
@@ -551,12 +605,7 @@ class UI(InfoHandler):
         # Login
         if self.appear_then_click(LOGIN_CHECK, offset=(30, 30), interval=3):
             return True
-        if self.appear_then_click(MAINTENANCE_ANNOUNCE, offset=(30, 30), interval=3):
-            return True
-        # rerun event select page
-        if self.appear(RERUN_SELECT_CHECK, offset=(30, 30), interval=3):
-            logger.info(f'UI additional: {RERUN_SELECT_CHECK} -> {SHOP_BACK_ARROW}')
-            self.device.click(SHOP_BACK_ARROW)
+        if self.appear_then_click(MAINTENANCE_ANNOUNCE, offset=(30, 15), interval=3):
             return True
 
         # Mistaken click
