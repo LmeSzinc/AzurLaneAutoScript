@@ -90,6 +90,11 @@ const createWindow = async () => {
   mainWindow.on('blur', function () {
     globalShortcut.unregisterAll()
   });
+  // Closing a focused window may not emit 'blur'; without this, Ctrl+R / Ctrl+Shift+I
+  // stay registered while the Electron process is still shutting down.
+  mainWindow.on('closed', function () {
+    globalShortcut.unregisterAll()
+  });
 
   // Minimize, maximize, close window.
   ipcMain.on('window-tray', function () {
@@ -192,6 +197,11 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+// Make sure no global shortcut survives the app, even if a window was never blurred.
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
 });
 
 
