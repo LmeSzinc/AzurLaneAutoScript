@@ -1305,7 +1305,7 @@
     },
     "PtLimit": {
       "name": "Event PT Limit",
-      "help": "When the total PT reaches the given value, disable all event tasks. 0 means no limit. Cannot trigger instantly when using auto search\nWith this enabled, you only need to enable all the event tasks, and you don't need to count how many times to run"
+      "help": "All events use the same PT limit. When an event reaches the limit, only tasks for that event stop. Set to 0 for no limit. Auto Search may delay the check."
     },
     "TimeLimit": {
       "name": "Event Time Limit",

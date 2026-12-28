@@ -1,11 +1,11 @@
 from module.base.button import Button
-from module.campaign.assets import EVENT_20201126_DETAIL, EVENT_20201126_DETAIL_CHECK, EVENT_20201126_DETAIL_WHITE, \
-    EVENT_20201126_ENTRANCE, EVENT_20201126_ENTRANCE_TEMP, EVENT_20201126_PT_ICON
+from module.campaign.assets import (EVENT_20201126_DETAIL_CHECK, EVENT_20201126_ENTRANCE,
+                                    EVENT_20201126_ENTRANCE_TEMP, EVENT_20201126_PT_ICON)
 from module.campaign.campaign_base import CampaignBase as CampaignBase_
 from module.exception import CampaignNameError
 from module.logger import logger
-from module.ui.page import page_campaign_menu, page_event, page_main_white
-from module.ui_white.assets import MAIN_GOTO_CAMPAIGN_WHITE
+from module.ui.page import page_main
+from ._page import page_vacation_lane, page_vacation_lane_tw
 
 EVENT_ANIMATION = Button(area=(49, 229, 119, 400), color=(118, 215, 240), button=(49, 229, 119, 400),
                          name='EVENT_ANIMATION')
@@ -20,26 +20,26 @@ class CampaignBase(CampaignBase_):
     Mode switch is meaningless.
     """
 
+    @property
+    def event_page(self):
+        return page_vacation_lane_tw if self.config.SERVER == 'tw' else page_vacation_lane
+
     def ui_goto_event(self):
-        if self.appear(EVENT_20201126_PT_ICON, offset=(40, 20)) and self.ui_page_appear(page_event):
-            logger.info('Already at EVENT_20201126')
-            return True
-        self.ui_ensure(page_campaign_menu)
-        if self.is_event_entrance_available():
-            self.ui_goto_main()
-            if self.config.SERVER == 'tw':
-                self.ui_click(EVENT_20201126_ENTRANCE_TEMP, check_button=EVENT_20201126_PT_ICON,
-                              appear_button=MAIN_GOTO_CAMPAIGN_WHITE, offset=(40, 20))
-                return True
+        return super().ui_goto_event(source=page_main)
 
-            if self.ui_page_appear(page_main_white):
-                self.ui_click(EVENT_20201126_DETAIL_WHITE, check_button=EVENT_20201126_DETAIL_CHECK)
-            else:
-                self.ui_click(EVENT_20201126_DETAIL, check_button=EVENT_20201126_DETAIL_CHECK)
-            self.ui_click(EVENT_20201126_ENTRANCE, check_button=EVENT_20201126_PT_ICON,
-                          appear_button=EVENT_20201126_DETAIL_CHECK, offset=(40, 20))
-            return True
+    def is_current_event(self):
+        return self.appear(EVENT_20201126_PT_ICON, offset=(40, 20))
 
+    def event_button_appear(self, button):
+        if button is EVENT_20201126_ENTRANCE_TEMP:
+            return self.appear(button, offset=(40, 20))
+        return super().event_button_appear(button)
+
+    def ui_additional(self):
+        if self.config.SERVER != 'tw' and self.appear(EVENT_20201126_DETAIL_CHECK, offset=(30, 30), interval=3):
+            self.device.click(EVENT_20201126_ENTRANCE)
+            return True
+        return super().ui_additional()
 
     @staticmethod
     def _campaign_separate_name(name):

@@ -7,7 +7,6 @@ from module.event.base import EventBase
 from module.exception import RequestHumanTakeover
 from module.logger import logger
 from module.ocr.ocr import Ocr
-from module.ui.assets import CAMPAIGN_MENU_GOTO_EVENT
 from module.ui.page import page_campaign_menu, page_event, page_sp
 from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
@@ -47,11 +46,11 @@ class CapsuleEvent(EventBase):
             if not self.appear(WAR_ARCHIVES_CAMPAIGN_CHECK, offset=(20, 20)):
                 return page
             self.ui_goto_main()
-        self.ui_goto(page_campaign_menu)
-        self.is_event_entrance_available()
-        self.ui_click(CAMPAIGN_MENU_GOTO_EVENT, appear_button=page_campaign_menu.check_button,
-                      check_button=[page_event.check_button, page_sp.check_button], additional=self.ui_additional)
-        return page_event if self.ui_page_appear(page_event) else page_sp
+        if self.ui_current != page_campaign_menu:
+            self.ui_goto(page_campaign_menu)
+        if not self.enter_event(page_event, page_sp):
+            self._stop_unavailable_event()
+        return self.ui_current
 
     @cached_property
     def selected_event(self):

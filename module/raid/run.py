@@ -113,7 +113,6 @@ class RaidRun(Raid, CampaignEvent):
                 mode_switch.add_state('battle', RPG_GOTO_STORY)
                 mode_switch.set('battle', main=self)
                 self.raid_rpg_swipe()
-            self.disable_event_on_raid()
 
             # End for mode EX
             if mode == 'ex' and not self.is_raid_rpg():
