@@ -283,6 +283,12 @@ class FleetPreparation(InfoHandler):
         Returns:
             bool: True if changed.
         """
+        if self.config.Fleet_Fleet2 and self.config.Fleet_Fleet2 == self.config.Fleet_Fleet1:
+            # The game does not allow the same fleet to be used as both fleet 1 and fleet 2
+            logger.warning(f'Fleet_Fleet2={self.config.Fleet_Fleet2} is the same as '
+                           f'Fleet_Fleet1={self.config.Fleet_Fleet1}, '
+                           f'assuming fleet 2 is not used')
+            self.config.FLEET_2 = 0
         logger.info(f'Using fleet: {[self.config.Fleet_Fleet1, self.config.Fleet_Fleet2, self.config.Submarine_Fleet]}')
         if self.map_fleet_checked:
             return False
