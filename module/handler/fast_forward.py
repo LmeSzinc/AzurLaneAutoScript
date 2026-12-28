@@ -332,9 +332,30 @@ class FastForwardHandler(AutoSearchHandler):
 
         logger.info('Auto search setting')
         self.fleet_preparation_sidebar_ensure(3)
-        self.auto_search_setting_ensure(self.config.Fleet_FleetOrder)
+
+        order = self.config.Fleet_FleetOrder
+        if order != 'fleet1_all_fleet2_standby':
+            if not self.config.Fleet_Fleet2:
+                # Presets with fleet 2 are unavailable
+                logger.warning(f'Fleet_FleetOrder={order} requires fleet 2, '
+                               f'but Fleet_Fleet2={self.config.Fleet_Fleet2}, '
+                               f'change Fleet_FleetOrder to fleet1_all_fleet2_standby')
+                order = 'fleet1_all_fleet2_standby'
+            elif self.config.Fleet_Fleet2 == self.config.Fleet_Fleet1:
+                # The game does not allow the same fleet to be used as both fleet 1 and fleet 2
+                logger.warning(f'Fleet_FleetOrder={order} requires two different fleets, '
+                               f'but Fleet_Fleet2={self.config.Fleet_Fleet2} '
+                               f'is the same as Fleet_Fleet1={self.config.Fleet_Fleet1}, '
+                               f'change Fleet_FleetOrder to fleet1_all_fleet2_standby')
+                order = 'fleet1_all_fleet2_standby'
+        if order != self.config.Fleet_FleetOrder:
+            self.config.Fleet_FleetOrder = order
+
+        self.auto_search_setting_ensure(order)
+
         if self.config.SUBMARINE:
             self.auto_search_setting_ensure(self.config.Submarine_AutoSearchMode)
+
         return True
 
     @property
