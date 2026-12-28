@@ -720,13 +720,13 @@
       "name": "Campaign.Event.name",
       "help": "Campaign.Event.help",
       "campaign_main": "campaign_main",
-      "coalition_20230323": "星霜海嵐",
-      "coalition_20240627": "リトル学園へようこそ",
-      "coalition_20250626": "ネオンシティの探索者",
-      "coalition_20251120": "DATE A LANE",
-      "coalition_20260122": "特集写真-撮影進行中",
-      "coalition_20260723": "怪談実録",
-      "coalition_20261124": "真理学園の転校生",
+      "coalition_20230323_cn": "星霜海嵐",
+      "coalition_20240627_cn": "リトル学園へようこそ",
+      "coalition_20250626_cn": "ネオンシティの探索者",
+      "coalition_20251120_cn": "DATE A LANE",
+      "coalition_20260122_cn": "特集写真-撮影進行中",
+      "coalition_20260723_cn": "怪談実録",
+      "coalition_20261124_cn": "真理学園の転校生",
       "event_20200227_cn": "凍絶の北海",
       "event_20200312_cn": "南洋に靡く硝煙（復刻）",
       "event_20200326_cn": "闇靄払う銀翼",
@@ -1377,16 +1377,8 @@
   },
   "Coalition": {
     "_info": {
-      "name": "Coalition._info.name",
-      "help": "Coalition._info.help"
-    },
-    "Mode": {
-      "name": "Coalition.Mode.name",
-      "help": "Coalition.Mode.help",
-      "easy": "easy",
-      "normal": "normal",
-      "hard": "hard",
-      "sp": "sp"
+      "name": "イベント設定",
+      "help": "イベントに合わせて hard、tc3、area6-hard などのステージ名を入力してください。出撃前にゲーム内で艦隊を編成してください。"
     },
     "Fleet": {
       "name": "Coalition.Fleet.name",

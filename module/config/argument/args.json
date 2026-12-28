@@ -3095,29 +3095,28 @@
     "Campaign": {
       "Name": {
         "type": "input",
-        "value": "dynamic",
-        "display": "hide"
+        "value": "hard"
       },
       "Event": {
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_cn": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_en": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_jp": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_tw": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_bold": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ]
       },
       "Mode": {
@@ -3156,16 +3155,6 @@
       }
     },
     "Coalition": {
-      "Mode": {
-        "type": "select",
-        "value": "hard",
-        "option": [
-          "easy",
-          "normal",
-          "hard",
-          "sp"
-        ]
-      },
       "Fleet": {
         "type": "select",
         "value": "single",
@@ -6346,22 +6335,22 @@
         "type": "select",
         "value": "campaign_main",
         "option": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_cn": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_en": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_jp": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_tw": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ],
         "option_bold": [
-          "coalition_20261124"
+          "coalition_20261124_cn"
         ]
       },
       "Mode": {
@@ -6400,17 +6389,6 @@
       }
     },
     "Coalition": {
-      "Mode": {
-        "type": "select",
-        "value": "sp",
-        "option": [
-          "easy",
-          "normal",
-          "hard",
-          "sp"
-        ],
-        "display": "hide"
-      },
       "Fleet": {
         "type": "select",
         "value": "single",

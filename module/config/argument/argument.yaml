@@ -310,9 +310,6 @@ RaidDaily:
   StageFilter: |-
     hard > normal > easy
 Coalition:
-  Mode:
-    value: hard
-    option: [ easy, normal, hard, sp ]
   Fleet:
     value: single
     option: [ single, multi ]

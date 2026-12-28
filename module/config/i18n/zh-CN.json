@@ -720,13 +720,13 @@
       "name": "活动名称",
       "help": "自动选择至最新的活动",
       "campaign_main": "主线图",
-      "coalition_20230323": "极地风暴",
-      "coalition_20240627": "欢迎来到童心学院",
-      "coalition_20250626": "迷彩都市的寻踪者",
-      "coalition_20251120": "DATE A LANE",
-      "coalition_20260122": "光影风尚-拍摄进行时",
-      "coalition_20260723": "怪谈纪实",
-      "coalition_20261124": "真理学院的转校生",
+      "coalition_20230323_cn": "极地风暴",
+      "coalition_20240627_cn": "欢迎来到童心学院",
+      "coalition_20250626_cn": "迷彩都市的寻踪者",
+      "coalition_20251120_cn": "DATE A LANE",
+      "coalition_20260122_cn": "光影风尚-拍摄进行时",
+      "coalition_20260723_cn": "怪谈纪实",
+      "coalition_20261124_cn": "真理学院的转校生",
       "event_20200227_cn": "北境序曲",
       "event_20200312_cn": "复刻斯图尔特的硝烟",
       "event_20200326_cn": "微层混合",
@@ -1378,15 +1378,7 @@
   "Coalition": {
     "_info": {
       "name": "活动设置",
-      "help": "出击前必须在游戏内手动配队"
-    },
-    "Mode": {
-      "name": "难度",
-      "help": "SP图需要使用活动每日SP运行",
-      "easy": "简单",
-      "normal": "普通",
-      "hard": "困难",
-      "sp": "SP"
+      "help": "按活动填写关卡名称，如 hard、tc3 或 area6-hard。出击前请在游戏内手动配队。"
     },
     "Fleet": {
       "name": "出击队伍",

@@ -179,7 +179,6 @@ class GeneratedConfig:
     RaidDaily_StageFilter = 'hard > normal > easy'
 
     # Group `Coalition`
-    Coalition_Mode = 'hard'  # easy, normal, hard, sp
     Coalition_Fleet = 'single'  # single, multi
 
     # Group `EventShop`

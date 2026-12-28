@@ -68,6 +68,11 @@ class ManualConfig:
     }
 
     """
+    module.coalition
+    """
+    COALITION_BATTLES = 0
+
+    """
     module.combat.level
     """
     LV_TRIGGERED = False

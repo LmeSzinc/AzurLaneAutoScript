@@ -29,8 +29,6 @@ class Page:
 
         Returns:
             bool: True if any page links to the destination, directly or indirectly.
-                  Pages without entrance links can only be reached by dedicated methods,
-                  such as `CampaignEvent.ui_goto_coalition()`.
         """
         cls.clear_connection()
 
@@ -136,54 +134,6 @@ page_sp.link(button=GOTO_MAIN, destination=page_main)
 page_sp.link(button=BACK_ARROW, destination=page_campaign)
 page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_sp)
 page_campaign.link(button=CAMPAIGN_GOTO_EVENT, destination=page_sp)
-
-# Coalition
-# FROSTFALL
-# page_coalition = Page(FROSTFALL_COALITION_CHECK)
-# page_coalition.link(button=GOTO_MAIN, destination=page_main)
-# page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
-# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
-# ACADEMY
-page_little_academy_menu = Page(COALITION_ACADEMY_MAIN_CHECK)
-page_little_academy = Page(COALITION_ACADEMY_CAMPAIGN_CHECK)
-page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_little_academy)
-page_little_academy_menu.link(button=COALITION_ACADEMY_HOME, destination=page_main)
-page_little_academy_menu.link(button=COALITION_ACADEMY_GOTO_CAMPAIGN, destination=page_little_academy)
-page_little_academy.link(button=COALITION_ACADEMY_HOME, destination=page_main)
-page_little_academy.link(button=COALITION_ACADEMY_BACK, destination=page_little_academy_menu)
-# NEONCITY
-# page_coalition = Page(NEONCITY_COALITION_CHECK)
-# page_coalition.link(button=NEONCITY_UI_HOME, destination=page_main)
-# page_coalition.link(button=NEONCITY_UI_BACK, destination=page_campaign_menu)
-# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
-# DAL
-# page_coalition = Page(FROSTFALL_COALITION_CHECK)
-# page_coalition.link(button=GOTO_MAIN, destination=page_main)
-# page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
-# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
-# FASHION
-# page_coalition = Page(FASHION_COALITION_CHECK)
-# page_coalition.link(button=GOTO_MAIN, destination=page_main)
-# page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
-# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
-# HORROR
-# page_coalition = Page(HORROR_COALITION_CHECK)
-# page_coalition.link(button=GOTO_MAIN, destination=page_main)
-# page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
-# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
-# VERITAS
-# page_coalition = Page(VERITAS_COALITION_CHECK)
-# page_coalition.link(button=VERITAS_GOTO_HOME, destination=page_main)
-# page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
-# page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_coalition)
-# VERITAS
-# The entrance of page_coalition differs between game versions, so only exit links are defined here.
-# Use `CampaignEvent.ui_goto_coalition()` in module/campaign/campaign_event.py to enter page_coalition:
-# - cn/en/jp: VERITAS is an event rerun, there is an entrance on page_main.
-# - tw: VERITAS is the ongoing event, enter from page_campaign_menu.
-page_coalition = Page(VERITAS_COALITION_CHECK)
-page_coalition.link(button=VERITAS_GOTO_HOME, destination=page_main)
-page_coalition.link(button=BACK_ARROW, destination=page_campaign_menu)
 
 # Operation Siren
 page_os = Page(OS_CHECK)

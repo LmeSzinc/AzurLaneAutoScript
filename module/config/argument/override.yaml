@@ -205,16 +205,12 @@ Coalition:
     FailureInterval: 30
     ServerUpdate: 00:00
   Campaign:
-    Name: dynamic
     Mode: normal
     UseClearMode: true
     UseFleetLock: true
     UseAutoSearch: false
     Use2xBook: false
     AmbushEvade: true
-  Coalition:
-    Mode:
-      option: [ easy, normal, hard, sp ]
   StopCondition:
     MapAchievement: non_stop
     StageIncrease: false
@@ -239,9 +235,6 @@ CoalitionSp:
     UseAutoSearch: false
     Use2xBook: false
     AmbushEvade: true
-  Coalition:
-    # CoalitionSp hard-codes Mode='sp'
-    Mode: sp
   StopCondition:
     MapAchievement: non_stop
     StageIncrease: false

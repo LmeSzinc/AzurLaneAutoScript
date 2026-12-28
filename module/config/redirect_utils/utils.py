@@ -104,34 +104,6 @@ def api_redirect2(value):
         return value
 
 
-def coalition_to_frostfall(value):
-    """
-    Redirect Little Academy stage names to Frostfall
-    """
-    if value == 'easy':
-        return 'tc1'
-    elif value == 'normal':
-        return 'tc2'
-    elif value == 'hard':
-        return 'tc3'
-    else:
-        return value
-
-
-def coalition_to_little_academy(value):
-    """
-    Redirect Little Academy stage names to Frostfall
-    """
-    if value == 'tc1':
-        return 'easy'
-    elif value == 'tc2':
-        return 'normal'
-    elif value == 'tc3':
-        return 'hard'
-    else:
-        return value
-
-
 def island_waitress_redirect(value):
     """Rename automatic restaurant staffing to business-grade priority."""
     return 'business_grade' if value in ('any', 'auto') else value

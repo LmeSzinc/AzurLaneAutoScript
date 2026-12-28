@@ -720,13 +720,13 @@
       "name": "Event Name",
       "help": "Automatically selects to the latest event",
       "campaign_main": "campaign_main",
-      "coalition_20230323": "Frostfall",
-      "coalition_20240627": "Welcome to Little Academy",
-      "coalition_20250626": "The Neon City Investigator",
-      "coalition_20251120": "DATE A LANE",
-      "coalition_20260122": "Light & Shadow Fashion Shoot!",
-      "coalition_20260723": "Authentic Horror Story",
-      "coalition_20261124": "The Transfer Student of Veritas Academy",
+      "coalition_20230323_cn": "Frostfall",
+      "coalition_20240627_cn": "Welcome to Little Academy",
+      "coalition_20250626_cn": "The Neon City Investigator",
+      "coalition_20251120_cn": "DATE A LANE",
+      "coalition_20260122_cn": "Light & Shadow Fashion Shoot!",
+      "coalition_20260723_cn": "Authentic Horror Story",
+      "coalition_20261124_cn": "The Transfer Student of Veritas Academy",
       "event_20200227_cn": "Northern Overture",
       "event_20200312_cn": "The Solomon Ranger Rerun",
       "event_20200326_cn": "Microlayer Medley",
@@ -1378,15 +1378,7 @@
   "Coalition": {
     "_info": {
       "name": "Event Settings",
-      "help": "Fleets must be prepared manually in game before running"
-    },
-    "Mode": {
-      "name": "Mode",
-      "help": "SP needs to use event daily SP to run",
-      "easy": "EASY",
-      "normal": "NORMAL",
-      "hard": "HARD",
-      "sp": "SP"
+      "help": "Enter a level name for the event, such as hard, tc3 or area6-hard. Set up your fleets in the game before starting."
     },
     "Fleet": {
       "name": "Fleet",

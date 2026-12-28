@@ -720,13 +720,13 @@
       "name": "活動名稱",
       "help": "自動選擇至最新的活動圖",
       "campaign_main": "主線圖",
-      "coalition_20230323": "極地風暴",
-      "coalition_20240627": "歡迎來到童心學院",
-      "coalition_20250626": "迷彩都市的尋蹤者",
-      "coalition_20251120": "DATE A LANE",
-      "coalition_20260122": "光影風尚-拍攝進行時",
-      "coalition_20260723": "怪談紀實",
-      "coalition_20261124": "真理學院的轉校生",
+      "coalition_20230323_cn": "極地風暴",
+      "coalition_20240627_cn": "歡迎來到童心學院",
+      "coalition_20250626_cn": "迷彩都市的尋蹤者",
+      "coalition_20251120_cn": "DATE A LANE",
+      "coalition_20260122_cn": "光影風尚-拍攝進行時",
+      "coalition_20260723_cn": "怪談紀實",
+      "coalition_20261124_cn": "真理學院的轉校生",
       "event_20200227_cn": "Northern Overture",
       "event_20200312_cn": "斯圖爾特的硝煙",
       "event_20200326_cn": "Microlayer Medley",
@@ -1378,15 +1378,7 @@
   "Coalition": {
     "_info": {
       "name": "活動設定",
-      "help": "出擊前必須在遊戲內手動配隊"
-    },
-    "Mode": {
-      "name": "難度",
-      "help": "SP圖需要使用活動每日SP運行",
-      "easy": "簡單",
-      "normal": "普通",
-      "hard": "困難",
-      "sp": "SP"
+      "help": "依活動填寫地圖名稱，如 hard、tc3 或 area6-hard。出擊前請在遊戲內手動配隊。"
     },
     "Fleet": {
       "name": "出擊隊伍",

@@ -591,7 +591,7 @@
       "ServerUpdate": "00:00"
     },
     "Campaign": {
-      "Name": "dynamic",
+      "Name": "hard",
       "Event": "campaign_main",
       "Mode": "normal",
       "UseClearMode": true,
@@ -601,7 +601,6 @@
       "AmbushEvade": true
     },
     "Coalition": {
-      "Mode": "hard",
       "Fleet": "single"
     },
     "StopCondition": {
@@ -1175,7 +1174,6 @@
       "AmbushEvade": true
     },
     "Coalition": {
-      "Mode": "sp",
       "Fleet": "single"
     },
     "StopCondition": {
