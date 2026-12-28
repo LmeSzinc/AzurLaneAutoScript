@@ -542,9 +542,6 @@
       "FailureInterval": 120,
       "ServerUpdate": "00:00"
     },
-    "Raid": {
-      "UseTicket": false
-    },
     "Campaign": {
       "Name": "hard",
       "Event": "campaign_main",
@@ -554,6 +551,9 @@
       "UseAutoSearch": false,
       "Use2xBook": false,
       "AmbushEvade": true
+    },
+    "Raid": {
+      "UseTicket": false
     },
     "StopCondition": {
       "OilLimit": 1000,

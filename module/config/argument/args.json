@@ -2850,12 +2850,6 @@
         "display": "hide"
       }
     },
-    "Raid": {
-      "UseTicket": {
-        "type": "checkbox",
-        "value": false
-      }
-    },
     "Campaign": {
       "Name": {
         "type": "input",
@@ -2916,6 +2910,12 @@
         "type": "checkbox",
         "value": true,
         "display": "hide"
+      }
+    },
+    "Raid": {
+      "UseTicket": {
+        "type": "checkbox",
+        "value": false
       }
     },
     "StopCondition": {

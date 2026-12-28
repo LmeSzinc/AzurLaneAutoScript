@@ -83,7 +83,7 @@
       "help": ""
     },
     "Coalition": {
-      "name": "怪談紀實",
+      "name": "連戰活動",
       "help": ""
     },
     "EventShop": {
@@ -119,7 +119,7 @@
       "help": ""
     },
     "CoalitionSp": {
-      "name": "怪談紀實SP",
+      "name": "連戰活動每日SP",
       "help": ""
     },
     "Commission": {
@@ -1351,7 +1351,7 @@
   "Raid": {
     "_info": {
       "name": "共鬥活動設定",
-      "help": "地圖名稱可填 easy、normal、hard 或 ex，部分活動沒有 ex。"
+      "help": ""
     },
     "UseTicket": {
       "name": "使用演習券",
@@ -1370,12 +1370,12 @@
   },
   "Coalition": {
     "_info": {
-      "name": "活動設定",
-      "help": "依活動填寫地圖名稱，如 hard、tc3 或 area6-hard。出擊前請在遊戲內手動配隊。"
+      "name": "連戰活動設定",
+      "help": ""
     },
     "Fleet": {
       "name": "出擊隊伍",
-      "help": "",
+      "help": "出擊前請在遊戲內手動配隊。",
       "single": "單隊連戰",
       "multi": "多隊出擊"
     }

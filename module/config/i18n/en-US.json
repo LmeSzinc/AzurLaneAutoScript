@@ -83,7 +83,7 @@
       "help": ""
     },
     "Coalition": {
-      "name": "The Transfer Student of Veritas Academy",
+      "name": "Coalition Battle Event",
       "help": ""
     },
     "EventShop": {
@@ -119,7 +119,7 @@
       "help": ""
     },
     "CoalitionSp": {
-      "name": "The Transfer Student of Veritas Academy SP",
+      "name": "Coalition Battle Event Daily SP",
       "help": ""
     },
     "Commission": {
@@ -1351,7 +1351,7 @@
   "Raid": {
     "_info": {
       "name": "Raid Settings",
-      "help": "Enter easy, normal, hard or ex as the level name. Some raids have no EX stage."
+      "help": ""
     },
     "UseTicket": {
       "name": "Use Ticket(s)",
@@ -1370,12 +1370,12 @@
   },
   "Coalition": {
     "_info": {
-      "name": "Event Settings",
-      "help": "Enter a level name for the event, such as hard, tc3 or area6-hard. Set up your fleets in the game before starting."
+      "name": "Coalition Battle Settings",
+      "help": ""
     },
     "Fleet": {
       "name": "Fleet",
-      "help": "",
+      "help": "Set up your fleets in the game before starting.",
       "single": "Solo Challenge",
       "multi": "Coalition Battle"
     }

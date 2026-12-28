@@ -94,8 +94,8 @@ Event:
       - EnemyPriority
     Raid:
       - Scheduler
-      - Raid
       - Campaign
+      - Raid
       - StopCondition
       - Emotion
     Coalition:

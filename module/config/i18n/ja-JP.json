@@ -83,7 +83,7 @@
       "help": ""
     },
     "Coalition": {
-      "name": "真理学園の転校生",
+      "name": "連戦イベント",
       "help": ""
     },
     "EventShop": {
@@ -119,7 +119,7 @@
       "help": ""
     },
     "CoalitionSp": {
-      "name": "真理学園の転校生SP",
+      "name": "連戦イベントデイリーSP",
       "help": ""
     },
     "Commission": {
@@ -713,8 +713,8 @@
       "help": "Campaign._info.help"
     },
     "Name": {
-      "name": "Campaign.Name.name",
-      "help": ""
+      "name": "ステージ名",
+      "help": "例 7-2、12-4、D3、SP4。大文字と小文字は区別しません。"
     },
     "Event": {
       "name": "Campaign.Event.name",
@@ -1351,7 +1351,7 @@
   "Raid": {
     "_info": {
       "name": "共闘イベント設定",
-      "help": "ステージ名には easy、normal、hard、ex のいずれかを入力します。EX がないイベントもあります。"
+      "help": ""
     },
     "UseTicket": {
       "name": "Raid.UseTicket.name",
@@ -1370,12 +1370,12 @@
   },
   "Coalition": {
     "_info": {
-      "name": "イベント設定",
-      "help": "イベントに合わせて hard、tc3、area6-hard などのステージ名を入力してください。出撃前にゲーム内で艦隊を編成してください。"
+      "name": "連戦イベント設定",
+      "help": ""
     },
     "Fleet": {
-      "name": "Coalition.Fleet.name",
-      "help": "Coalition.Fleet.help",
+      "name": "出撃艦隊",
+      "help": "出撃前にゲーム内で艦隊を編成してください。",
       "single": "single",
       "multi": "multi"
     }

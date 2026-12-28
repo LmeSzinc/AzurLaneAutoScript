@@ -23,4 +23,12 @@ def event_stage_names(folder):
     names = map_files(folder)
     if folder.startswith('coalition_'):
         names = [name.replace('_', '-') for name in names]
-    return sorted(names)
+
+    # Keep each area's stages together and show difficulties in game order.
+    order = {'easy': 0, 'normal': 1, 'hard': 2, 'sp': 3, 'ex': 4}
+
+    def stage_order(name):
+        area, _, difficulty = name.rpartition('-')
+        return area, order.get(difficulty, 0), name
+
+    return sorted(names, key=stage_order)
