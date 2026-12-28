@@ -3,7 +3,7 @@ from datetime import datetime
 
 from lxml import etree
 
-from module.device.env import IS_WINDOWS
+from module.device.env import IS_MACINTOSH, IS_WINDOWS
 # Patch pkg_resources before importing adbutils and uiautomator2
 from module.device.pkg_resources import get_distribution
 
@@ -148,7 +148,7 @@ class Device(Screenshot, Control, AppControl, Input):
 
         # Fallback to auto if nemu_ipc and ldopengl are selected on non-corresponding emulators
         if self.config.Emulator_ScreenshotMethod == 'nemu_ipc':
-            if not (self.is_emulator and self.is_mumu_family):
+            if not (self.is_emulator and self.is_mumu_family) and not (IS_MACINTOSH and self.nemu_ipc_available()):
                 logger.warning('ScreenshotMethod nemu_ipc is available on MuMu Player 12 only, fallback to auto')
                 self.config.Emulator_ScreenshotMethod = 'auto'
         if self.config.Emulator_ScreenshotMethod == 'ldopengl':
@@ -162,9 +162,10 @@ class Device(Screenshot, Control, AppControl, Input):
                                f'Android 6.0 to 13 only (current sdk_ver={self.sdk_ver}), fallback to auto')
                 self.config.Emulator_ScreenshotMethod = 'auto'
         if not IS_WINDOWS and self.config.Emulator_ScreenshotMethod in ['nemu_ipc', 'ldopengl']:
-            logger.warning(f'ScreenshotMethod {self.config.Emulator_ScreenshotMethod} is available on Windows only, '
-                           f'fallback to auto')
-            self.config.Emulator_ScreenshotMethod = 'auto'
+            if not (IS_MACINTOSH and self.config.Emulator_ScreenshotMethod == 'nemu_ipc' and self.nemu_ipc_available()):
+                logger.warning(f'ScreenshotMethod {self.config.Emulator_ScreenshotMethod} is available on Windows only, '
+                               f'fallback to auto')
+                self.config.Emulator_ScreenshotMethod = 'auto'
 
     def handle_night_commission(self, daily_trigger='21:00', threshold=30):
         """
