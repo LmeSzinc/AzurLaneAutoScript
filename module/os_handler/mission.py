@@ -25,7 +25,7 @@ class MissionAtCurrentZone(Exception):
 
 
 class MissionHandler(GlobeOperation, ZoneManager):
-    _os_mission_submitted = False
+    _os_exchange_mission_claimed = False
 
     def get_mission_zone(self):
         """
@@ -82,12 +82,14 @@ class MissionHandler(GlobeOperation, ZoneManager):
             if self.appear_then_click(MISSION_FINISH, offset=(-20, -20, 20, 400), interval=2):
                 confirm_timer.reset()
                 continue
+            # This also matches the network reconnection popup,
+            # either way os_daily should run another round
             if self.handle_popup_confirm('MISSION_FINISH'):
                 confirm_timer.reset()
+                self._os_exchange_mission_claimed = True
                 continue
             if self.handle_map_get_items():
                 confirm_timer.reset()
-                self._os_mission_submitted = True
                 continue
             if self.handle_info_bar():
                 confirm_timer.reset()
