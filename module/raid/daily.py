@@ -1,10 +1,10 @@
 import re
 
 from module.base.filter import Filter
+from module.campaign.stage import map_files
 from module.logger import logger
 from module.raid.run import RaidRun
 from module.reward.reward import Reward
-from module.ui.page import page_raid
 
 
 class RaidStage:
@@ -15,47 +15,42 @@ class RaidStage:
         return self.name
 
 
-STAGES = ['easy', 'normal', 'hard']
-STAGE_FILTER = Filter(regex=re.compile('(\w+)'), attr=['name'])
+STAGE_FILTER = Filter(regex=re.compile(r'(\w+)'), attr=['name'])
 
 
 class RaidDaily(RaidRun):
-    def run(self, name=''):
+    def run(self, folder=''):
         """
         Args:
-            name (str): Raid name, such as 'raid_20200624'
+            folder (str): Raid folder under campaign, such as 'raid_20200624_cn'
         """
-        name = name if name else self.config.Campaign_Event
-        stages = [RaidStage(name) for name in STAGES]
+        folder = folder or self.config.Campaign_Event
+        stages = [RaidStage(name) for name in map_files(folder)]
         STAGE_FILTER.load(self.config.RaidDaily_StageFilter)
         stages = STAGE_FILTER.apply(stages)
-
-        self.ui_ensure(page_raid)
+        # Claim the tickets earned in the other difficulties before running EX.
+        stages.sort(key=lambda stage: stage.name == 'ex')
 
         for stage in stages:
-            mode = stage.name
-            logger.hr(mode, level=1)
+            if self.campaign is not None:
+                # Reload the previous stage's saved emotion and timestamp before copying the config.
+                self.config.update()
+            self.load_campaign(stage.name, folder=folder)
+            if stage.name == 'ex':
+                self.campaign.ui_goto_main()
+                Reward(self.config, self.device).reward_mission(
+                    daily=self.config.Reward_CollectMission, weekly=False)
+            self.campaign.ui_goto_event()
+            logger.hr(stage.name, level=1)
+            if stage.name == 'ex':
+                remain = self.get_remain()
+                if remain > 0:
+                    self.run_stage(total=remain)
+                continue
+
             for _ in range(15):
-                remain = self.get_remain(mode=mode)
-                if remain <= 0:
+                if self.get_remain() <= 0:
                     break
-                super().run(name=name, mode=mode, total=1)
-
-        # If configured for EX, always do last
-        # So does not use stage filtering
-        stages = [stage.lower().strip()\
-            for stage in\
-            self.config.RaidDaily_StageFilter.split('>')]
-        if 'ex' in stages:
-            # Collect raid tickets from clearing
-            # any difficulty 5+ and 10+ times
-            self.ui_goto_main()
-            Reward(self.config, self.device).reward_mission(
-                   daily=self.config.Reward_CollectMission,
-                   weekly=False)
-            self.ui_ensure(page_raid)
-
-            logger.hr('ex', level=1)
-            super().run(name=name, mode='ex', total=self.get_remain('ex'))
+                self.run_stage(total=1)
 
         self.config.task_delay(server_update=True)

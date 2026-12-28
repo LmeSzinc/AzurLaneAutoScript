@@ -543,11 +543,10 @@
       "ServerUpdate": "00:00"
     },
     "Raid": {
-      "Mode": "hard",
       "UseTicket": false
     },
     "Campaign": {
-      "Name": "dynamic",
+      "Name": "hard",
       "Event": "campaign_main",
       "Mode": "normal",
       "UseClearMode": true,

@@ -640,7 +640,7 @@ class AzurLaneConfig(ConfigUpdater, ManualConfig, GeneratedConfig, ConfigWatcher
         Sub-directory name when saving drop record.
         """
         name = self.Campaign_Name.lower().replace("-", "_")
-        if self.Campaign_Event.startswith("coalition_"):
+        if self.Campaign_Event.startswith(("raid_", "coalition_")):
             return f"{self.Campaign_Event}_{name}"
         if name[0].isdigit():
             name = "campaign_" + str(name)

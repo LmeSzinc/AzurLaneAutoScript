@@ -819,17 +819,17 @@
       "event_20261022_cn": "Tempesta and the Corridor of Fog",
       "event_20261203_cn": "Capsule Rerun",
       "event_20261216_cn": "To You My Hero",
-      "raid_20200624": "Air Raid Drills with Essex Rerun",
-      "raid_20210708": "Cross Wave rerun",
-      "raid_20220127": "Mystery Investigation",
-      "raid_20220630": "Angel of Iris",
-      "raid_20221027": "Fight On Royal Maids!(Part 3)",
-      "raid_20230118": "Winter Pathfinder",
-      "raid_20230629": "Reflections of the Oasis",
-      "raid_20240130": "Spring Festive Fiasco",
-      "raid_20250116": "Spring Fashion Festa",
-      "raid_20260212": "Spring Auction Adventure",
-      "raid_20260827": "The Big Shots Proclamation",
+      "raid_20200624_cn": "Air Raid Drills with Essex Rerun",
+      "raid_20210708_cn": "Cross Wave rerun",
+      "raid_20220127_cn": "Mystery Investigation",
+      "raid_20220630_cn": "Angel of Iris",
+      "raid_20221027_cn": "Fight On Royal Maids!(Part 3)",
+      "raid_20230118_cn": "Winter Pathfinder",
+      "raid_20230629_cn": "Reflections of the Oasis",
+      "raid_20240130_cn": "Spring Festive Fiasco",
+      "raid_20250116_cn": "Spring Fashion Festa",
+      "raid_20260212_cn": "Spring Auction Adventure",
+      "raid_20260827_cn": "The Big Shots Proclamation",
       "war_archives_20180607_cn": "archives Ink Stained Steel Sakura",
       "war_archives_20180726_cn": "archives Iris of Light and Dark",
       "war_archives_20181020_en": "archives Strive Wish and Strategize",
@@ -1350,15 +1350,7 @@
   "Raid": {
     "_info": {
       "name": "Raid Settings",
-      "help": ""
-    },
-    "Mode": {
-      "name": "Raid Mode",
-      "help": "",
-      "easy": "Easy",
-      "normal": "Normal",
-      "hard": "Hard",
-      "ex": "EX"
+      "help": "Enter easy, normal, hard or ex as the level name. Some raids have no EX stage."
     },
     "UseTicket": {
       "name": "Use Ticket(s)",

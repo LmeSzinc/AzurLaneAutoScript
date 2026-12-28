@@ -302,9 +302,6 @@ EventDaily:
     A1 > A2 > A3
   LastStage: 0
 Raid:
-  Mode:
-    value: hard
-    option: [ easy, normal, hard, ex ]
   UseTicket: false
 RaidDaily:
   StageFilter: |-

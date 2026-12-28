@@ -742,9 +742,9 @@ class ConfigUpdater:
         for task in EVENTS + WAR_ARCHIVES:
             default_stage(task, 'D3')
 
-        # Coalition used to hide Campaign.Name and store the stage in Mode.
+        # Raid and Coalition used to hide Campaign.Name and store the stage in Mode.
         if not is_template:
-            for task in ['Coalition']:
+            for task in ['Raid', 'Coalition']:
                 key = f'{task}.Campaign.Name'
                 if deep_get(old, key) in (None, '', 'dynamic', '7-2', '12-4'):
                     stage = deep_get(old, f'{task}.{task}.Mode')

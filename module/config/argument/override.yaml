@@ -156,7 +156,6 @@ EventSp:
     AutoSearchMode: sub_standby
 Raid:
   Campaign:
-    Name: dynamic
     Mode: normal
     UseClearMode: true
     UseFleetLock: true
