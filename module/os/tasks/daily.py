@@ -77,6 +77,8 @@ class OpsiDaily(OSMap):
             # or it will click on MAP_GOTO_GLOBE
             self.zone_init()
             finished_mission_count = self.os_finish_daily_mission()
+            logger.attr('Exchange_mission_claimed', self._os_exchange_mission_claimed)
+            logger.attr('Finished_mission_count', finished_mission_count)
             if self.is_in_opsi_explore():
                 self.os_port_mission()
                 break
@@ -85,6 +87,7 @@ class OpsiDaily(OSMap):
             # End loop if there is no progress in both types of mission:
             # normal mission and exchange mission
             if finished_mission_count == 0 and not self._os_exchange_mission_claimed:
+                logger.info('No progress in OS missions, stop')
                 break
 
         self.config.task_delay(server_update=True)

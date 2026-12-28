@@ -129,6 +129,7 @@ class MissionHandler(GlobeOperation, ZoneManager):
         for offset in MISSION_LIST_SLOT_OFFSETS:
             # Monthly BOSS also has MISSION_CHECKOUT, skip it
             if self.appear(MISSION_MONTHLY_BOSS, offset=offset):
+                logger.info('Monthly BOSS mission found, skip')
                 continue
             # If not having enough items to claim a mission,
             # there will still be MISSION_CHECKOUT, but button is transparent.
