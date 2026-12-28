@@ -5,11 +5,10 @@ import cv2
 import numpy as np
 
 from module.base.utils import area_offset, color_mask, image_size, rgb2gray, xywh2xyxy
+from module.combat.assets import BATTLE_PREPARATION
 from module.event_hospital.assets import *
-from module.event_hospital.ui import HospitalUI
+from module.event_hospital.combat import HospitalCombat
 from module.logger import logger
-from module.raid.assets import RAID_FLEET_PREPARATION
-from module.ui.page import page_hospital
 from module.ui.scroll import Scroll
 
 
@@ -50,7 +49,7 @@ def merge_rows(list_word, merge):
     return list_row
 
 
-class HospitalClue(HospitalUI):
+class HospitalClue(HospitalCombat):
     def get_clue_list(self) -> List[Button]:
         """
         Get list of aside buttons
@@ -146,7 +145,7 @@ class HospitalClue(HospitalUI):
             out: is_in_clue
         """
         logger.info('Hospital clue enter')
-        self.interval_clear(page_hospital.check_button)
+        self.interval_clear(self.event_page.check_button)
         while 1:
             if skip_first_screenshot:
                 skip_first_screenshot = False
@@ -170,7 +169,7 @@ class HospitalClue(HospitalUI):
                 skip_first_screenshot = False
             else:
                 self.device.screenshot()
-            if self.ui_page_appear(page_hospital):
+            if self.ui_page_appear(self.event_page):
                 break
             if self.handle_clue_exit():
                 continue
@@ -187,16 +186,12 @@ class HospitalClue(HospitalUI):
 
         Pages:
             in: is_in_clue
-            out: FLEET_PREPARATION
+            out: BATTLE_PREPARATION
         """
         logger.info('Clue invest')
         self.interval_clear(HOSIPITAL_CLUE_CHECK)
-        while 1:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-            if self.appear(RAID_FLEET_PREPARATION, offset=(30, 30)):
+        for _ in self.loop(skip_first=skip_first_screenshot):
+            if self.appear(BATTLE_PREPARATION, offset=(30, 20)):
                 return True
 
             if self.is_in_clue(interval=2):
@@ -208,10 +203,19 @@ class HospitalClue(HospitalUI):
                 self.device.click(invest)
                 self.interval_reset(HOSIPITAL_CLUE_CHECK, interval=2)
                 continue
-            if self.appear_then_click(HOSPITAL_BATTLE_PREPARE, offset=(20, 20), interval=2):
+            if self.handle_coalition_additional():
                 continue
-            if self.handle_get_clue():
+            if self.appear(self.fleet_preparation_button, offset=(30, 30), interval=2):
+                self.handle_fleet_preparation()
+                self.device.click(self.fleet_preparation_button)
                 continue
+            if self.handle_retirement():
+                continue
+            if self.handle_combat_low_emotion():
+                continue
+            if self.handle_combat_automation_confirm():
+                continue
+            self.handle_story_skip()
 
     def iter_invest(self):
         """

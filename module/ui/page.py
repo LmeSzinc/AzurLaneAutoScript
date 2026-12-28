@@ -1,6 +1,5 @@
 import traceback
 
-from module.event_hospital.assets import HOSIPITAL_CHECK
 from module.freebies.assets import MAIL_ENTER
 from module.retire.assets import DOCK_CHECK
 from module.ui.assets import *
@@ -330,8 +329,3 @@ page_main.link(button=MAIL_ENTER, destination=page_mail)
 # Click somewhere left to leave
 page_channel = Page(CHANNEL_CHECK)
 page_channel.link(button=CAMPAIGN_MENU_GOTO_CAMPAIGN, destination=page_main)
-
-# Hospital event (20250327)
-page_hospital = Page(HOSIPITAL_CHECK)
-page_hospital.link(button=GOTO_MAIN_WHITE, destination=page_main)
-page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_hospital)

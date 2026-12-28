@@ -213,23 +213,6 @@ class CampaignEvent(CampaignStatus):
             self._stop_unavailable_event()
         return True
 
-    def is_event_entrance_available(self):
-        """
-        Returns:
-            bool: True if available
-
-        Raises:
-            TaskEnd: If unavailable
-        """
-        if self.appear(CAMPAIGN_MENU_NO_EVENT, offset=(20, 20)):
-            logger.info('Event unavailable, disable task')
-            tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS
-            self._disable_tasks(tasks)
-            self.config.task_stop()
-        else:
-            logger.info('Event available')
-            return True
-
     @staticmethod
     def stage_is_main(name) -> bool:
         """

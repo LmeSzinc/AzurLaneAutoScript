@@ -651,12 +651,6 @@ class UI(InfoHandler):
             self.device.click(GOTO_MAIN)
             return True
 
-        # Hospital event (20250327)
-        # if self.appear_then_click(HOSIPITAL_CLUE_CHECK, offset=(20, 20), interval=2):
-        #     return True
-        # if self.appear_then_click(HOSPITAL_BATTLE_EXIT, offset=(20, 20), interval=2):
-        #     return True
-
         # Idle page
         if self.handle_idle_page():
             return True
