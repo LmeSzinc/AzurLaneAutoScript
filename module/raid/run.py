@@ -2,10 +2,9 @@ from module.base.timer import Timer
 from module.campaign.campaign_event import CampaignEvent
 from module.exception import ScriptEnd, ScriptError
 from module.logger import logger
-from module.raid.assets import RAID_REWARDS, RPG_GOTO_STAGE, RPG_GOTO_STORY
+from module.raid.assets import RAID_REWARDS
 from module.raid.raid import Raid, raid_ocr
-from module.ui.page import page_campaign_menu, page_raid, page_rpg
-from module.ui.switch import Switch
+from module.ui.page import page_campaign_menu, page_raid
 
 
 class RaidRun(Raid, CampaignEvent):
@@ -103,19 +102,10 @@ class RaidRun(Raid, CampaignEvent):
             # UI ensure
             self.device.stuck_record_clear()
             self.device.click_record_clear()
-            if not self.is_raid_rpg():
-                self.ui_ensure(page_raid)
-            else:
-                self.ui_ensure(page_rpg)
-                # The button shows the mode it switches to.
-                mode_switch = Switch('RPGMode', offset=(30, 30))
-                mode_switch.add_state('story', RPG_GOTO_STAGE)
-                mode_switch.add_state('battle', RPG_GOTO_STORY)
-                mode_switch.set('battle', main=self)
-                self.raid_rpg_swipe()
+            self.ui_ensure(page_raid)
 
             # End for mode EX
-            if mode == 'ex' and not self.is_raid_rpg():
+            if mode == 'ex':
                 if not self.get_remain(mode):
                     logger.info('Triggered stop condition: Zero '
                                 'raid tickets to do EX mode')

@@ -1,9 +1,7 @@
 import traceback
 
-from module.coalition.assets import *
 from module.event_hospital.assets import HOSIPITAL_CHECK
 from module.freebies.assets import MAIL_ENTER
-from module.raid.assets import *
 from module.retire.assets import DOCK_CHECK
 from module.ui.assets import *
 from module.ui_white.assets import *
@@ -345,16 +343,6 @@ page_main.link(button=MAIL_ENTER, destination=page_mail)
 # Click somewhere left to leave
 page_channel = Page(CHANNEL_CHECK)
 page_channel.link(button=CAMPAIGN_MENU_GOTO_CAMPAIGN, destination=page_main)
-
-# RPG event (raid_20240328)
-# RPG_CHECK matches both states of the battle/story switch.
-page_rpg = Page(RPG_CHECK)
-page_rpg_city = Page(RPG_LEAVE_CITY)
-page_campaign_menu.link(button=CAMPAIGN_MENU_GOTO_EVENT, destination=page_rpg)
-page_rpg.link(button=RPG_HOME, destination=page_main)
-page_rpg.link(button=RPG_BACK, destination=page_campaign_menu)
-page_rpg_city.link(button=RPG_LEAVE_CITY, destination=page_rpg)
-page_rpg_city.link(button=RPG_HOME, destination=page_main)
 
 # Hospital event (20250327)
 page_hospital = Page(HOSIPITAL_CHECK)

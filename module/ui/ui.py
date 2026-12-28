@@ -14,7 +14,7 @@ from module.map.assets import (FLEET_PREPARATION, MAP_PREPARATION,
 from module.meowfficer.assets import MEOWFFICER_BUY
 from module.ocr.ocr import Ocr
 from module.os_handler.assets import (AUTO_SEARCH_REWARD, EXCHANGE_CHECK, RESET_FLEET_PREPARATION, RESET_TICKET_POPUP)
-from module.raid.assets import *
+from module.raid.assets import RAID_FLEET_PREPARATION
 from module.ui.assets import *
 from module.ui.page import (Page, page_academy, page_campaign, page_event, page_main, page_main_white,
                             page_sp, page_tactical)
@@ -242,9 +242,6 @@ class UI(InfoHandler):
                 timeout.reset()
                 continue
             if self.appear_then_click(GOTO_MAIN_WHITE, offset=(30, 30), interval=2):
-                timeout.reset()
-                continue
-            if self.appear_then_click(RPG_HOME, offset=(30, 30), interval=2):
                 timeout.reset()
                 continue
             if self.ui_additional():
@@ -654,9 +651,6 @@ class UI(InfoHandler):
             self.device.click(GOTO_MAIN)
             return True
 
-        # RPG event (raid_20240328)
-        # if self.appear_then_click(RPG_STATUS_POPUP, offset=(30, 30), interval=3):
-        #     return True
         # Hospital event (20250327)
         # if self.appear_then_click(HOSIPITAL_CLUE_CHECK, offset=(20, 20), interval=2):
         #     return True
