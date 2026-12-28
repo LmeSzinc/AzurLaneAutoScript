@@ -248,7 +248,9 @@ class FastForwardHandler(AutoSearchHandler):
 
         state = 'on' if self.config.Campaign_UseClearMode else 'off'
         changed = CLEAR_MODE.set(state, main=self)
-        if changed:
+        if changed and state == 'on':
+            # wait auto search options to appear
+            # AUTO_SEARCH option only appears when clear mode is on
             self.map_wait_auto_search()
         return changed
 
@@ -294,6 +296,7 @@ class FastForwardHandler(AutoSearchHandler):
                 # some maps may have clear mode but don't have auto search
                 logger.info('map wait auto search timeout')
                 return False
+        return False
 
     def handle_auto_search(self):
         """
