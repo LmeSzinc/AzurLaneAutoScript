@@ -3,7 +3,7 @@ from datetime import datetime
 
 from module.campaign.campaign_status import CampaignStatus
 from module.coalition.assets import *
-from module.config.config_updater import COALITIONS, EVENTS, GEMS_FARMINGS, HOSPITAL, RAIDS
+from module.config.config_updater import COALITIONS, EVENTS, GEMS_FARMINGS, RAIDS
 from module.config.utils import DEFAULT_TIME
 from module.logger import logger
 from module.ui.assets import CAMPAIGN_MENU_GOTO_EVENT, CAMPAIGN_MENU_NO_EVENT
@@ -70,7 +70,7 @@ class CampaignEvent(CampaignStatus):
         limit = int(
             re.sub(r'[,.\'"，。]', '', str(self.config.EventGeneral_PtLimit))
         )
-        tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS + HOSPITAL
+        tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS
         command = self.config.Scheduler_Command
         if limit <= 0 or command not in tasks:
             return False
@@ -95,7 +95,7 @@ class CampaignEvent(CampaignStatus):
             in: page_event or page_sp
         """
         limit = self.config.EventGeneral_TimeLimit
-        tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS + HOSPITAL
+        tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS
         command = self.config.Scheduler_Command
         if command not in tasks or limit == DEFAULT_TIME:
             return False
@@ -152,7 +152,7 @@ class CampaignEvent(CampaignStatus):
         """
         if self.appear(CAMPAIGN_MENU_NO_EVENT, offset=(20, 20)):
             logger.info('Event unavailable, disable task')
-            tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS + HOSPITAL
+            tasks = EVENTS + RAIDS + COALITIONS + GEMS_FARMINGS
             self._disable_tasks(tasks)
             self.config.task_stop()
         else:

@@ -309,8 +309,6 @@ Raid:
 RaidDaily:
   StageFilter: |-
     hard > normal > easy
-Hospital:
-  UseRecommendFleet: true
 Coalition:
   Mode:
     value: hard

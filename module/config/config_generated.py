@@ -178,9 +178,6 @@ class GeneratedConfig:
     # Group `RaidDaily`
     RaidDaily_StageFilter = 'hard > normal > easy'
 
-    # Group `Hospital`
-    Hospital_UseRecommendFleet = True
-
     # Group `Coalition`
     Coalition_Mode = 'hard'  # easy, normal, hard, sp
     Coalition_Fleet = 'single'  # single, multi
