@@ -2479,7 +2479,7 @@
     },
     "DossierAutoAttackMode": {
       "name": "档案信标自动作战",
-      "help": "在档案信标首次战斗后进行自动作战，目前仅国服可用"
+      "help": "在档案信标首次战斗后进行自动作战"
     },
     "RequestAssist": {
       "name": "呼叫支援",

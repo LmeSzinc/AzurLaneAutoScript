@@ -2478,8 +2478,8 @@
       "help": "OpsiAshBeacon.OneHitMode.help"
     },
     "DossierAutoAttackMode": {
-      "name": "OpsiAshBeacon.DossierAutoAttackMode.name",
-      "help": "OpsiAshBeacon.DossierAutoAttackMode.help"
+      "name": "敵情記憶の自動戦闘",
+      "help": "「敵情記憶」で初回の戦闘を終えた後、自動戦闘を開始します。"
     },
     "RequestAssist": {
       "name": "OpsiAshBeacon.RequestAssist.name",
