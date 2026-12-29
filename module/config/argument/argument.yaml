@@ -890,6 +890,9 @@ IslandProductionPlanner:
   NurseryEfficiency:
     value: 0
     option: [ 0, 0.04, 0.12 ]
+DockScan:
+  FastScan: false
+  Delay: 0.15
 Benchmark:
   DeviceType:
     value: emulator

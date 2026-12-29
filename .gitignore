@@ -1,6 +1,10 @@
 ### AzurLaneAutoScript
 log
 config/backup/*
+config/*.db
+config/*.db-journal
+config/*.db-wal
+config/*.db-shm
 config/*.ini
 !config/template.ini
 config/*.yaml
