@@ -10,6 +10,7 @@ from module.template.assets import (TEMPLATE_FORMATION_1, TEMPLATE_FORMATION_2,
                                     TEMPLATE_FORMATION_3, TEMPLATE_FORMATION_FANTASQUE)
 from module.ui.switch import Switch
 
+
 class FormationSwitch(Switch):
     def get(self, main):
         current = 'unknown'
@@ -57,8 +58,9 @@ class FormationSwitch(Switch):
         total = int(gold.sum())
         return total > count
 
+
 # 2023.10.19, icons on one row increased from 2 to 3
-FORMATION = FormationSwitch('Formation', offset=(-200, -200, 200, 200))
+FORMATION = FormationSwitch('Formation', offset=(200, 200))
 FORMATION.add_state('line_ahead', check_button=FORMATION_1)
 FORMATION.add_state('double_line', check_button=FORMATION_2)
 FORMATION.add_state('diamond', check_button=FORMATION_3)
@@ -73,7 +75,8 @@ SUBMARINE_VIEW.add_state('on', check_button=SUBMARINE_VIEW_ON)
 SUBMARINE_VIEW.add_state('off', check_button=SUBMARINE_VIEW_OFF)
 
 MOB_MOVE_OFFSET = (120, 200)
-AIR_STRIKE_OFFSET = (120, 200)
+# Air strike can move from the rightmost to the leftmost column (184 px).
+AIR_STRIKE_OFFSET = (200, 200)
 
 
 class StrategyHandler(InfoHandler):
@@ -337,7 +340,7 @@ class StrategyHandler(InfoHandler):
             in: STRATEGY_OPENED
             out: STRATEGY_OPENED
         """
-        if self.match_template_color(AIR_STRIKE_ENTER, offset=(150, 200)):
+        if self.match_template_color(AIR_STRIKE_ENTER, offset=AIR_STRIKE_OFFSET):
             return True
         else:
             return False
@@ -352,7 +355,7 @@ class StrategyHandler(InfoHandler):
         for _ in self.loop(skip_first=skip_first_screenshot):
             if self.appear(AIR_STRIKE_CONFIRM, offset=(20, 20)):
                 break
-            if self.appear_then_click(AIR_STRIKE_ENTER, offset=(150, 200), interval=5):
+            if self.appear_then_click(AIR_STRIKE_ENTER, offset=AIR_STRIKE_OFFSET, interval=5):
                 continue
 
     def strategy_air_strike_cancel(self, skip_first_screenshot=True):
@@ -363,7 +366,7 @@ class StrategyHandler(InfoHandler):
         """
         logger.info('Air strike cancel')
         for _ in self.loop(skip_first=skip_first_screenshot):
-            if self.appear(AIR_STRIKE_ENTER, offset=(150, 200)):
+            if self.appear(AIR_STRIKE_ENTER, offset=AIR_STRIKE_OFFSET):
                 break
             if self.appear_then_click(AIR_STRIKE_CANCEL, offset=(20, 20), interval=5):
                 continue
