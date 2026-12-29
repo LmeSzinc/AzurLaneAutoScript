@@ -4,6 +4,7 @@ from module.base.timer import Timer
 from module.config.utils import get_server_last_update
 from module.exception import ScriptError
 from module.logger import logger
+from module.shipyard.portrait import SHIPYARD_PORTRAITS
 from module.shipyard.ui import ShipyardUI
 from module.ui.page import page_main, page_shipyard
 
@@ -110,23 +111,23 @@ class RewardShipyard(ShipyardUI):
         """
         return self._shipyard_calculate(start, count, pay=True)
 
-    def _shipyard_buy(self, count):
+    def _shipyard_buy(self, portrait, count):
         """
         Buy up to the configured number of BPs
         Supports buying in both DEV and FATE
 
         Args:
+            portrait (ShipyardPortrait): Target ship
             count (int): Total to buy
         """
         logger.hr('shipyard_buy')
         prev = 1
         start, count = self._shipyard_buy_calc(prev, count)
         while count > 0:
-            if not self._shipyard_buy_enter() or \
-                    self._shipyard_cannot_strengthen():
+            if not self._shipyard_buy_enter(portrait):
                 break
 
-            remain = self._shipyard_ensure_index(count)
+            remain = self._shipyard_prepare(portrait, count)
             if remain is None:
                 break
 
@@ -145,42 +146,29 @@ class RewardShipyard(ShipyardUI):
 
             start, count = self._shipyard_buy_calc(start, remain)
 
-    def _shipyard_use(self, index):
-        """
-        Spend all remaining extraneous BPs
-        Supports using BPs in both DEV and FATE
-        """
+    def _shipyard_use(self, portrait):
+        """Spend existing BPs first. Only proceed to buying after they run out."""
         logger.hr('shipyard_use')
-        count = self._shipyard_get_bp_count(index)
-        while count > 0:
-            if not self._shipyard_buy_enter() or \
-                    self._shipyard_cannot_strengthen():
-                break
+        while True:
+            button = self._shipyard_buy_enter(portrait)
+            if not button:
+                return False
 
-            remain = self._shipyard_ensure_index(count)
-            if remain is None:
-                break
+            count = self._shipyard_get_bp_count(button)
+            if count <= 0:
+                return count == 0
+            if self._shipyard_prepare(portrait, count) is None:
+                return False
             self._shipyard_buy_confirm('BP_USE')
 
-            count = self._shipyard_get_bp_count(index)
+    def shipyard_run(self, ship_name, count):
+        """Select the configured ship, use its blueprints and buy up to count more."""
+        if count <= 0 or ship_name == 'none':
+            return False
 
-    def shipyard_run(self, series, index, count):
-        """
-        Runs shop browse operations
-
-        Args:
-            series (int): 1-4 inclusively, button location
-            index (int): 1-6 inclusively, button location
-                         some series are restricted to 1-5
-            count (int): number to buy after use
-
-        Returns:
-            bool: If shop attempted to run
-                  thereby transition to respective
-                  pages. If no transition took place,
-                  then did not run
-        """
-        if count <= 0:
+        portrait = SHIPYARD_PORTRAITS.get((self._shipyard_bp_rarity, ship_name))
+        if portrait is None:
+            logger.warning(f'Unknown {self._shipyard_bp_rarity} shipyard target: {ship_name}')
             return False
 
         # Gold difficult to Ocr in page_shipyard
@@ -205,13 +193,8 @@ class RewardShipyard(ShipyardUI):
                 break
 
         self.ui_goto(page_shipyard)
-        if not self.shipyard_set_focus(series=series, index=index) \
-                or not self._shipyard_buy_enter() \
-                or self._shipyard_cannot_strengthen():
-            return True
-
-        self._shipyard_use(index=index)
-        self._shipyard_buy(count=count)
+        if self.shipyard_set_focus(portrait) and self._shipyard_use(portrait):
+            self._shipyard_buy(portrait, count)
 
         return True
 
@@ -225,14 +208,16 @@ class RewardShipyard(ShipyardUI):
             self.config.Scheduler_Enable = False
             self.config.task_stop()
 
+        if self.config.ShipyardDr_ShipName == self.config.Shipyard_ShipName == 'none':
+            logger.warning('No shipyard target selected. Select a ship by name in the shipyard settings.')
+
         logger.hr('Shipyard DR', level=1)
         logger.attr('ShipyardDr_LastRun', self.config.ShipyardDr_LastRun)
         if self.config.ShipyardDr_LastRun > get_server_last_update('04:00'):
             logger.warning('Task Shipyard DR has already been run today, skip')
         else:
             self._shipyard_bp_rarity = 'DR'
-            self.shipyard_run(series=self.config.ShipyardDr_ResearchSeries,
-                              index=self.config.ShipyardDr_ShipIndex,
+            self.shipyard_run(ship_name=self.config.ShipyardDr_ShipName,
                               count=self.config.ShipyardDr_BuyAmount)
 
         logger.hr('Shipyard PR', level=1)
@@ -243,8 +228,7 @@ class RewardShipyard(ShipyardUI):
             self.config.task_stop()
         else:
             self._shipyard_bp_rarity = 'PR'
-            self.shipyard_run(series=self.config.Shipyard_ResearchSeries,
-                              index=self.config.Shipyard_ShipIndex,
+            self.shipyard_run(ship_name=self.config.Shipyard_ShipName,
                               count=self.config.Shipyard_BuyAmount)
 
         self.config.task_delay(server_update=True)

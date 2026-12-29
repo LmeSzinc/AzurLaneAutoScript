@@ -8123,27 +8123,18 @@
       }
     },
     "ShipyardDr": {
-      "ResearchSeries": {
+      "ShipName": {
         "type": "select",
-        "value": 2,
+        "value": "none",
         "option": [
-          2,
-          3,
-          4,
-          5
-        ]
-      },
-      "ShipIndex": {
-        "type": "select",
-        "value": 0,
-        "option": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
+          "none",
+          "azuma",
+          "friedrich",
+          "drake",
+          "hakuryu",
+          "agir",
+          "plymouth",
+          "brest"
         ]
       },
       "BuyAmount": {
@@ -8157,29 +8148,34 @@
       }
     },
     "Shipyard": {
-      "ResearchSeries": {
+      "ShipName": {
         "type": "select",
-        "value": 1,
+        "value": "none",
         "option": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
-        ]
-      },
-      "ShipIndex": {
-        "type": "select",
-        "value": 0,
-        "option": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
+          "none",
+          "neptune",
+          "monarch",
+          "ibuki",
+          "izumo",
+          "roon",
+          "saintlouis",
+          "seattle",
+          "georgia",
+          "kitakaze",
+          "gascogne",
+          "cheshire",
+          "mainz",
+          "odin",
+          "champagne",
+          "anchorage",
+          "august",
+          "marcopolo",
+          "rupprecht",
+          "harbin",
+          "chkalov",
+          "shimanto",
+          "schultz",
+          "flandre"
         ]
       },
       "BuyAmount": {

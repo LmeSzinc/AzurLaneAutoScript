@@ -2004,24 +2004,17 @@
       "name": "DR Blueprints Purchase Settings",
       "help": "Purchase research blueprints every day, discount of DR and PRY blueprints are counted independently."
     },
-    "ResearchSeries": {
-      "name": "Research Series",
-      "help": "",
-      "2": "DR2",
-      "3": "DR3",
-      "4": "DR4",
-      "5": "DR5"
-    },
-    "ShipIndex": {
-      "name": "Ship Index",
-      "help": "Position varies depending on progress, so must manually verify the target ship's position yourself\nStarting from left to right; 1 ~ 6",
-      "0": "Don't buy",
-      "1": "1",
-      "2": "2",
-      "3": "3",
-      "4": "4",
-      "5": "5",
-      "6": "6"
+    "ShipName": {
+      "name": "Target Ship",
+      "help": "Selects the series automatically and finds the ship by portrait. Old ship numbers are converted assuming the entire series is unlocked. Check the target if any ships are still locked.",
+      "none": "Do not buy",
+      "azuma": "Series 2 Azuma",
+      "friedrich": "Series 2 Friedrich der Große",
+      "drake": "Series 3 Drake",
+      "hakuryu": "Series 4 Hakuryuu",
+      "agir": "Series 4 Ägir",
+      "plymouth": "Series 5 Plymouth",
+      "brest": "Series 5 Brest"
     },
     "BuyAmount": {
       "name": "Buy Amount",
@@ -2037,26 +2030,33 @@
       "name": "PRY Blueprints Purchase Settings",
       "help": ""
     },
-    "ResearchSeries": {
-      "name": "Research Series",
-      "help": "",
-      "1": "PR1",
-      "2": "PR2",
-      "3": "PR3",
-      "4": "PR4",
-      "5": "PR5",
-      "6": "PR6"
-    },
-    "ShipIndex": {
-      "name": "Ship Index",
-      "help": "Position varies depending on progress, so must manually verify the target ship's position yourself\nStarting from left to right; 1 ~ 6",
-      "0": "Don't buy",
-      "1": "1",
-      "2": "2",
-      "3": "3",
-      "4": "4",
-      "5": "5",
-      "6": "6"
+    "ShipName": {
+      "name": "Target Ship",
+      "help": "Selects the series automatically and finds the ship by portrait. Old ship numbers are converted assuming the entire series is unlocked. Check the target if any ships are still locked.",
+      "none": "Do not buy",
+      "neptune": "Series 1 Neptune",
+      "monarch": "Series 1 Monarch",
+      "ibuki": "Series 1 Ibuki",
+      "izumo": "Series 1 Izumo",
+      "roon": "Series 1 Roon",
+      "saintlouis": "Series 1 Saint Louis",
+      "seattle": "Series 2 Seattle",
+      "georgia": "Series 2 Georgia",
+      "kitakaze": "Series 2 Kitakaze",
+      "gascogne": "Series 2 Gascogne",
+      "cheshire": "Series 3 Cheshire",
+      "mainz": "Series 3 Mainz",
+      "odin": "Series 3 Odin",
+      "champagne": "Series 3 Champagne",
+      "anchorage": "Series 4 Anchorage",
+      "august": "Series 4 August von Parseval",
+      "marcopolo": "Series 4 Marco Polo",
+      "rupprecht": "Series 5 Prinz Rupprecht",
+      "harbin": "Series 5 Harbin",
+      "chkalov": "Series 5 Chkalov",
+      "shimanto": "Series 6 Shimanto",
+      "schultz": "Series 6 Felix Schultz",
+      "flandre": "Series 6 Flandre"
     },
     "BuyAmount": {
       "name": "Buy Amount",

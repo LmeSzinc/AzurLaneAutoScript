@@ -1564,14 +1564,12 @@
       "ServerUpdate": "04:00"
     },
     "ShipyardDr": {
-      "ResearchSeries": 2,
-      "ShipIndex": 0,
+      "ShipName": "none",
       "BuyAmount": 2,
       "LastRun": "2020-01-01 00:00:00"
     },
     "Shipyard": {
-      "ResearchSeries": 1,
-      "ShipIndex": 0,
+      "ShipName": "none",
       "BuyAmount": 2,
       "LastRun": "2020-01-01 00:00:00"
     },

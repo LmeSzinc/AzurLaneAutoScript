@@ -308,14 +308,12 @@ class GeneratedConfig:
     CoreShop_Filter = 'Array'
 
     # Group `ShipyardDr`
-    ShipyardDr_ResearchSeries = 2  # 2, 3, 4, 5
-    ShipyardDr_ShipIndex = 0  # 0, 1, 2, 3, 4, 5, 6
+    ShipyardDr_ShipName = 'none'  # none, azuma, friedrich, drake, hakuryu, agir, plymouth, brest
     ShipyardDr_BuyAmount = 2
     ShipyardDr_LastRun = datetime.datetime(2020, 1, 1, 0, 0)
 
     # Group `Shipyard`
-    Shipyard_ResearchSeries = 1  # 1, 2, 3, 4, 5, 6
-    Shipyard_ShipIndex = 0  # 0, 1, 2, 3, 4, 5, 6
+    Shipyard_ShipName = 'none'  # none, neptune, monarch, ibuki, izumo, roon, saintlouis, seattle, georgia, kitakaze, gascogne, cheshire, mainz, odin, champagne, anchorage, august, marcopolo, rupprecht, harbin, chkalov, shimanto, schultz, flandre
     Shipyard_BuyAmount = 2
     Shipyard_LastRun = datetime.datetime(2020, 1, 1, 0, 0)
 

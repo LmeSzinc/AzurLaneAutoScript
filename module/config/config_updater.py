@@ -661,6 +661,10 @@ class ConfigUpdater:
         # UseManjuuByDefault never shipped, UseWorkerjuuByDefault is a new key,
         # so there is nothing to migrate and the redirect stays disabled.
         ('EventShop.EventShop.CustomFilter', 'EventShop.EventShop.CustomFilter', event_shop_redirect),
+        (('Shipyard.ShipyardDr.ResearchSeries', 'Shipyard.ShipyardDr.ShipIndex'),
+         'Shipyard.ShipyardDr.ShipName', lambda value: shipyard_redirect(value, rarity='DR')),
+        (('Shipyard.Shipyard.ResearchSeries', 'Shipyard.Shipyard.ShipIndex'),
+         'Shipyard.Shipyard.ShipName', lambda value: shipyard_redirect(value, rarity='PR')),
     ]
     redirection += [
         (
