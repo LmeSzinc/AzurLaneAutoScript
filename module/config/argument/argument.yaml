@@ -173,7 +173,7 @@ Fleet:
     option: [ 1, 2, 3, 4, 5, 6 ]
   Fleet1Formation:
     value: double_line
-    option: [ line_ahead, double_line, diamond ]
+    option: [ line_ahead, double_line, diamond, fantasque ]
   Fleet1Mode:
     value: combat_auto
     option: [ combat_auto, combat_manual, stand_still_in_the_middle, hide_in_bottom_left, hide_in_upper_left ]
@@ -185,7 +185,7 @@ Fleet:
     option: [ 0, 1, 2, 3, 4, 5, 6 ]
   Fleet2Formation:
     value: double_line
-    option: [ line_ahead, double_line, diamond ]
+    option: [ line_ahead, double_line, diamond, fantasque ]
   Fleet2Mode:
     value: combat_auto
     option: [ combat_auto, combat_manual, stand_still_in_the_middle, hide_in_bottom_left, hide_in_upper_left ]
