@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from module.base.button import ButtonGrid
 from module.base.decorator import Config, cached_property
 from module.base.timer import Timer
 from module.campaign.campaign_base import CampaignBase
@@ -7,7 +8,7 @@ from module.campaign.run import CampaignRun
 from module.combat.assets import BATTLE_PREPARATION
 from module.combat.emotion import Emotion
 from module.equipment.assets import *
-from module.exception import CampaignEnd, HardNotSatisfied
+from module.exception import CampaignEnd, HardNotSatisfied, RequestHumanTakeover
 from module.handler.assets import AUTO_SEARCH_MAP_OPTION_OFF
 from module.logger import logger
 from module.map.assets import FLEET_PREPARATION, MAP_PREPARATION, MAP_PREPARATION_HARD
@@ -16,10 +17,21 @@ from module.retire.assets import *
 from module.retire.dock import Dock
 from module.retire.scanner import ShipScanner
 from module.ui.assets import BACK_ARROW
+from module.ui.navbar import Navbar
 from module.ui.page import page_fleet
+from module.ui.switch import Switch
 
 
 FLEET_INDEX = Digit(OCR_FLEET_INDEX, letter=(90, 154, 255), threshold=128, alphabet='123456')
+# The tab stays visible under the list. Match the bottom row's label in either color.
+FLEET_LIST = Switch('Fleet list')
+FLEET_LIST.add_state('open', check_button=FLEET_SELECT_LIST_ACTIVE, click_button=FLEET_SELECT, offset=(5, 5))
+FLEET_LIST.add_state('open', check_button=FLEET_SELECT_LIST_INACTIVE, click_button=FLEET_SELECT, offset=(5, 5))
+FLEET_LIST.add_state('closed', check_button=FLEET_SELECT)
+# The surface fleet list opens upwards, with Fleet 1 at the bottom.
+FLEET_ROWS = ButtonGrid(origin=(178, 595), delta=(0, -54), button_shape=(145, 24), grid_shape=(1, 6))
+FLEET_NAVBAR = Navbar(FLEET_ROWS, active_color=(242, 199, 88), active_threshold=35, active_count=800,
+                      inactive_color=(190, 197, 218), inactive_threshold=30, inactive_count=1000)
 SIM_VALUE = 0.92
 
 
@@ -207,32 +219,41 @@ class GemsFarming(CampaignRun, Dock):
 
     @Config.when(Campaign_Mode='normal')
     def ui_goto_fleet(self):
+        target = self.fleet_to_attack_index
+        if not 1 <= target <= len(FLEET_ROWS.buttons):
+            logger.critical(f'Invalid surface fleet index: {target}')
+            raise RequestHumanTakeover
+
+        row = FLEET_ROWS.buttons[target - 1]
         self.ui_ensure(page_fleet)
-        
-        # ui_ensure_index, set fleet
-        letter = FLEET_INDEX
-        next_button = FLEET_NEXT
-        prev_button = FLEET_PREV
-        interval = (0.2, 0.3)
-
         retry = Timer(1, count=2)
+        confirmed = False
         for _ in self.loop():
-            current = letter.ocr(self.device.image)
-            logger.attr("Index", current)
-
-            # ui_ensure_index but ignore default value 0
-            # otherwise we would have 1 extra click switching from 1 to 4
-            if current == 0:
+            state = FLEET_LIST.get(main=self)
+            if state == 'open':
+                confirmed = False
+                # A row click closes the list, so Navbar.set() cannot wait for the new highlight.
+                active = FLEET_NAVBAR.get_active(main=self)
+                if active is None:
+                    continue
+                logger.attr('Selected fleet', active + 1)
+                if active == target - 1:
+                    FLEET_LIST.set('closed', main=self)
+                elif FLEET_NAVBAR.is_button_inactive(row, main=self) and retry.reached_and_reset():
+                    self.device.click(row)
                 continue
 
-            diff = self.fleet_to_attack_index - current
-            if diff == 0:
-                break
+            current = FLEET_INDEX.ocr(self.device.image)
+            logger.attr('Index', current)
+            if state == 'closed' and current == target:
+                if confirmed:
+                    return
+                confirmed = True
+                continue
 
-            if retry.reached():
-                button = next_button if diff > 0 else prev_button
-                self.device.multi_click(button, n=abs(diff), interval=interval)
-                retry.reset()
+            confirmed = False
+            if current and retry.reached():
+                FLEET_LIST.set('open', main=self)
 
     @Config.when(Campaign_Mode='hard')
     def ui_goto_fleet(self):
