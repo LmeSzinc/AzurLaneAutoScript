@@ -84,8 +84,8 @@ class OpsiDaily(OSMap):
                 break
             if success:
                 break
-            # End loop if there is no progress in both types of mission:
-            # normal mission and exchange mission
+            # Only finished or claimed missions count as progress,
+            # accepting missions from overview does not
             if finished_mission_count == 0 and not self._os_exchange_mission_claimed:
                 logger.info('No progress in OS missions, stop')
                 break
