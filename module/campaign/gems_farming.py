@@ -260,49 +260,16 @@ class GemsFarming(CampaignRun, Dock):
                 continue
 
     @property
-    def fleet_check_button(self):
-        if self.config.Campaign_Mode == 'hard':
-            return FLEET_PREPARATION
-        return page_fleet.check_button
-
-    @property
     def fleet_backline_1_button(self):
         if self.config.Campaign_Mode == 'hard':
             return globals()[f'FLEET_{self.fleet_to_attack}_BACKLINE_1']
-        return FLEET_ENTER_FLAGSHIP
+        return FLEET_DETAIL_ENTER_FLAGSHIP
 
     @property
     def fleet_vanguard_1_button(self):
         if self.config.Campaign_Mode == 'hard':
             return globals()[f'FLEET_{self.fleet_to_attack}_VANGUARD_1']
-        return FLEET_ENTER
-
-    def ui_enter_ship(self, click_button, long_click=True):
-        if long_click:
-            enter_button_map = {
-                FLEET_ENTER_FLAGSHIP: FLEET_DETAIL_ENTER_FLAGSHIP,
-                FLEET_ENTER: FLEET_DETAIL_ENTER,
-            }
-            enter_button = enter_button_map.get(click_button)
-            if enter_button is None:
-                self.ship_info_enter(click_button=click_button, long_click=True, skip_first_screenshot=False)
-                return
-
-            self.ui_click(FLEET_DETAIL, appear_button=self.fleet_check_button,
-                          check_button=FLEET_DETAIL_CHECK, skip_first_screenshot=True)
-            self.ship_info_enter(enter_button, long_click=False)
-        else:
-            self.ship_info_enter(click_button=click_button, check_button=DOCK_CHECK, 
-                                 long_click=False, skip_first_screenshot=False)
-
-    def ui_leave_ship(self, check_button=None):
-        if check_button is None:
-            check_button = self.fleet_check_button
-        if check_button == page_fleet.check_button:
-            self.ui_back(check_button=[FLEET_DETAIL_CHECK, page_fleet.check_button])
-            self.ui_back(check_button=page_fleet.check_button)
-        else:
-            self.ui_back(check_button=check_button)
+        return FLEET_DETAIL_ENTER
 
     def find_candidates(self, templates, scanner: ShipScanner, output=False):
         """
@@ -370,7 +337,7 @@ class GemsFarming(CampaignRun, Dock):
 
     @Config.when(Campaign_Mode='normal')
     def flagship_change_execute(self):
-        self.ui_enter_ship(FLEET_ENTER_FLAGSHIP, long_click=False)
+        self.ui_enter_dock(FLEET_ENTER_FLAGSHIP)
         candidate = self.get_common_rarity_cv(min_emotion=self.min_emotion)
         if candidate:
             ship = max(candidate, key=lambda s: (s.level, s.emotion))
@@ -395,11 +362,11 @@ class GemsFarming(CampaignRun, Dock):
         if self.appear(unmount_button, offset=(20, 20)):
             logger.info('No flagship to unmount, skip unmounting.')
         else:
-            self.ui_enter_ship(unmount_button, long_click=False)
+            self.ui_enter_dock(unmount_button)
             self.ui_click(DOCK_UNMOUNT, check_button=FLEET_PREPARATION, appear_button=DOCK_CHECK, 
                           additional=self.ensure_no_info_bar, confirm_wait=1, retry_wait=5)
 
-        self.ui_enter_ship(mount_button, long_click=False)
+        self.ui_enter_dock(mount_button)
         candidate = self.get_common_rarity_cv(max_level=31, min_emotion=self.min_emotion)
         if candidate:
             ship = max(candidate, key=lambda s: (s.level, s.emotion))
@@ -438,18 +405,16 @@ class GemsFarming(CampaignRun, Dock):
         self.ui_goto_fleet()
         button = self.fleet_backline_1_button
 
-        if self.change_flagship_equip and not self.appear(button, offset=(20, 20)):
+        if self.change_flagship_equip and self.ui_enter_equipment(button):
             logger.hr('Unmount flagship equipments', level=2)
-            self.ui_enter_ship(button, long_click=True)
             self.ship_equipment_take_off()
             self.ui_leave_ship()
 
         logger.hr('Change flagship', level=2)
         success = self.flagship_change_execute()
 
-        if self.change_flagship_equip and not self.appear(button, offset=(20, 20)):
+        if self.change_flagship_equip and self.ui_enter_equipment(button):
             logger.hr('Mount flagship equipments', level=2)
-            self.ui_enter_ship(button, long_click=True)
             self.ship_equipment_take_on()
             self.ui_leave_ship()
 
@@ -519,7 +484,7 @@ class GemsFarming(CampaignRun, Dock):
 
     @Config.when(Campaign_Mode='normal')
     def vanguard_change_execute(self):
-        self.ui_enter_ship(FLEET_ENTER, long_click=False)
+        self.ui_enter_dock(FLEET_ENTER)
         candidate = self.get_common_rarity_dd(min_emotion=self.min_emotion)
         if candidate:
             ship = max(candidate, key=lambda s: s.emotion)
@@ -544,11 +509,11 @@ class GemsFarming(CampaignRun, Dock):
         if self.appear(unmount_button, offset=(20, 20)):
             logger.info('No vanguard to unmount, skip unmounting.')
         else:
-            self.ui_enter_ship(unmount_button, long_click=False)
+            self.ui_enter_dock(unmount_button)
             self.ui_click(DOCK_UNMOUNT, check_button=FLEET_PREPARATION, appear_button=DOCK_CHECK, 
                           additional=self.ensure_no_info_bar, confirm_wait=1, retry_wait=5)
 
-        self.ui_enter_ship(mount_button, long_click=False)
+        self.ui_enter_dock(mount_button)
         candidate = self.get_common_rarity_dd(min_emotion=self.min_emotion)
         if candidate:
             ship = max(candidate, key=lambda s: s.emotion)
@@ -587,18 +552,16 @@ class GemsFarming(CampaignRun, Dock):
         self.ui_goto_fleet()
         button = self.fleet_vanguard_1_button
 
-        if self.change_vanguard_equip and not self.appear(button, offset=(20, 20)):
+        if self.change_vanguard_equip and self.ui_enter_equipment(button):
             logger.hr('Unmount vanguard equipments', level=2)
-            self.ui_enter_ship(button, long_click=True)
             self.ship_equipment_take_off()
             self.ui_leave_ship()
 
         logger.hr('Change vanguard', level=2)
         success = self.vanguard_change_execute()
 
-        if self.change_vanguard_equip and not self.appear(button, offset=(20, 20)):
+        if self.change_vanguard_equip and self.ui_enter_equipment(button):
             logger.hr('Mount vanguard equipments', level=2)
-            self.ui_enter_ship(button, long_click=True)
             self.ship_equipment_take_on()
             self.ui_leave_ship()
 

@@ -4,9 +4,11 @@ from module.base.timer import Timer
 from module.equipment.assets import *
 from module.equipment.equipment_code import EquipmentCodeHandler
 from module.logger import logger
+from module.map.assets import FLEET_PREPARATION
 from module.retire.assets import DOCK_CHECK, EQUIP_CONFIRM as RETIRE_EQUIP_CONFIRM
 from module.ui.assets import BACK_ARROW
 from module.ui.navbar import Navbar
+from module.ui.page import page_fleet
 
 SWIPE_DISTANCE = 250
 SWIPE_RANDOM_RANGE = (-40, -20, 40, 20)
@@ -94,6 +96,49 @@ class Equipment(EquipmentCodeHandler):
                 enter_timer.reset()
             if self.handle_game_tips():
                 continue
+
+    @property
+    def fleet_check_button(self):
+        if self.config.Campaign_Mode == 'hard':
+            return FLEET_PREPARATION
+        return page_fleet.check_button
+
+    def ui_enter_dock(self, button):
+        self.ship_info_enter(button, check_button=DOCK_CHECK, long_click=False, skip_first_screenshot=False)
+
+    def ui_enter_equipment(self, button):
+        """Open the ship's equipment, or stay in formation if the slot is empty."""
+        if self.fleet_check_button == FLEET_PREPARATION:
+            # Hard mode has fixed portraits on the preparation screen and no fleet details tab.
+            if self.appear(button, offset=(20, 20)):
+                return False
+            self.ship_info_enter(button, long_click=True, skip_first_screenshot=False)
+            return True
+
+        self.interval_clear([page_fleet.check_button, FLEET_DETAIL_CHECK])
+        for _ in self.loop():
+            if self.appear(EQUIPMENT_OPEN, offset=(30, 30)):
+                return True
+            # An empty detail card opens the dock.
+            if self.appear(DOCK_CHECK, offset=(30, 30)):
+                self.ui_leave_ship()
+                return False
+            if self.handle_game_tips():
+                continue
+            if self.appear(FLEET_DETAIL_CHECK, offset=(30, 30), interval=3):
+                self.device.click(button)
+                continue
+            if self.appear(page_fleet.check_button, offset=(30, 30), interval=3):
+                self.device.click(FLEET_DETAIL)
+                continue
+
+    def ui_leave_ship(self, check_button=None):
+        """Return from the dock or equipment screen, via fleet details if open."""
+        if check_button is None:
+            check_button = self.fleet_check_button
+        if check_button == page_fleet.check_button:
+            self.ui_back(check_button=[FLEET_DETAIL_CHECK, check_button])
+        self.ui_back(check_button=check_button)
 
     @cached_property
     def _ship_side_navbar(self):
