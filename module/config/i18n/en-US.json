@@ -966,10 +966,10 @@
     "Fleet1Formation": {
       "name": "Fleet 1 Formation",
       "help": "",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond",
-      "fantasque": "fantasque"
+      "line_ahead": "Single Line Assault",
+      "double_line": "Double Line Advance",
+      "diamond": "Circular Defense",
+      "fantasque": "Dash of Romance"
     },
     "Fleet1Mode": {
       "name": "Fleet 1 Mode",
@@ -1002,10 +1002,10 @@
     "Fleet2Formation": {
       "name": "Fleet 2 Formation",
       "help": "",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond",
-      "fantasque": "fantasque"
+      "line_ahead": "Single Line Assault",
+      "double_line": "Double Line Advance",
+      "diamond": "Circular Defense",
+      "fantasque": "Dash of Romance"
     },
     "Fleet2Mode": {
       "name": "Fleet 2 Mode",

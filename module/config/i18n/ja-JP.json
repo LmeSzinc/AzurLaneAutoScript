@@ -964,12 +964,12 @@
       "6": "6"
     },
     "Fleet1Formation": {
-      "name": "Fleet.Fleet1Formation.name",
-      "help": "Fleet.Fleet1Formation.help",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond",
-      "fantasque": "fantasque"
+      "name": "第一艦隊の陣形",
+      "help": "",
+      "line_ahead": "単縦陣",
+      "double_line": "複縦陣",
+      "diamond": "輪形陣",
+      "fantasque": "ちょいロマン物語"
     },
     "Fleet1Mode": {
       "name": "Fleet.Fleet1Mode.name",
@@ -1000,12 +1000,12 @@
       "6": "6"
     },
     "Fleet2Formation": {
-      "name": "Fleet.Fleet2Formation.name",
-      "help": "Fleet.Fleet2Formation.help",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond",
-      "fantasque": "fantasque"
+      "name": "第二艦隊の陣形",
+      "help": "",
+      "line_ahead": "単縦陣",
+      "double_line": "複縦陣",
+      "diamond": "輪形陣",
+      "fantasque": "ちょいロマン物語"
     },
     "Fleet2Mode": {
       "name": "Fleet.Fleet2Mode.name",
