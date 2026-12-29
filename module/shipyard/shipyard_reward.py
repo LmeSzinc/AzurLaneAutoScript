@@ -1,115 +1,14 @@
 from datetime import datetime
 
-from module.base.timer import Timer
 from module.config.utils import get_server_last_update
-from module.exception import ScriptError
 from module.logger import logger
 from module.shipyard.portrait import SHIPYARD_PORTRAITS
 from module.shipyard.ui import ShipyardUI
-from module.ui.page import page_main, page_shipyard
-
-PRBP_BUY_PRIZE = {
-    (1, 2):               0,
-    (3, 4):               150,
-    (5, 6, 7):            300,
-    (8, 9, 10):           600,
-    (11, 12, 13, 14, 15): 1050,
-}
-DRBP_BUY_PRIZE = {
-    (1, 2):               0,
-    (3, 4, 5, 6):         600,
-    (7, 8, 9, 10):        1200,
-    (11, 12, 13, 14, 15): 3000,
-}
+from module.ui.page import page_shipyard
 
 
 class RewardShipyard(ShipyardUI):
     _shipyard_bp_rarity = 'PR'
-    _coin_count = 0
-
-    def _shipyard_get_cost(self, amount, rarity=None):
-        """
-        Args:
-            amount (int): Index of the blueprint to buy
-            rarity (str): 'DR', 'PR'
-
-        Returns:
-            int: Prize to buy
-        """
-        if rarity is None:
-            rarity = self._shipyard_bp_rarity
-
-        if rarity == 'PR':
-            cost = [v for k, v in PRBP_BUY_PRIZE.items() if amount in k]
-            if len(cost):
-                return cost[0]
-            else:
-                return 1500
-        elif rarity == 'DR':
-            cost = [v for k, v in DRBP_BUY_PRIZE.items() if amount in k]
-            if len(cost):
-                return cost[0]
-            else:
-                return 6000
-        else:
-            raise ScriptError(f'Invalid rarity in _shipyard_get_cost: {rarity}')
-
-    def _shipyard_calculate(self, start, count, pay=False):
-        """
-        Calculates the maximum number
-        of BPs based on current parameters
-        and _coin_count amount
-
-        Submits payment if 'pay' set to True
-
-        Args:
-            start (int): BUY_PRIZE key to resume at
-            count (int): Total remaining to buy
-            pay (bool): Finalize payment to _coin_count
-
-        Returns:
-            int, int
-                - BUY_PRIZE for next _shipyard_buy_calc
-                  call
-                - Total capable of buying currently
-        """
-        if start <= 0 or count <= 0:
-            return start, count
-
-        total = 0
-        i = start
-        for i in range(start, (start + count)):
-            cost = self._shipyard_get_cost(i)
-
-            if (total + cost) > self._coin_count:
-                if pay:
-                    self._coin_count -= total
-                else:
-                    logger.info(f'Can only buy up to {(i - start)} '
-                                f'of the {count} BPs')
-                return i, i - start
-            total += cost
-
-        if pay:
-            self._coin_count -= total
-        else:
-            logger.info(f'Can buy all {count} BPs')
-        return i + 1, count
-
-    def _shipyard_buy_calc(self, start, count):
-        """
-        Shorthand for _shipyard_calculate all information
-        is relevant
-        """
-        return self._shipyard_calculate(start, count, pay=False)
-
-    def _shipyard_pay_calc(self, start, count):
-        """
-        Shorthand for _shipyard_calculate partial
-        information is relevant but most importantly
-        finalize payment to _coin_count
-        """
-        return self._shipyard_calculate(start, count, pay=True)
 
     def _shipyard_buy(self, portrait, count):
         """
@@ -121,30 +20,22 @@ class RewardShipyard(ShipyardUI):
             count (int): Total to buy
         """
         logger.hr('shipyard_buy')
-        prev = 1
-        start, count = self._shipyard_buy_calc(prev, count)
         while count > 0:
             if not self._shipyard_buy_enter(portrait):
                 break
 
-            remain = self._shipyard_prepare(portrait, count)
-            if remain is None:
+            # The client caps the selection by balance, today's discounts and enhancement progress.
+            selected = self._shipyard_prepare(portrait, count)
+            if not selected:
+                break
+            if not self._shipyard_buy_confirm(portrait, 'BP_BUY'):
                 break
 
+            count -= selected
             if self._shipyard_bp_rarity == 'DR':
                 self.config.ShipyardDr_LastRun = datetime.now().replace(microsecond=0)
             else:
                 self.config.Shipyard_LastRun = datetime.now().replace(microsecond=0)
-
-            self._shipyard_buy_confirm('BP_BUY')
-
-            # Pay for actual amount bought based on 'remain'
-            # which also updates 'start' as a result
-            # Save into 'prev' for next _shipyard_pay_calc
-            start, _ = self._shipyard_pay_calc(prev, (count - remain))
-            prev = start
-
-            start, count = self._shipyard_buy_calc(start, remain)
 
     def _shipyard_use(self, portrait):
         """Spend existing BPs first. Only proceed to buying after they run out."""
@@ -157,9 +48,10 @@ class RewardShipyard(ShipyardUI):
             count = self._shipyard_get_bp_count(button)
             if count <= 0:
                 return count == 0
-            if self._shipyard_prepare(portrait, count) is None:
+            if not self._shipyard_prepare(portrait, count):
                 return False
-            self._shipyard_buy_confirm('BP_USE')
+            if not self._shipyard_buy_confirm(portrait, 'BP_USE'):
+                return False
 
     def shipyard_run(self, ship_name, count):
         """Select the configured ship, use its blueprints and buy up to count more."""
@@ -171,28 +63,7 @@ class RewardShipyard(ShipyardUI):
             logger.warning(f'Unknown {self._shipyard_bp_rarity} shipyard target: {ship_name}')
             return False
 
-        # Gold difficult to Ocr in page_shipyard
-        # due to both text and number being
-        # right-aligned together
-        # Retrieve information from page_main instead
-        self.ui_ensure(page_main)
-        timeout = Timer(1, count=1).start()
-        skip_first_screenshot = True
-        while True:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-
-            self._coin_count = self._shipyard_get_coin()
-
-            if self._coin_count > 0:
-                break
-            if timeout.reached():
-                logger.warning('Assumes that OCR_COIN is in the right place')
-                break
-
-        self.ui_goto(page_shipyard)
+        self.ui_ensure(page_shipyard)
         if self.shipyard_set_focus(portrait) and self._shipyard_use(portrait):
             self._shipyard_buy(portrait, count)
 

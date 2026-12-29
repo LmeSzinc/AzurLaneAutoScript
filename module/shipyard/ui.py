@@ -1,12 +1,10 @@
 from module.base.timer import Timer
 from module.base.utils import area_pad
-from module.campaign.campaign_status import OCR_COIN
-from module.handler.assets import LOGIN_ANNOUNCE
+from module.handler.assets import LOGIN_ANNOUNCE, POPUP_CANCEL
 from module.logger import logger
 from module.ocr.ocr import Digit
 from module.shipyard.ui_globals import *
 from module.ui.assets import SHIPYARD_CHECK
-from module.ui.page import page_main_white
 from module.ui.ui import UI
 
 
@@ -48,7 +46,7 @@ class ShipyardUI(UI):
         UI varies between PR season
 
         Returns:
-            Button, Button, int (ocr read value)
+            Button, Button, int or None if the controls are not ready
         """
         # Game UI is messy here. Situation varies with DEV/FATE and MAX button.
         # Having a MAX button is like:
@@ -60,8 +58,8 @@ class ShipyardUI(UI):
         ocr = globals()[f'OCR_SHIPYARD_TOTAL_{append}']
         minus = globals()[f'SHIPYARD_MINUS_{append}']
         plus = globals()[f'SHIPYARD_PLUS_{append}']
-        self.wait_until_appear(minus, offset=(20, 20), skip_first_screenshot=True)
-        self.wait_until_appear(plus, offset=(150, 20), skip_first_screenshot=True)
+        if not self.appear(minus, offset=(20, 20)) or not self.appear(plus, offset=(150, 20)):
+            return plus, minus, None
         area = ocr.buttons[0]
         ocr.buttons = [(minus.button[2] + 3, area[1], plus.button[0] - 3, area[3])]
 
@@ -72,37 +70,41 @@ class ShipyardUI(UI):
         Set the BP quantity up to the current enhancement limit.
 
         Returns:
-            int: Remaining BPs, or None if the ship or quantity cannot be verified.
+            int: Selected BPs, or None if the ship or quantity cannot be verified.
         """
         if count <= 0:
             logger.warning(f'Invalid blueprint count: {count}')
             return None
 
-        for attempt in range(4):
-            if attempt or not skip_first_screenshot:
-                self.device.screenshot()
-
+        previous = None
+        timeout = Timer(3, count=6)
+        for image in self.loop(skip_first=skip_first_screenshot, timeout=timeout):
             plus, minus, current = self._shipyard_get_total()
-            # Looking for the +/- buttons can refresh the screenshot.
-            _, selected = portrait.locate(self.device.image)
+            if current is None:
+                continue
+            _, selected = portrait.locate(image)
             if not selected:
                 logger.warning(f'Cannot confirm {portrait.name}, abort blueprint use')
                 return None
             if current == count:
-                logger.info(f'Capable of consuming all {count} BPs')
-                return 0
-            if attempt == 3:
-                # Only confirm the amount seen after the last adjustment.
-                if 0 < current < count:
-                    logger.info(f'Capable of consuming at most {current} of the {count} BPs')
-                    return count - current
-                logger.warning(f'Cannot confirm BP quantity: {current} of {count}')
-                return None
+                return current
+            if current < count and (current == previous or (current and self._shipyard_cannot_strengthen())):
+                logger.info(f'Selected {current} of {count} BPs')
+                return current
 
             diff = count - current
+            if previous is not None and abs(diff) >= abs(count - previous):
+                break
+            previous = current
             button = plus if diff > 0 else minus
-            self.device.multi_click(button, n=abs(diff), interval=(0.3, 0.5))
+            # Start small when the balance may be exhausted, then double the selection.
+            clicks = min(diff, max(2, current)) if diff > 0 else -diff
+            self.device.multi_click(button, n=clicks, interval=(0.3, 0.5))
             self.device.sleep((0.3, 0.5))
+            timeout.reset()
+
+        logger.warning(f'Cannot confirm BP quantity for {portrait.name}')
+        return None
 
     def _shipyard_get_bp_count(self, button):
         """Read the BP count below the selected portrait."""
@@ -228,74 +230,54 @@ class ShipyardUI(UI):
             else:
                 confirm_timer.reset()
 
-    def _shipyard_buy_confirm(self, text, skip_first_screenshot=True):
-        """
-        Handles screen transitions to use/buy BPs
-
-        Args:
-            text (str): for handle_popup_confirm
-            skip_first_screenshot (bool):
-        """
-        success = False
+    def _shipyard_buy_confirm(self, portrait, text):
+        """Submit once and wait for the selection to reset or DEV to unlock FATE."""
         append = self._shipyard_get_append()
         button = globals()[f'SHIPYARD_CONFIRM_{append}']
-        ocr_timer = Timer(10, count=10).start()
+        if not self.appear_then_click(button, offset=(20, 20)):
+            return False
+
+        # Owned BPs are used immediately. Buying requires a second confirmation.
+        submitted = text == 'BP_USE'
+        timeout = Timer(10, count=10)
         confirm_timer = Timer(1, count=2).start()
-        self.interval_clear(button)
-
-        while 1:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-
-            if ocr_timer.reached():
-                logger.warning('Failed to detect for normal exit routine, resort to OCR check')
-                _, _, current = self._shipyard_get_total()
-                if not current:
-                    logger.info('Confirm action has completed, setting flag for exit')
-                    self.interval_reset(button)
-                    success = True
-                ocr_timer.reset()
-                continue
-
-            if self.appear_then_click(button, offset=(20, 20), interval=3):
-                continue
-
-            if self.handle_popup_confirm(text):
-                self.interval_reset(button)
-                ocr_timer.reset()
+        for image in self.loop(skip_first=False, timeout=timeout):
+            if not submitted:
+                if self.handle_popup_confirm(text):
+                    submitted = True
+                    timeout.reset()
                 confirm_timer.reset()
                 continue
 
             if self.story_skip():
-                self.interval_reset(button)
-                success = True
-                ocr_timer.reset()
+                timeout.reset()
                 confirm_timer.reset()
                 continue
 
-            if self.handle_info_bar():
-                self.interval_reset(button)
-                success = True
-                ocr_timer.reset()
+            # The purchase popup can also match the FATE help window's close button.
+            if self.appear(POPUP_CANCEL, offset=self._popup_offset) or self.info_bar_count():
                 confirm_timer.reset()
                 continue
 
-            # A popup of FATE info shows when ship DEV finished entering FATE
             if self.appear_then_click(LOGIN_ANNOUNCE, offset=area_pad((-300, 127, -300, 127), pad=-50), interval=3):
-                self.interval_reset(button)
-                success = True
-                ocr_timer.reset()
+                timeout.reset()
                 confirm_timer.reset()
                 continue
 
-            # End
-            if success and self._shipyard_in_ui():
+            # A rejected purchase can leave the original amount selected, even after a toast.
+            if self._shipyard_in_ui() and (self.appear(SHIPYARD_GO_FATE, offset=(20, 20))
+                                           or self._shipyard_get_total()[2] == 0):
                 if confirm_timer.reached():
-                    break
+                    _, selected = portrait.locate(image)
+                    if not selected:
+                        logger.warning(f'Lost selection of {portrait.name}, skip')
+                        return False
+                    return True
             else:
                 confirm_timer.reset()
+
+        logger.warning(f'Could not confirm {text} for {portrait.name}, stop')
+        return False
 
     def _shipyard_buy_enter(self, portrait):
         """Return the portrait button only if the target is still selected."""
@@ -327,13 +309,3 @@ class ShipyardUI(UI):
             logger.warning(f'No enhancement controls for {portrait.name}, skip')
             return None
         return button
-
-    def _shipyard_get_coin(self):
-        """
-        Returns:
-            int: Coin amount
-        """
-        if self.ui_page_appear(page_main_white):
-            return MAIN_OCR_COIN.ocr(self.device.image)
-        else:
-            return OCR_COIN.ocr(self.device.image)
