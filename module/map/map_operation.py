@@ -2,7 +2,7 @@ import cv2
 
 from module.base.timer import Timer
 from module.exception import CampaignEnd, RequestHumanTakeover, ScriptEnd
-from module.handler.fast_forward import FastForwardHandler
+from module.handler.fast_forward import AUTO_SEARCH, FastForwardHandler
 from module.handler.mystery import MysteryHandler
 from module.logger import logger
 from module.map.assets import *
@@ -306,14 +306,14 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
             if self.match_template_color(MAP_MODE_SWITCH_NORMAL, offset=(20, 20)):
                 logger.attr('MAP_MODE_SWITCH', 'normal')
                 return True
-            if self._is_mod_switch_hard_appear(active=False, interval=2):
+            if self._is_mod_switch_hard_appear(interval=2):
                 logger.attr('MAP_MODE_SWITCH', 'hard')
                 MAP_MODE_SWITCH_NORMAL.clear_offset()
                 self.device.click(MAP_MODE_SWITCH_NORMAL)
                 self.interval_reset(MAP_MODE_SWITCH_HARD)
             return False
         elif mode == 'hard':
-            if self._is_mod_switch_hard_appear(active=True):
+            if self._is_mod_switch_hard_appear():
                 logger.attr('MAP_MODE_SWITCH', 'hard')
                 return True
             if self.match_template_color(MAP_MODE_SWITCH_NORMAL, offset=(20, 20), interval=2):
@@ -326,7 +326,7 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
             logger.attr('MAP_MODE_SWITCH', 'unknown')
             return False
 
-    def _is_mod_switch_hard_appear(self, active=True, interval=0):
+    def _is_mod_switch_hard_appear(self, interval=0):
         if interval:
             interval = self.get_interval_timer(MAP_MODE_SWITCH_HARD, interval=interval)
             if not interval.reached():
@@ -341,10 +341,8 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
             MAP_MODE_SWITCH_HARD6,
         ]:
             if self.appear(button, offset=(20, 20), similarity=0.7):
-                if active:
-                    return self._is_mod_switch_hard_active(button)
-                else:
-                    return True
+                # The inactive hard icon still matches while the normal icon flashes.
+                return self._is_mod_switch_hard_active(button)
         return False
 
     def _is_mod_switch_hard_active(self, button):
@@ -393,10 +391,13 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
             return prep_button
         if abs(percent - self.map_clear_percentage_prev) < 0.02:
             self.map_clear_percentage_prev = percent
-            if self.map_clear_percentage_timer.reached():
-                return prep_button
-            else:
+            if not self.map_clear_percentage_timer.reached():
                 return None
+            # Auto search is only visible in clear mode. The progress bar can
+            # still read 0% across several screenshots during the fade-in.
+            if percent <= 0.95 and AUTO_SEARCH.appear(main=self):
+                return None
+            return prep_button
         else:
             self.map_clear_percentage_prev = percent
             self.map_clear_percentage_timer.reset()
