@@ -13,7 +13,6 @@ from module.handler.assets import MAINTENANCE_ANNOUNCE, STORY_SKIP_3
 from module.logger import logger
 from module.map.fleet import Fleet
 from module.map.map_grids import SelectedGrids
-from module.map.utils import location_ensure
 from module.map_detection.utils import area2corner, corner2inner
 from module.ocr.ocr import Ocr
 from module.os.assets import FLEET_EMP_DEBUFF, MAP_EXIT, MAP_GOTO_GLOBE, STRONGHOLD_PERCENTAGE, TEMPLATE_EMPTY_HP
@@ -50,7 +49,7 @@ class BossFleet:
     def __init__(self, fleet_index):
         self.fleet_index = fleet_index
         self.fleet = str(fleet_index)
-        self.standby_loca = (0, 0)
+        self.standby_loca = (0, 0)  # Offset from the boss. Zero means no standby slot assigned.
 
     def __str__(self):
         return f'Fleet-{self.fleet}'
@@ -825,62 +824,77 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             if result == 'arrived':
                 break
 
-    def month_boss_goto_additional(self, location=(0, 0), has_fleet_step=False, drop=None):
-        self.update_os()
-        self.predict()
-        self.predict_radar()
+    def month_boss_approach(self, relative_position=(0, 0), has_fleet_step=True, drop=None):
+        """Use question marks to approach the monthly boss before it appears on radar.
 
-        # Calculate destination
-        grids = self.radar.select(is_question=True)
-        if grids:
-            # Click way point
-            grid = np.add(location_ensure(grids[0]), location)
-            # Use the releative position of the question to find the entrance of the boss area
-            grid = np.add(grid, (1, -6))
-            grid = point_limit(grid, area=(-4, -2, 3, 2))
-            if has_fleet_step:
-                grid = limit_walk(grid)
-            if grid == (0, 0):
-                logger.info(f'Arrive destination: boss {location}')
-            grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
-        else:
-            logger.info('No boss to goto, stop')
-        self.wait_until_walk_stable(confirm_timer=Timer(1.5, count=4), walk_out_of_step=False, drop=drop)
+        Args:
+            relative_position (tuple): Same offset as in boss_goto, applied to the
+                position estimated from question marks. A standby fleet (nonzero
+                offset) takes at most one approach waypoint before rescanning for the boss.
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+            drop (DropImage): Optional drop recorder.
 
-    def boss_goto(self, location=(0, 0), has_fleet_step=False, drop=None, is_month=False):
-        logger.hr('BOSS goto')
-
-        if is_month:
-            self.month_boss_goto_additional(location=location, has_fleet_step=has_fleet_step, drop=drop)
-
+        Returns:
+            str or None: The standby waypoint result or 'combat' if a fight occurred.
+                Return None when the boss is visible or a standby fleet has no question mark.
+        """
+        second_move = False
         while 1:
-            # Update local view
-            # Not screenshots taking, reuse the old one
-            self.update_os()
-            self.predict()
+            self.handle_tb_message()
             self.predict_radar()
+            if self.radar.select(is_enemy=True):
+                return
 
-            # Calculate destination
-            grids = self.radar.select(is_enemy=True)
-            if grids:
-                # Click way point
-                grid = np.add(location_ensure(grids[0]), location)
-                grid = point_limit(grid, area=(-4, -2, 3, 2))
-                if has_fleet_step:
-                    grid = limit_walk(grid)
-                if grid == (0, 0):
-                    logger.info(f'Arrive destination: boss {location}')
-                    break
-                grid = self.convert_radar_to_local(grid)
-                self.device.click(grid)
+            questions = self.radar.select(is_question=True)
+            if not questions:
+                if relative_position != (0, 0):
+                    return
+                self.device.screenshot()
+                continue
+
+            if second_move and questions.count > 1:
+                destination = questions[1].location
             else:
-                logger.info('No boss to goto, stop')
-                break
+                offset = (1, -7) if second_move else (1, -6)
+                destination = np.add(questions[0].location, offset)
+            waypoint = radar_waypoint(np.add(destination, relative_position), has_fleet_step)
+            result = self._goto_waypoint(waypoint, drop=drop)
+            # Standby fleets only use a single question mark to get in range.
+            if relative_position != (0, 0) or result == 'combat':
+                return result
+            second_move = not second_move
 
-            # Wait until arrived
-            # Having new screenshots
-            self.wait_until_walk_stable(confirm_timer=Timer(4, count=6), walk_out_of_step=False, drop=drop)
+    def boss_goto(self, relative_position=(0, 0), has_fleet_step=False, drop=None):
+        """Follow the boss on radar, recalculating the destination after each move.
+
+        Args:
+            relative_position (tuple): Fixed grid offset (dx, dy) from the boss.
+                (0, 0) attacks the boss. A nonzero offset selects a standby tile,
+                e.g. (-1, -1) is one tile left and one tile above the boss.
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+            drop (DropImage): Optional drop recorder.
+
+        Returns:
+            str or None: 'arrived', 'combat' or 'unreachable'. None if no enemy is on radar.
+        """
+        logger.hr('BOSS goto')
+        while 1:
+            self.handle_tb_message()
+            self.predict_radar()
+            boss = self.radar.select(is_enemy=True).first_or_none()
+            if boss is None:
+                logger.info('No boss on radar')
+                return None
+
+            waypoint = radar_waypoint(np.add(boss.location, relative_position), has_fleet_step)
+            # Clipping a standby destination behind the boss can land on the boss itself.
+            if relative_position != (0, 0) and waypoint == boss.location:
+                x, y = waypoint
+                waypoint = (x + 1 if x <= 0 else x - 1, y)
+            wait_for = 'combat' if waypoint == boss.location else 'stop'
+            result = self._goto_waypoint(waypoint, wait_for=wait_for, drop=drop)
+            if result in ('arrived', 'combat', 'unreachable'):
+                return result
 
     def get_boss_leave_button(self):
         for grid in self.view:
@@ -967,8 +981,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         All fleets take turns in attacking the boss.
 
         Args:
-            has_fleet_step (bool):
-            is_month (bool)
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+            is_month (bool): Approach via question marks before tracking the monthly boss.
 
         Returns:
             bool: If success to clear.
@@ -1007,28 +1021,27 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
                 # Check fleet
                 self.handle_os_map_fleet_lock(enable=False)
-                if self.fleet_low_resolve_appear():
+                standby = self.fleet_low_resolve_appear()
+                relative_position = fleet.standby_loca if standby else (0, 0)
+                if standby:
                     logger.warning('Skip using current fleet because of the low resolve debuff')
-                    self.boss_goto(location=fleet.standby_loca, has_fleet_step=has_fleet_step, drop=drop,
-                                   is_month=is_month)
+                    if relative_position == (0, 0):
+                        continue
+
+                approach = None
+                if is_month:
+                    approach = self.month_boss_approach(relative_position, has_fleet_step, drop)
+                result = self.boss_goto(relative_position, has_fleet_step, drop)
+                if result is None:
+                    result = approach
+                if standby:
                     continue
 
-                # Ensure boss is appear
-                if is_month:
-                    while not self.radar.select(is_enemy=True):
-                        self.relative_goto(has_fleet_step=True, is_question=True, relative_position=(1, -6), index=0)
-                        try:
-                            self.relative_goto(has_fleet_step=True, is_question=True, index=1)
-                        except IndexError:
-                            self.relative_goto(has_fleet_step=True, is_question=True, relative_position=(1, -7),
-                                               index=0)
-
-                # Attack
-                self.boss_goto(location=(0, 0), has_fleet_step=has_fleet_step, drop=drop, is_month=is_month)
-
-                # End
+                # The monthly room also has question marks on the approach.
                 self.predict_radar()
-                if self.radar.select(is_question=True):
+                if is_month and (result != 'combat' or self.radar.select(is_enemy=True)):
+                    logger.info('Monthly boss clear not confirmed')
+                elif self.radar.select(is_question=True):
                     logger.info('BOSS clear')
                     if drop.count:
                         drop.add(self.device.image)
@@ -1038,7 +1051,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 # Standby
                 self.boss_leave()
                 if fleet.standby_loca != (0, 0):
-                    self.boss_goto(location=fleet.standby_loca, has_fleet_step=has_fleet_step, drop=drop)
+                    self.boss_goto(relative_position=fleet.standby_loca,
+                                   has_fleet_step=has_fleet_step, drop=drop)
                 else:
                     if drop.count:
                         drop.add(self.device.image)

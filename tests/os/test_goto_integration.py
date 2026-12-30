@@ -5,7 +5,7 @@ import pytest
 
 from module.exception import MapWalkError
 from module.map.map_grids import SelectedGrids
-from module.os.fleet import OSFleet
+from module.os.fleet import BossFleet, OSFleet
 from module.os.map import OSMap
 from module.os.radar import Radar
 
@@ -39,6 +39,18 @@ def replay_radar(main, *frames):
     main.predict_radar = scan
 
 
+def prepare_boss_fleet(main, low_resolve=False):
+    fleet = BossFleet(1)
+    main.stat = MagicMock()
+    main.parse_fleet_filter = Mock(return_value=[fleet])
+    main.fleet_set = Mock(return_value=True)
+    main.handle_os_map_fleet_lock = Mock()
+    main.fleet_low_resolve_appear = Mock(return_value=low_resolve)
+    main.map_exit = Mock()
+    main.boss_leave = Mock()
+    return fleet
+
+
 class TestPortGoto:
     def test_port_rechecks_route_and_keeps_reentry_recovery(self, main):
         main.radar.port_predict.side_effect = [(6, -3), (1, 0)]
@@ -68,6 +80,68 @@ class TestPortGoto:
 
 
 class TestMonthBoss:
+    def test_first_fleet_steps_on_switch_until_boss_appears(self, main):
+        replay_radar(main,
+                     {(-2, 2): 'is_question', (-1, -3): 'is_question'},
+                     {(-1, 4): 'is_question', (0, -1): 'is_question'},
+                     {(-1, 5): 'is_question', (0, -3): 'is_enemy'})
+        main.os_goto.return_value = 'stopped'
+        main.month_boss_approach(drop='record')
+        assert main.os_goto.call_args_list == [call((-1, -2), drop='record'), call((0, -1), drop='record')]
+
+    def test_next_fleet_tracks_boss_after_one_question(self, main):
+        prepare_boss_fleet(main)
+        # Once the switch has disappeared, one move puts the boss in radar range.
+        visible = {(-1, 4): 'is_question', (0, -4): 'is_enemy'}
+        replay_radar(main, {(-1, 2): 'is_question'}, visible, visible, {(0, -2): 'is_enemy'}, {})
+        main.os_goto.side_effect = ['stopped', 'stopped', 'combat']
+        assert not main.boss_clear(is_month=True)
+        drop = main.stat.new.return_value.__enter__.return_value
+        assert main.os_goto.call_args_list == [
+            call((0, -2), drop=drop),
+            call((0, -2), wait_for='stop', drop=drop),
+            call((0, -2), wait_for='combat', drop=drop),
+        ]
+        main.map_exit.assert_not_called()
+
+    def test_low_resolve_fleet_follows_boss_to_standby_without_engaging(self, main):
+        fleet = prepare_boss_fleet(main, low_resolve=True)
+        fleet.standby_loca = (0, -1)
+        replay_radar(main, {(0, 2): 'is_question'}, {(0, -4): 'is_enemy'}, {(0, -2): 'is_enemy'},
+                     {(-1, 0): 'is_enemy'}, {(0, 1): 'is_enemy'})
+        main.os_goto.return_value = 'stopped'
+        assert not main.boss_clear(is_month=True)
+        drop = main.stat.new.return_value.__enter__.return_value
+        assert main.os_goto.call_args_list == [
+            call((1, -2), drop=drop),
+            call((0, -2), wait_for='stop', drop=drop),
+            call((1, -2), wait_for='stop', drop=drop),
+            call((-1, -1), wait_for='stop', drop=drop),
+        ]
+
+    def test_low_resolve_without_standby_slot_skips_attack(self, main):
+        prepare_boss_fleet(main, low_resolve=True)
+        assert not main.boss_clear(is_month=True)
+        main.os_goto.assert_not_called()
+
+    def test_approach_combat_does_not_chase_exit(self, main):
+        prepare_boss_fleet(main)
+        exit_marker = {(0, 1): 'is_question'}
+        replay_radar(main, {(0, 4): 'is_question'}, exit_marker, exit_marker)
+        main.os_goto.return_value = 'combat'
+        assert main.boss_clear(is_month=True)
+        main.os_goto.assert_called_once()
+        main.map_exit.assert_called_once()
+
+    def test_no_second_approach_after_losing_sight(self, main):
+        prepare_boss_fleet(main)
+        boss = {(0, -4): 'is_enemy'}
+        replay_radar(main, boss, boss, {}, {})
+        main.os_goto.return_value = 'stopped'
+        assert not main.boss_clear(is_month=True)
+        main.os_goto.assert_called_once()
+        main.map_exit.assert_not_called()
+
     @pytest.mark.parametrize('normal,marker', [(True, 'is_exclamation'), (False, 'is_question')])
     def test_room_entry_after_port_approach(self, main, normal, marker):
         main.appear.side_effect = [False, False, False, False, True]
@@ -75,6 +149,46 @@ class TestMonthBoss:
         main.os_goto.return_value = 'stopped'
         main.go_month_boss_room(is_normal=normal)
         assert main.os_goto.call_args_list == [call((1, 2), drop=None), call((1, 0), drop=None), call((0, -2))]
+
+
+class TestBossClear:
+    @pytest.mark.parametrize('side', [-1, 1])
+    def test_step_limit_does_not_redirect_standby_to_boss(self, main, side):
+        replay_radar(main, {(side, -2): 'is_enemy'}, {(side, 0): 'is_enemy'}, {(-side, 1): 'is_enemy'})
+        main.os_goto.return_value = 'stopped'
+        assert main.boss_goto(relative_position=(side, -1), has_fleet_step=True) == 'arrived'
+        assert main.os_goto.call_args_list == [
+            call((0, -2), wait_for='stop', drop=None), call((2 * side, -1), wait_for='stop', drop=None),
+        ]
+
+    @pytest.mark.parametrize('result,enemy,cleared', [
+        ('unreachable', False, False),
+        ('combat', True, False),
+        ('combat', False, True),
+    ])
+    def test_exit_requires_combat_and_no_remaining_enemy(self, main, result, enemy, cleared):
+        prepare_boss_fleet(main)
+        boss = {(0, -2): 'is_enemy'}
+        last = {(0, 1): 'is_question'}
+        if enemy:
+            last.update(boss)
+        replay_radar(main, boss, boss, last)
+        main.os_goto.return_value = result
+        assert main.boss_clear(is_month=True) is cleared
+        assert main.map_exit.called is cleared
+        assert main.boss_leave.called is not cleared
+
+    def test_unfinished_abyssal_boss_leaves_then_moves_to_standby(self, main):
+        fleet = prepare_boss_fleet(main)
+        fleet.standby_loca = (-1, -1)
+        replay_radar(main, {(0, -1): 'is_enemy'}, {}, {(0, -1): 'is_enemy'}, {(1, 1): 'is_enemy'})
+        main.os_goto.side_effect = ['combat', 'stopped']
+        assert not main.boss_clear()
+        main.boss_leave.assert_called_once()
+        drop = main.stat.new.return_value.__enter__.return_value
+        assert main.os_goto.call_args_list == [
+            call((0, -1), wait_for='combat', drop=drop), call((-1, -2), wait_for='stop', drop=drop),
+        ]
 
 
 class TestQuestionGoto:
