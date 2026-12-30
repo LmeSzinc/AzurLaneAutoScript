@@ -1,15 +1,17 @@
 from functools import partial
 from types import SimpleNamespace
-from unittest.mock import Mock, call
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
 import module.os.fleet as fleet
 from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2, GET_ITEMS_3
 from module.combat.combat import Combat as BaseCombat
+from module.daemon.os_daemon import AzurLaneDaemon
 from module.exception import RequestHumanTakeover
 from module.handler.assets import STORY_SKIP_3
 from module.map.camera import Camera
+from module.os.radar import Radar
 from module.os_handler.assets import CLICK_SAFE_AREA
 from module.retire.assets import RETIRE_APPEAR_1, RETIRE_APPEAR_3
 
@@ -66,6 +68,34 @@ def _manual(clock, frames, interval=1., cls=fleet.OSFleet):
     main.is_in_map = lambda: main.device.image in ('map', 'moving', 'searching', 'reward_tip', 'blocked', 'tb')
     main.match_template_color = lambda *a, **kw: main.is_in_map()
     main.walk_badge_appear = lambda: int(main.device.image == 'moving')
+    return main
+
+
+def _daemon(manual, frames, contacts=((0, -1),), emp=False):
+    main = manual(frames, cls=AzurLaneDaemon)
+    main.config = MagicMock()
+    main._nearest_object_click_timer = fleet.Timer(2)
+    main.view = Mock()
+    main.convert_radar_to_local = Mock(side_effect=lambda location: location)
+    scans = iter(contacts)
+
+    def scan():
+        main.radar = Radar(main.config)
+        location = next(scans)
+        if location is not None:
+            main.radar[location].is_question = True
+
+    main.predict_radar = scan
+    appear = main.appear
+
+    def daemon_appear(button, **kwargs):
+        if button is fleet.MAP_GOTO_GLOBE:
+            return True
+        if button is fleet.FLEET_EMP_DEBUFF:
+            return emp
+        return appear(button, **kwargs)
+
+    main.appear = daemon_appear
     return main
 
 
@@ -396,3 +426,52 @@ class TestOSGotoEarlyStop:
         assert main.os_goto('target', early_stop=main.tb_message_appear) == outcome
         assert frame_clock.now == 100 + len(frames)
         main.device.click.assert_called_once_with('target')
+
+
+class TestDaemonClickNearestObject:
+    def test_approach_distant_target_then_fight_after_rescan(self, manual):
+        # The radar clips the first target to the camera edge. Only the next scan is in range.
+        frames = ['moving'] + STABLE_MAP + ['battle'] + STABLE_MAP
+        main = _daemon(manual, frames, contacts=[(4, 0), (1, 0)])
+        assert main.click_nearest_object()
+        main.combat.assert_not_called()
+        assert main.click_nearest_object()
+        assert main.device.click.call_args_list == [call((3, 0)), call((1, 0))]
+        main.combat.assert_called_once()
+
+    @pytest.mark.parametrize('location,emp,waypoint', [
+        ((-3, -3), False, (-2, -2)),
+        ((0, 2), True, (0, 1)),
+    ])
+    def test_intermediate_waypoint(self, manual, location, emp, waypoint):
+        main = _daemon(manual, ['moving'] + STABLE_MAP, contacts=[location], emp=emp)
+        assert main.click_nearest_object()
+        main.device.click.assert_called_once_with(waypoint)
+
+    def test_question_opens_shop_after_dialogue(self, manual):
+        main = _daemon(manual, ['moving', 'story_skip', 'shop'] + STABLE_MAP)
+        assert main.click_nearest_object()
+        main.config.temporary.assert_called_once_with(STORY_ALLOW_SKIP=False)
+        main.os_shop_buy.assert_called_once_with(select_func=main.os_shop_get_item_to_buy_in_akashi)
+        main.ui_back.assert_called_once()
+
+    @pytest.mark.parametrize('frames', [['blocked'], STABLE_MAP])
+    def test_no_immediate_second_click_after_failed_move(self, manual, frames):
+        main = _daemon(manual, frames)
+        assert main.click_nearest_object()
+        assert not main.click_nearest_object()
+        main.device.click.assert_called_once()
+
+    @pytest.mark.parametrize('reason', ['walking', 'tb', 'port', 'empty', 'offscreen'])
+    def test_no_click_without_available_target(self, manual, reason):
+        main = _daemon(manual, [], contacts=[None if reason == 'empty' else (0, -1)])
+        if reason == 'walking':
+            main.device.image = 'moving'
+        elif reason == 'tb':
+            main.handle_tb_message = Mock(return_value=True)
+        elif reason == 'port':
+            main.appear = lambda *a, **kw: True
+        elif reason == 'offscreen':
+            main.convert_radar_to_local.side_effect = KeyError
+        assert not main.click_nearest_object()
+        main.device.click.assert_not_called()
