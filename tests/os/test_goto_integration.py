@@ -5,6 +5,7 @@ import pytest
 
 from module.exception import MapWalkError
 from module.map.map_grids import SelectedGrids
+from module.map_detection.os_grid import OSGridInfo
 from module.os.fleet import BossFleet, OSFleet
 from module.os.map import OSMap
 from module.os.radar import Radar
@@ -21,7 +22,8 @@ def main():
     obj.radar.predict_question.return_value = (0, -1)
     obj.view = Mock()
     obj.fleet_selector = Mock()
-    for name in ('os_goto', 'handle_info_bar', 'handle_tb_message',
+    obj._solved_map_event = set()
+    for name in ('os_goto', 'os_auto_search_run', 'handle_info_bar', 'handle_tb_message',
                  'update_os', 'predict', 'predict_radar', 'appear', 'appear_then_click'):
         setattr(obj, name, Mock(return_value=False))
     obj.convert_radar_to_local = Mock(side_effect=lambda location: location)
@@ -37,6 +39,16 @@ def replay_radar(main, *frames):
             setattr(main.radar[location], marker, True)
 
     main.predict_radar = scan
+
+
+def show_event(main, event, location=(8, 4)):
+    grid = OSGridInfo()
+    grid.location = location
+    if event:
+        setattr(grid, event, True)
+    main.view.select.side_effect = SelectedGrids([grid]).select
+    main.convert_radar_to_local = Mock(return_value=grid)
+    return grid
 
 
 def prepare_boss_fleet(main, low_resolve=False):
@@ -216,3 +228,82 @@ class TestQuestionGoto:
         main.os_goto.return_value = 'unreachable'
         main.question_goto(has_fleet_step=True)
         main.os_goto.assert_called_once_with((-1, -2))
+
+
+class TestMapEvents:
+    @pytest.mark.parametrize('entry,event,wait_for', [
+        ('clear_question', 'is_akashi', 'akashi'),
+        ('clear_question', 'is_logging_tower', 'story'),
+        ('clear_question', 'is_scanning_device', 'story'),
+        ('map_rescan_current', 'is_exploration_container', 'get_items'),
+        ('map_rescan_current', 'is_exploration_reward', 'get_items'),
+        ('map_rescan_current', 'is_akashi', 'akashi'),
+        ('map_rescan_current', 'is_logging_tower', 'story'),
+        ('map_rescan_current', 'is_scanning_device', 'story'),
+    ])
+    def test_event_requires_specific_interaction(self, main, event, wait_for, entry):
+        grid = show_event(main, event)
+        main.os_goto.return_value = wait_for
+        drop = object()
+        assert getattr(main, entry)(drop=drop)
+        main.os_goto.assert_called_once_with(grid, wait_for=wait_for, drop=drop)
+        assert main._solved_map_event == {event}
+        if event == 'is_exploration_container':
+            main.config.temporary.assert_called_once_with(STORY_ALLOW_SKIP=False, STORY_OPTION=1)
+        if event == 'is_scanning_device':
+            main.os_auto_search_run.assert_called_once_with(drop=drop)
+        else:
+            main.os_auto_search_run.assert_not_called()
+
+    @pytest.mark.parametrize('event,result', [
+        ('is_scanning_device', 'combat'),
+        ('is_akashi', 'combat'),
+        ('is_exploration_container', 'recheck'),
+        ('is_exploration_reward', 'unreachable'),
+    ])
+    def test_incomplete_interaction_leaves_event_available(self, main, event, result):
+        show_event(main, event)
+        main.os_goto.return_value = result
+        assert not main.map_rescan_current()
+        assert not main._solved_map_event
+        main.os_auto_search_run.assert_not_called()
+
+    def test_unknown_question_opens_shop_after_rescan(self, main):
+        main.radar.predict_question.side_effect = [(0, -3), (0, -1)]
+        first = show_event(main, None, (5, 1))
+        main.os_goto.side_effect = ['stopped', 'akashi']
+        shop = show_event(main, 'is_akashi', (5, 3))
+        main.convert_radar_to_local.side_effect = [first, shop]
+        assert main.clear_question()
+        assert main.os_goto.call_args_list == [
+            call(first, wait_for='stop', drop=None), call(shop, wait_for='akashi', drop=None),
+        ]
+        assert main._solved_map_event == {'is_akashi'}
+
+    def test_blocked_question_does_not_repeat_click(self, main):
+        show_event(main, 'is_logging_tower')
+        main.os_goto.return_value = 'unreachable'
+        assert not main.clear_question()
+        main.os_goto.assert_called_once()
+        assert not main._solved_map_event
+
+    def test_mechanism_accepts_stable_stop(self, main):
+        grid = show_event(main, 'is_fleet_mechanism')
+        main.os_goto.return_value = 'stopped'
+        assert main.map_rescan_current()
+        main.os_goto.assert_called_once_with(grid, drop=None, early_stop=main.tb_message_appear)
+        assert main._solved_fleet_mechanism
+        assert not main._solved_map_event
+        main.os_auto_search_run.assert_not_called()
+        assert main.map_rescan_current(drop='record')
+        assert main._solved_map_event == {'is_fleet_mechanism'}
+        main.os_auto_search_run.assert_called_once_with(drop='record')
+        main.radar.predict_question.assert_not_called()
+
+    @pytest.mark.parametrize('result', ['recheck', 'unreachable', 'combat'])
+    def test_mechanism_does_not_count_interrupted_move(self, main, result):
+        show_event(main, 'is_fleet_mechanism')
+        main.os_goto.return_value = result
+        assert not main.map_rescan_current()
+        assert not main._solved_fleet_mechanism
+        main.os_auto_search_run.assert_not_called()

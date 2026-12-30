@@ -266,17 +266,8 @@ class OSShop(PortShop, AkashiShop):
         logger.info(f'Bought {f"{count} items" if count else "nothing"} in port.')
         return True
 
-    def handle_akashi_supply_buy(self, grid):
-        """
-        Args:
-            grid: Grid where akashi stands.
-
-        Pages:
-            in: is_in_map
-            out: is_in_map
-        """
-        self.ui_click(grid, appear_button=self.is_in_map, check_button=PORT_SUPPLY_CHECK,
-                      additional=self.handle_story_skip, skip_first_screenshot=True)
+    def handle_akashi_supply_buy(self):
+        """Buy from the open Akashi shop and return to the map."""
         self.os_shop_buy(select_func=self.os_shop_get_item_to_buy_in_akashi)
         self.ui_back(appear_button=PORT_SUPPLY_CHECK, check_button=self.is_in_map, skip_first_screenshot=True)
 
