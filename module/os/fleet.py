@@ -35,6 +35,17 @@ def limit_walk(location, step=3):
     return x, y
 
 
+def radar_waypoint(location, has_fleet_step=False):
+    """Clip a radar destination to the visible sea before applying the step limit.
+
+    Args:
+        location: Grid offset (dx, dy) from the current fleet. Right and down are positive.
+        has_fleet_step (bool): Limit the waypoint to three tiles of movement.
+    """
+    waypoint = point_limit(location, area=(-4, -2, 3, 2))
+    return limit_walk(waypoint) if has_fleet_step else waypoint
+
+
 class BossFleet:
     def __init__(self, fleet_index):
         self.fleet_index = fleet_index
@@ -607,55 +618,45 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
     def port_goto(self, allow_port_arrive=True):
         """
-        A simple and poor implement to goto port. Searching port on radar.
+        Follow radar waypoints to the port.
 
-        In OpSi, camera always focus to fleet when fleet is moving which mess up `self.goto()`.
-        In most situation, we use auto search to clear a map in OpSi, and classic methods are deprecated.
-        But we still need to move fleet toward port, this method is for this situation.
+        Args:
+            allow_port_arrive (bool): If True, require the port entrance button.
+                If False, stop when the radar places the port at the fleet's position.
 
         Raises:
-            MapWalkError: If unable to goto such grid.
-                Probably clicking at land, center of port, or fleet itself.
+            MapWalkError: The waypoint is unreachable or the required button never appears.
         """
+        def port_visible():
+            return self.appear(PORT_ENTER, offset=(20, 20))
+
         confirm_timer = Timer(3, count=6).start()
         while 1:
-            # Calculate destination
+            self.handle_tb_message()
+            if allow_port_arrive and port_visible():
+                logger.info('Arrive port (port_arrive)')
+                break
+
             grid = self.radar.port_predict(self.device.image)
             logger.info(f'Port route at {grid}')
             if grid is None:
                 self.device.screenshot()
                 continue
 
-            radar_arrive = np.linalg.norm(grid) == 0
-            port_arrive = self.appear(PORT_ENTER, offset=(20, 20))
-            if allow_port_arrive and port_arrive:
-                logger.info('Arrive port (port_arrive)')
-                break
-            elif allow_port_arrive and (not port_arrive and radar_arrive):
+            if not np.any(grid):
+                if not allow_port_arrive:
+                    logger.info('Arrive port (radar_arrive)')
+                    break
                 if confirm_timer.reached():
                     logger.warning('Arrive port on radar but port entrance not appear')
                     raise MapWalkError
-                else:
-                    logger.info('Arrive port on radar but port entrance not appear, confirming')
-                    self.device.screenshot()
-                    continue
-            elif not allow_port_arrive and radar_arrive:
-                logger.info('Arrive port (radar_arrive)')
-                break
-            else:
-                confirm_timer.reset()
+                self.device.screenshot()
+                continue
 
-            # Update local view
-            self.update_os()
-            self.predict()
-
-            # Click way point
-            grid = point_limit(grid, area=(-4, -2, 3, 2))
-            grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
-
-            # Wait until arrived
-            self.wait_until_walk_stable()
+            confirm_timer.reset()
+            result = self._goto_waypoint(radar_waypoint(grid), early_stop=port_visible if allow_port_arrive else None)
+            if result == 'unreachable':
+                raise MapWalkError('Port waypoint unreachable')
 
     def fleet_set(self, index=1, skip_first_screenshot=True):
         """
@@ -691,70 +692,107 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
         return fleets
 
-    def relative_goto(self, has_fleet_step=False, near_by=False, relative_position=(0, 0), index=0, **kwargs):
-        logger.hr('Relative goto')
+    def _waypoint_grid(self, waypoint):
+        """A radar waypoint may fall outside the view even after the camera-center fallback."""
+        try:
+            return self.convert_radar_to_local(waypoint)
+        except KeyError:
+            logger.info('Radar grid not on local map')
+            return None
+
+    def _goto_waypoint(self, waypoint, *, view_ready=False, **kwargs):
+        """Convert one radar waypoint to a clickable grid in the current view.
+
+        Args:
+            waypoint (tuple): Grid offset from the fleet. (0, 0) returns 'arrived' without a click.
+            view_ready (bool): Reuse the local view already predicted for this screenshot.
+            **kwargs: Forwarded to os_goto.
+        """
+        if waypoint == (0, 0):
+            logger.info('Already at radar destination')
+            return 'arrived'
+
+        if not view_ready:
+            self.update_os()
+            self.predict()
+        grid = self._waypoint_grid(waypoint)
+        if grid is None:
+            self.device.screenshot()
+            return 'recheck'
+        return self.os_goto(grid, **kwargs)
+
+    def relative_goto(self, has_fleet_step=False, near_by=False, relative_position=(0, 0), index=0,
+                      drop=None, **kwargs):
+        """Move one waypoint toward a position relative to a radar target.
+
+        Args:
+            has_fleet_step (bool): Limit the waypoint to three tiles of movement.
+            near_by (bool): Sort matches by distance from the fleet, nearest first.
+            relative_position (tuple): Grid offset (dx, dy) from the selected target.
+                For example, (3, -2) means three tiles right and two above it.
+            index (int): Zero-based index into the matches after optional sorting.
+            drop (DropImage): Optional drop recorder.
+            **kwargs: Filters for radar.select, e.g. is_port=True.
+
+        Returns:
+            str: 'recheck' if no target matched, otherwise the waypoint result.
+        """
         logger.info(f'Relative goto, {dict_to_kv(kwargs)}')
-
-        # Update local view
-        # Not screenshots taking, reuse the old one
-        self.update_os()
-        self.predict()
+        self.handle_tb_message()
         self.predict_radar()
-
-        # Calculate destination
         grids = self.radar.select(**kwargs)
+        if not grids:
+            logger.info('No position to goto, stop')
+            self.device.screenshot()
+            return 'recheck'
         if near_by:
             grids = grids.sort_by_camera_distance((0, 0))
-        if grids:
-            # Click way point
-            grid = np.add(location_ensure(grids[index]), relative_position)
-
-            grid = point_limit(grid, area=(-4, -2, 3, 2))
-            if has_fleet_step:
-                grid = limit_walk(grid)
-            grid = self.convert_radar_to_local(grid)
-            self.device.click(grid)
-        else:
-            logger.info('No position to goto, stop')
-
-        # Wait until arrived
-        # Having new screenshots
-        self.wait_until_walk_stable(confirm_timer=Timer(1.5, count=4), walk_out_of_step=False)
+        destination = np.add(grids[index].location, relative_position)
+        return self._goto_waypoint(radar_waypoint(destination, has_fleet_step), drop=drop)
 
     def go_month_boss_room(self, is_normal=True):
+        """Approach the monthly boss room from the nearest port marker.
+
+        Args:
+            is_normal (bool): Look for an exclamation mark in normal mode.
+                In hard mode, use a question mark once the exclamation mark is gone.
+        """
         logger.hr('Goto room entrance')
-        logger.info(f'Goto room entrance, is_normal={is_normal}')
+        # Approach the entrance from two grids below it.
         while 1:
             if self.appear(MAP_EXIT, offset=(20, 20)):
                 break
 
-            # 2 grids below the entrance
-            self.relative_goto(has_fleet_step=True, near_by=True, relative_position=(3, -2), is_port=True)
-
-            self.update_os()
-            self.predict()
-            self.predict_radar()
-            grid = self.radar.select(is_port=True).first_or_none()
-            if grid is not None and grid.location == (-3, 2):
-                logger.info('At room entrance')
+            result = self.relative_goto(has_fleet_step=True, near_by=True, relative_position=(3, -2), is_port=True)
+            if result == 'arrived':
                 break
 
         logger.hr('Enter room entrance')
         while 1:
             if self.appear(MAP_EXIT, offset=(20, 20)):
-                logger.info('Entered boss room')
                 break
 
-            if is_normal:
-                self.relative_goto(has_fleet_step=True, near_by=True, is_exclamation=True)
-            else:
-                if self.radar.select(is_exclamation=True).count:
+            self.handle_tb_message()
+            self.predict_radar()
+            entrances = self.radar.select(is_exclamation=True)
+            if not is_normal:
+                if entrances:
                     logger.warning('Trying to enter month boss hard mode but is_exclamation exists')
-                    self.relative_goto(has_fleet_step=True, near_by=True, is_exclamation=True)
                 else:
-                    self.relative_goto(has_fleet_step=True, near_by=True, is_question=True)
+                    entrances = self.radar.select(is_question=True)
+            if not entrances:
+                self.device.screenshot()
+                continue
+            entrance = entrances.sort_by_camera_distance((0, 0))[0]
+            self._goto_waypoint(radar_waypoint(entrance.location, has_fleet_step=True))
+        logger.info('Entered boss room')
 
     def question_goto(self, has_fleet_step=False):
+        """Follow the first question mark on each radar scan until none remain or the route is blocked.
+
+        Args:
+            has_fleet_step (bool): Limit each waypoint to three tiles of movement.
+        """
         logger.hr('Question goto')
         while 1:
             # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
@@ -762,8 +800,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 self.device.screenshot()
                 continue
 
-            # Update local view
-            # Not screenshots taking, reuse the old one
+            self.handle_tb_message()
             self.update_os()
             self.predict()
             self.predict_radar()
@@ -774,23 +811,19 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 if self.fleet_reset_view():
                     self.wait_until_camera_stable()
                     continue
-            # Calculate destination
-            grids = self.radar.select(is_question=True)
-            if grids:
-                # Click way point
-                grid = location_ensure(grids[0])
-                grid = point_limit(grid, area=(-4, -2, 3, 2))
-                if has_fleet_step:
-                    grid = limit_walk(grid)
-                grid = self.convert_radar_to_local(grid)
-                self.device.click(grid)
-            else:
+
+            questions = self.radar.select(is_question=True)
+            if not questions:
                 logger.info('No question mark to goto, stop')
                 break
 
-            # Wait until arrived
-            # Having new screenshots
-            self.wait_until_walk_stable(confirm_timer=Timer(1.5, count=4), walk_out_of_step=False)
+            waypoint = radar_waypoint(questions[0].location, has_fleet_step)
+            result = self._goto_waypoint(waypoint, view_ready=True)
+            if result == 'unreachable':
+                self.predict_radar()
+                break
+            if result == 'arrived':
+                break
 
     def month_boss_goto_additional(self, location=(0, 0), has_fleet_step=False, drop=None):
         self.update_os()

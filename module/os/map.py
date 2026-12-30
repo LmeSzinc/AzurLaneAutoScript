@@ -171,10 +171,14 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
 
     def port_goto(self, allow_port_arrive=True):
         """
-        Wraps `port_goto()`, handle walk_out_of_step
+        Retry the port approach by re-entering the zone after a failed move.
+
+        Args:
+            allow_port_arrive (bool): Require the entrance button if True,
+                or rely on the fleet's radar position if False.
 
         Returns:
-            bool: If success
+            bool: Whether the fleet reached the port.
         """
         for _ in range(3):
             try:
