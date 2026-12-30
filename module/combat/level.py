@@ -41,7 +41,7 @@ class Level(ModuleBase):
 
     @Config.when(SERVER='jp')
     def _lv_grid(self):
-        return ButtonGrid(origin=(70, 125), delta=(0, 100), button_shape=(32, 19), grid_shape=(1, 6))
+        return ButtonGrid(origin=(68, 125), delta=(0, 100), button_shape=(34, 19), grid_shape=(1, 6))
 
     @Config.when(SERVER=None)
     def _lv_grid(self):
@@ -103,8 +103,8 @@ class Level(ModuleBase):
 
 
 class LevelOcr(Digit):
-    # On JP every threshold in 160~255 reads right, 128 drops digits of dim text
-    def __init__(self, buttons, lang='azur_lane', letter=(255, 255, 255), threshold=208, alphabet='0123456789IDSB-',
+    # Text in fleet sidebar is semi-transparent, not pure white. Tested on JP only
+    def __init__(self, buttons, lang='azur_lane', letter=(222, 227, 239), threshold=160, alphabet='0123456789IDSB-',
                  name=None):
         super().__init__(buttons, lang=lang, letter=letter, threshold=threshold, alphabet=alphabet, name=name)
 
@@ -120,8 +120,9 @@ class LevelOcr(Digit):
             image = cv2.addWeighted(image, scalar, image, 0, 0)
 
         image = super().pre_process(image)
-        # Digits may be close to the edge of image, leave a margin for OCR models
-        image = cv2.copyMakeBorder(image, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+        # Digits may be close to the edge of image, leave a margin for OCR models.
+        # Keep it at 1px, with 2px a dim 'LV.110' in fleet sidebar is read as '-10'
+        image = cv2.copyMakeBorder(image, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=(255, 255, 255))
         return image
 
     def after_process(self, result):
