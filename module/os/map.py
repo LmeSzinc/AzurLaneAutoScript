@@ -669,6 +669,7 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         """
         logger.hr('Clear question', level=2)
         for _ in range(3):
+            self.handle_tb_message()
             grid = self.radar.predict_question(self.device.image, in_port=self.zone.is_port)
             if grid is None:
                 logger.info('No question mark above current fleet on this radar')

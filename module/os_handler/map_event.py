@@ -27,6 +27,29 @@ fleet_lock.add_state('off', check_button=OS_FLEET_UNLOCKED)
 class MapEventHandler(EnemySearchingHandler):
     ash_popup_canceled = False
 
+    def tb_message_appear(self):
+        """Check the portrait without advancing the current frame."""
+        return self.appear(TB_MESSAGE, offset=(15, 15))
+
+    def handle_tb_message(self):
+        """Wait for TB's side message to clear before a manual map scan."""
+        if not self.tb_message_appear():
+            return False
+        # The portrait can remain visible behind story options.
+        if not self.match_template_color(IN_MAP, offset=(200, 5)):
+            return False
+
+        confirm = Timer(0.3, count=1)
+        for _ in self.loop(skip_first=False):
+            if not self.match_template_color(IN_MAP, offset=(200, 5)):
+                break
+            # Consecutive messages can have a blank frame between them.
+            if self.tb_message_appear():
+                confirm.clear()
+            elif confirm.start().reached():
+                break
+        return True
+
     def handle_map_get_items(self, interval=2, drop=None):
         if self.is_in_map():
             return False

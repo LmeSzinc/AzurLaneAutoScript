@@ -25,6 +25,12 @@ class OSCamera(OSMapOperation, Camera):
     def _map_swipe(self, vector, box=(239, 128, 993, 628)):
         return super()._map_swipe(vector, box=box)
 
+    def _update_view(self):
+        # The bottom of TB's message can be mistaken for a map edge.
+        if self.handle_tb_message():
+            return False
+        return super()._update_view()
+
     def _view_init(self):
         if not hasattr(self, 'view'):
             storage = ((10, 7), [(110.307, 103.657), (1012.311, 103.657), (-32.959, 600.567), (1113.057, 600.567)])
