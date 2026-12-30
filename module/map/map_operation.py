@@ -393,10 +393,13 @@ class MapOperation(MysteryHandler, FleetPreparation, Retirement, FastForwardHand
             self.map_clear_percentage_prev = percent
             if not self.map_clear_percentage_timer.reached():
                 return None
-            # Auto search is only visible in clear mode. The progress bar can
-            # still read 0% across several screenshots during the fade-in.
-            if percent <= 0.95 and AUTO_SEARCH.appear(main=self):
-                return None
+            # Stages without star objectives have no progress bar, even with auto search.
+            if not (self.config.STAR_REQUIRE_1 or self.config.STAR_REQUIRE_2 or self.config.STAR_REQUIRE_3):
+                return prep_button
+            # Allow time for the bar to fade in, then accept the stable reading.
+            if percent <= 0.95 and self.map_clear_percentage_timer.current_time() < 1.0:
+                if percent < 0.02 or AUTO_SEARCH.appear(main=self):
+                    return None
             return prep_button
         else:
             self.map_clear_percentage_prev = percent
