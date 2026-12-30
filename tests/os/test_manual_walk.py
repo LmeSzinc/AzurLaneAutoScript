@@ -1,13 +1,19 @@
 from functools import partial
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
 import module.os.fleet as fleet
-from module.combat.assets import GET_ITEMS_2, GET_ITEMS_3
+from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2, GET_ITEMS_3
+from module.combat.combat import Combat as BaseCombat
+from module.exception import RequestHumanTakeover
+from module.handler.assets import STORY_SKIP_3
 from module.map.camera import Camera
 from module.os_handler.assets import CLICK_SAFE_AREA
+from module.retire.assets import RETIRE_APPEAR_1, RETIRE_APPEAR_3
+
+STABLE_MAP = ['map'] * 4
 
 
 @pytest.fixture
@@ -27,6 +33,11 @@ def _manual(clock, frames, interval=1., cls=fleet.OSFleet):
     main = object.__new__(cls)
     frames = iter(frames)
     main.device = Mock(image='map')
+    main.device.screenshot.side_effect = lambda: setattr(main.device, 'image', 'map')
+    main.fleet_show_index = 1
+    for name in ('handle_retirement', 'handle_os_game_tips', 'appear_then_click', 'interval_clear',
+                 'update_os', 'combat', 'os_shop_buy', 'ui_back'):
+        setattr(main, name, Mock(return_value=False))
 
     def loop(skip_first=True):
         if skip_first:
@@ -37,10 +48,107 @@ def _manual(clock, frames, interval=1., cls=fleet.OSFleet):
             yield frame
 
     main.loop = loop
+    main.combat.side_effect = lambda **kw: setattr(main.device, 'image', 'map')
+    main.info_bar_count = lambda: int(main.device.image in ('blocked', 'reward_tip'))
+    main.walk_grid_offset = Mock(return_value=(53, 60))
+    main.handle_map_get_items = lambda **kw: main.device.image == 'map_get_items'
+    main.handle_map_archives = lambda **kw: main.device.image == 'map_archives'
+    main.handle_guild_popup_cancel = lambda: False
+    main.handle_ash_popup = lambda: main.device.image == 'ash_popup'
+    main.handle_urgent_commission = lambda **kw: False
+
+    main.handle_story_skip = lambda: main.device.image == 'story_skip'
+    main.combat_appear = lambda: main.device.image == 'battle'
+    main.enemy_searching_appear = lambda: main.device.image == 'searching'
+    main.retirement_appear = lambda: main.device.image == 'dock_full'
+    main.appear = lambda button, **kw: button is fleet.PORT_SUPPLY_CHECK and main.device.image == 'shop'
     main.tb_message_appear = lambda: main.device.image == 'tb'
-    main.is_in_map = lambda: main.device.image in ('map', 'tb')
+    main.is_in_map = lambda: main.device.image in ('map', 'moving', 'searching', 'reward_tip', 'blocked', 'tb')
     main.match_template_color = lambda *a, **kw: main.is_in_map()
+    main.walk_badge_appear = lambda: int(main.device.image == 'moving')
     return main
+
+
+class TestOSGotoWaitFor:
+    def test_reject_destination_instead_of_interaction_before_click(self, manual):
+        main = manual([])
+        with pytest.raises(ValueError, match='Unknown manual walk condition: mechanism'):
+            main.os_goto('target', wait_for='mechanism')
+        main.device.click.assert_not_called()
+
+    def test_stop_only_checks_movement_through_dialogue_and_rewards(self, manual):
+        main = manual(['moving', 'story_skip', 'map_get_items'] + STABLE_MAP)
+        assert main.os_goto('target') == 'stopped'
+
+
+class TestOSGotoMovement:
+    @pytest.mark.parametrize('route', [
+        ['moving'] * 50,
+        ['moving', 'map', 'moving', 'map', 'loading'],
+        ['moving', 'map', 'map', 'searching', 'searching'],
+    ])
+    def test_wait_for_stable_sea_after_last_interruption(self, manual, frame_clock, route):
+        frames = route + STABLE_MAP
+        main = manual(frames)
+        assert main.os_goto('target') == 'stopped'
+        assert frame_clock.now == 100 + len(frames)
+        main.device.click.assert_called_once_with('target')
+
+    def test_abyssal_scan_with_info_bar_does_not_abort_movement(self, manual):
+        main = manual(['moving', 'searching', 'battle'] + STABLE_MAP)
+        main.info_bar_count = lambda: int(main.device.image == 'searching')
+        assert main.os_goto('target', wait_for='combat') == 'combat'
+        main.device.click.assert_called_once_with('target')
+
+    def test_dimmed_map_breaks_idle_and_grid_comparison(self, manual):
+        main = manual(['map', 'dimmed'] + STABLE_MAP)
+        main.is_in_map = lambda: True
+        main.match_template_color = lambda *a, **kw: main.device.image != 'dimmed'
+        main.walk_grid_offset.side_effect = [(53, 60)] + [(53, 23)] * 4
+        assert main.os_goto('target') == 'recheck'
+
+    @pytest.mark.parametrize('offsets,result', [
+        ([(54, 60), (54, 23)] + [(54, 23), (55, 24)] * 2, 'stopped'),
+        ([(68, 56), (69, 58)] * 2, 'recheck'),
+    ])
+    def test_distinguish_camera_scroll_from_stationary_jitter(self, manual, offsets, result):
+        main = manual(['map'] * len(offsets))
+        main.walk_grid_offset.side_effect = offsets
+        assert main.os_goto('target') == result
+        main.device.click.assert_called_once_with('target')
+
+
+class TestOSGotoInfoBar:
+    def test_only_a_new_bar_blocks_the_move(self, manual):
+        main = manual(['blocked'])
+        main.device.image = 'reward_tip'
+        assert main.os_goto('target', 'akashi') == 'unreachable'
+        assert main.device.method_calls == [call.screenshot(), call.click('target'), call.screenshot()]
+
+    def test_info_bar_during_map_fade_does_not_interrupt_move(self, manual):
+        main = manual(['moving', 'reward_tip', 'battle'] + STABLE_MAP)
+        main.match_template_color = lambda *a, **kw: main.device.image != 'reward_tip'
+        assert main.os_goto('target', 'combat') == 'combat'
+        main.device.screenshot.assert_not_called()
+
+    @pytest.mark.parametrize('wait_for,frames', [
+        ('story', ['story_skip', 'reward_tip']),
+        ('get_items', ['map_get_items', 'reward_tip']),
+        ('akashi', ['story_skip', 'reward_tip', 'shop']),
+    ])
+    def test_info_bar_after_interaction_does_not_mean_unreachable(self, manual, wait_for, frames):
+        main = manual(['moving'] + frames + STABLE_MAP)
+        assert main.os_goto('target', wait_for) == wait_for
+
+    def test_incidental_popup_does_not_hide_blocked_route(self, manual):
+        main = manual(['map_archives', 'blocked'])
+        assert main.os_goto('target') == 'unreachable'
+
+    def test_info_bar_during_movement_is_not_a_blocked_route(self, manual):
+        main = manual(['reward_tip'] + STABLE_MAP)
+        main.walk_badge_appear = lambda: main.device.image == 'reward_tip'
+        assert main.os_goto('target') == 'stopped'
+        main.device.screenshot.assert_not_called()
 
 
 class TestOSGotoTBMessage:
@@ -64,9 +172,26 @@ class TestOSGotoTBMessage:
         assert main.device.image == 'story_skip'
         assert not main.handle_tb_message()
 
+    def test_existing_messages_clear_before_the_single_tap(self, manual):
+        main = manual(['tb', 'map', 'map', 'moving'] + STABLE_MAP)
+        main.device.image = 'reward_tip'
+        main.device.screenshot.side_effect = lambda: setattr(main.device, 'image', 'tb')
+        clicked_on = []
+        main.device.click.side_effect = lambda grid: clicked_on.append(main.device.image)
+        assert main.os_goto('target') == 'stopped'
+        assert clicked_on == ['map']
+
+    @pytest.mark.parametrize('wait_for,event', [('get_items', 'map_get_items'), ('akashi', 'shop')])
+    def test_tb_does_not_complete_items_or_shop(self, manual, wait_for, event):
+        main = manual(['tb'] * 5 + [event] + STABLE_MAP)
+        assert main.os_goto('target', wait_for=wait_for) == wait_for
+        assert main.device.image == 'map'
+
+
 class TestOSGotoCombat:
     def test_same_reward_is_recorded_and_dismissed_once_after_combat(self, manual, frame_clock):
         main = manual([])
+        del main.handle_map_get_items
         main.interval_timer = {}
         main.device.image = 'map_get_items'
         # Both templates match this layout. Saving the drop may take the full click interval.
@@ -82,3 +207,192 @@ class TestOSGotoCombat:
         assert not main.handle_get_items(drop=drop)
         drop.handle_add.assert_called_once_with(main=main, before=2)
         main.device.click.assert_called_once_with(CLICK_SAFE_AREA)
+
+    def test_no_combat_while_badge_or_camera_is_moving(self, manual):
+        main = manual(['moving', 'map', 'scrolling'] + STABLE_MAP)
+        main.is_in_map = lambda: True
+        main.walk_grid_offset.side_effect = [(53, 60), (53, 30)] + [(53, 30)] * 4
+        main.combat_appear = lambda: main.device.image in ('moving', 'scrolling')
+        assert main.os_goto('target') == 'stopped'
+        main.combat.assert_not_called()
+
+    @pytest.mark.parametrize('wait_for', ['stop', 'get_items', 'akashi'])
+    def test_ambush_takes_priority_over_destination(self, manual, wait_for):
+        main = manual(['moving', 'battle'] + STABLE_MAP)
+        drop = Mock()
+        assert main.os_goto('target', wait_for=wait_for, drop=drop) == 'combat'
+        main.combat.assert_called_once_with(expected_end=main._os_goto_combat_end, fleet_index=1, save_get_items=drop)
+        main.os_shop_buy.assert_not_called()
+
+    @pytest.mark.parametrize('between', [
+        [],
+        ['map', 'map_get_items', 'map', 'map'] + ['tb'] * 4 + ['map', 'map'],
+    ])
+    def test_continuous_ambush_before_or_after_map_reward(self, manual, monkeypatch, between):
+        main = manual(['battle'] + between + ['battle', 'map', 'map_get_items'] + STABLE_MAP)
+        del main.combat, main.handle_map_get_items
+        main.interval_timer = {}
+        main.appear = lambda button, **kw: button is GET_ITEMS_1 and main.device.image == 'map_get_items'
+        actions = Mock()
+
+        def fight(self, expected_end, fleet_index, save_get_items):
+            assert self.device.image == 'battle'
+            actions.battle(fleet_index, save_get_items)
+            next(self.loop(skip_first=False))
+            assert expected_end()
+
+        monkeypatch.setattr(BaseCombat, 'combat', fight)
+        assert main.os_goto('target', 'combat', actions) == 'combat'
+        battle = call.battle(1, actions)
+        reward = call.handle_add(main=main, before=2)
+        assert actions.mock_calls == [battle] + ([reward] if between else []) + [battle, reward]
+        assert main.device.click.call_args_list == [call('target')] + [call(CLICK_SAFE_AREA)] * (2 if between else 1)
+        main.walk_grid_offset.assert_not_called()
+
+    def test_monthly_boss_waits_for_all_five_rewards(self, manual, monkeypatch):
+        # Four progress notices, then a final dialogue with a choice before the last reward.
+        notice = ['story_skip', 'story_skip', 'map_get_items', 'map', 'map', 'map']
+        final = ['story_skip', 'options', 'story_skip', 'map_get_items']
+        main = manual(['battle', 'status', 'map', 'reward_tip'] + notice * 4 + final + ['map'] * 5, interval=0.5)
+        del main.combat, main.handle_map_get_items
+        main.interval_timer = {}
+        main.is_in_map = lambda: main.device.image in ('map', 'options', 'reward_tip')
+        main.appear = lambda button, **kw: (button is STORY_SKIP_3 and main.device.image == 'options') or (
+            button is GET_ITEMS_1 and main.device.image == 'map_get_items')
+        main.combat_appear = lambda: main.device.image in ('battle', 'options')
+
+        def fight(self, expected_end, **kwargs):
+            assert self.device.image == 'battle'
+            for image in self.loop(skip_first=False):
+                if expected_end():
+                    assert image == 'map'
+                    return
+            pytest.fail('Combat never returned to the map')
+
+        monkeypatch.setattr(BaseCombat, 'combat', fight)
+        drop = Mock()
+        assert main.os_goto('target', 'combat', drop) == 'combat'
+        assert drop.handle_add.call_count == 5
+        assert main.device.click.call_args_list == [call('target')] + [call(CLICK_SAFE_AREA)] * 5
+        assert main.device.click_record_clear.call_count == 6
+
+
+class TestOSGotoDockFull:
+    def test_retry_interrupted_combat_on_current_grid(self, manual):
+        # The reward tip is already on the first stable map frame.
+        dock = ['dock_full', 'dock', 'loading', 'reward_tip'] + STABLE_MAP[1:]
+        main = manual(['moving'] + dock + ['battle'] + STABLE_MAP)
+        main.handle_retirement.side_effect = lambda: main.device.image == 'dock'
+        engaged = Mock(predict_caught_by_siren=lambda: True)
+        sea = Mock(predict_caught_by_siren=lambda: False)
+        main.update_os.side_effect = lambda: setattr(main, 'view', [sea, engaged])
+        drop = Mock()
+        assert main.os_goto('F3', 'combat', drop) == 'combat'
+        assert main.device.click.call_args_list == [call('F3'), call(engaged)]
+        main.combat.assert_called_once_with(expected_end=main._os_goto_combat_end, fleet_index=1, save_get_items=drop)
+
+    @pytest.mark.parametrize('count', [0, 2])
+    def test_no_blind_retry_when_dock_prompt_overlays_map(self, manual, count):
+        main = manual(['dock_full', 'dock'] + STABLE_MAP)
+        # The dimmed map can still match by luminance behind the dock prompt.
+        main.is_in_map = lambda: main.device.image in ('dock_full', 'map')
+        main.match_template_color = lambda *a, **kw: main.device.image == 'map'
+        main.view = [Mock(predict_caught_by_siren=lambda: True) for _ in range(count)]
+        assert main.os_goto('target', 'combat') == 'recheck'
+        main.device.click.assert_called_once_with('target')
+
+    def test_retirement_failure_stops_combat_retry(self, manual):
+        main = manual(['dock_full', 'ash_popup', 'dock'])
+        main.handle_retirement.side_effect = [False, False, RequestHumanTakeover]
+        with pytest.raises(RequestHumanTakeover):
+            main.os_goto('target', 'combat')
+        main.device.click.assert_called_once_with('target')
+        main.update_os.assert_not_called()
+
+    @pytest.mark.parametrize('event,expected', [('map_get_items', 'get_items'), ('battle', 'combat')])
+    def test_interaction_after_dock_takes_priority_over_retry(self, manual, event, expected):
+        main = manual(['moving', 'dock_full', 'dock', 'map', event] + STABLE_MAP)
+        main.handle_retirement.side_effect = lambda: main.device.image == 'dock'
+        assert main.os_goto('target', expected) == expected
+        main.device.click.assert_called_once_with('target')
+
+    @pytest.mark.parametrize('mode,button', [
+        ('one_click_retire', RETIRE_APPEAR_1),
+        ('old_retire', RETIRE_APPEAR_1),
+        ('enhance', RETIRE_APPEAR_3),
+    ])
+    def test_full_dock_uses_configured_action(self, manual, mode, button):
+        main = manual(['dock_full'] + STABLE_MAP)
+        main.config = SimpleNamespace(Retirement_RetireMode=mode)
+        main.handle_game_tips = Mock(return_value=False)
+        main.interval_reset = Mock()
+        main.map_cat_attack_timer = Mock()
+        main.appear_then_click.side_effect = lambda *a, **kw: main.device.image == 'dock_full'
+        del main.handle_retirement  # Exercise the configured handler instead of the fixture mock.
+        assert main._os_goto_wait('combat') == 'dock_full'
+        assert main.appear_then_click.call_args_list[0] == call(button, offset=(20, 20), interval=3)
+
+
+class TestOSGotoAkashi:
+    @pytest.mark.parametrize('approach', [
+        ['story_skip', 'map', 'map'],
+        ['map'] * 10 + ['moving', 'story_skip'],
+        ['moving', 'map', 'map', 'story_skip'],
+    ])
+    def test_wait_for_shop_after_dialogue(self, manual, approach):
+        main = manual(approach + ['map'] * 13 + ['shop', 'loading'] + ['map'] * 6, interval=0.35)
+        assert main.os_goto('akashi', 'akashi') == 'akashi'
+        main.device.click.assert_called_once_with('akashi')
+        main.os_shop_buy.assert_called_once_with(select_func=main.os_shop_get_item_to_buy_in_akashi)
+        main.ui_back.assert_called_once()
+        assert main.device.image == 'map'
+
+    def test_regular_map_events_do_not_open_shop(self, manual):
+        main = manual([])
+        main.device.image = 'shop'
+        assert not main.handle_map_event()
+        main.os_shop_buy.assert_not_called()
+
+
+class TestOSGotoStoryAndRewards:
+    def test_box_confirmation_is_part_of_story_before_reward(self, manual):
+        main = manual(['confirmation', 'map', 'map', 'map_get_items'] + STABLE_MAP)
+        # Resume just after choosing the option to use a storage device.
+        del main.handle_story_skip
+        main.story_popup_timeout = fleet.Timer(10).start()
+        main.handle_popup_confirm = Mock(return_value=True)
+        main.interval_reset = Mock()
+        main._is_story_black = Mock(return_value=False)
+        main._story_confirm = Mock()
+        assert main._os_goto_wait('get_items') == 'get_items'
+        main.handle_popup_confirm.assert_called_once_with('STORY_SKIP')
+
+    def test_batch_scan_waits_for_camera_to_stop_after_dialogue(self, manual, frame_clock):
+        main = manual(['story_skip'] + ['map'] * 7)
+        main.walk_grid_offset.side_effect = [(53, 60), (53, 20)] + [(53, 60)] * 5
+        assert main.os_goto('target', 'story') == 'story'
+        assert frame_clock.now == 108
+
+    @pytest.mark.parametrize('between,clears', [
+        (['map', 'map', 'story_skip', 'map', 'map'], 1),  # Destroy device, then intercept.
+        (['map', 'searching', 'loading'], 1),
+        (['map_archives', 'reward_tip'], 0),
+    ])
+    def test_only_story_rewards_clear_click_history(self, manual, between, clears):
+        main = manual(['moving', 'story_skip'] + between + ['map_get_items'] + STABLE_MAP)
+        assert main.os_goto('target', 'get_items') == 'get_items'
+        assert main.device.click_record_clear.call_count == clears
+        main.device.click.assert_called_once_with('target')
+
+
+class TestOSGotoEarlyStop:
+    @pytest.mark.parametrize('frames,outcome', [
+        (['tb', 'moving', 'tb'], 'stopped'),
+        (['moving'] + STABLE_MAP, 'stopped'),
+        (['moving', 'battle', 'tb'] + STABLE_MAP, 'combat'),
+    ])
+    def test_mechanism_can_stop_at_message_only_after_movement(self, manual, frame_clock, frames, outcome):
+        main = manual(frames)
+        assert main.os_goto('target', early_stop=main.tb_message_appear) == outcome
+        assert frame_clock.now == 100 + len(frames)
+        main.device.click.assert_called_once_with('target')
