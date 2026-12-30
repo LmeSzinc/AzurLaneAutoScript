@@ -231,6 +231,27 @@ class TestQuestionGoto:
 
 
 class TestMapEvents:
+    @pytest.mark.parametrize('mode', ['full', 'current'])
+    def test_tower_recheck_needs_a_fresh_view(self, main, mode):
+        first = show_event(main, 'is_logging_tower')
+        main.os_goto.side_effect = ['recheck', 'story']
+        main.map_data_init = Mock()
+        main.update = Mock()
+        main.map_init = Mock()
+        main.camera = (0, 0)
+        main.map = SimpleNamespace(camera_data=SelectedGrids([SimpleNamespace(location=(1, 1))]))
+        main.focus_to = Mock()
+        main.focus_to_grid_center = Mock(side_effect=lambda _: show_event(main, 'is_logging_tower'))
+
+        assert main.map_rescan_once(rescan_mode=mode) == (mode == 'full')
+        grids = [move.args[0] for move in main.os_goto.call_args_list]
+        assert grids[0] is first
+        if mode == 'full':
+            assert len(grids) == 2 and grids[1] is not first
+            assert main._solved_map_event == {'is_logging_tower'}
+        else:
+            assert len(grids) == 1 and not main._solved_map_event
+
     @pytest.mark.parametrize('entry,event,wait_for', [
         ('clear_question', 'is_akashi', 'akashi'),
         ('clear_question', 'is_logging_tower', 'story'),

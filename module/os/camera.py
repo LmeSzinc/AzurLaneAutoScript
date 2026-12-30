@@ -8,6 +8,7 @@ from module.logger import logger
 from module.map.camera import Camera
 from module.map.map_base import location2node, location_ensure
 from module.map_detection.os_grid import OSGrid
+from module.map_detection.utils_assets import ASSETS
 from module.map_detection.view import View
 from module.os.assets import TEMPLATE_WALK_COUNTER_1, TEMPLATE_WALK_COUNTER_2, TEMPLATE_WALK_COUNTER_3
 from module.os.map_operation import OSMapOperation
@@ -33,6 +34,31 @@ WALK_BADGE_ARC = _walk_badge_arc()
 class OSCamera(OSMapOperation, Camera):
     radar: Radar
     fleet_current: tuple
+
+    @staticmethod
+    def _os_walk_button(grid):
+        """Confine the entire randomized tap to the visible part of the grid."""
+        if not isinstance(grid, OSGrid):
+            return grid
+        x1, y1, x2, y2 = grid.button
+        mask = ASSETS.ui_mask_os_in_map
+        if not (0 <= x1 <= x2 < mask.shape[1] and 0 <= y1 <= y2 < mask.shape[0]):
+            return None
+        # random_rectangle_point includes both endpoints.
+        visible = mask[y1:y2 + 1, x1:x2 + 1]
+        if visible.all():
+            return grid
+
+        # Chessboard distance gives an inscribed square even for a curved radar edge.
+        padded = np.pad(visible, 1, mode='constant', constant_values=0)
+        distance = cv2.distanceTransform(padded, cv2.DIST_C, 3)
+        _, size, _, (x, y) = cv2.minMaxLoc(distance)
+        radius = int(size) - 1 - 6  # Leave six pixels between the tap and the boundary.
+        if radius < 2:
+            return None
+        x, y = x1 + x - 1, y1 + y - 1
+        area = (x - radius, y - radius, x + radius, y + radius)
+        return Button(area=area, color=(), button=area, name=str(grid))
 
     def _map_swipe(self, vector, box=(239, 128, 993, 628)):
         return super()._map_swipe(vector, box=box)

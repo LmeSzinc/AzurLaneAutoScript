@@ -287,7 +287,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             It does not confirm which option was selected. Visiting the shop
             returns 'akashi' even if there was dialogue before entry.
             'stopped' means movement ended. 'recheck' asks the caller to rescan
-            if no movement was detected or the engagement marker is ambiguous or missing.
+            if the grid has no safe tap area, the map stays idle before the
+            first interaction, or the engagement marker is ambiguous or missing.
             Neither proves arrival.
             Combat returns 'combat' after post-battle map events settle, for
             any wait condition. A map info bar while stopped before the first
@@ -304,7 +305,12 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         self.handle_info_bar()
         self.handle_tb_message()
         while 1:
-            self.device.click(grid)
+            button = self._os_walk_button(grid)
+            if button is None:
+                logger.info(f'No safe tap area on {grid}, recheck the map')
+                self.device.screenshot()
+                return 'recheck'
+            self.device.click(button)
             outcome = self._os_goto_wait(wait_for, drop, early_stop=early_stop)
             if outcome != 'dock_full':
                 logger.info(f'OpSi goto {grid} result: {outcome}')
@@ -367,7 +373,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
     def _os_goto_wait(self, wait_for, drop=None, early_stop=None):
         """Wait for movement or the requested interaction, then confirm a stable map."""
         expected_event = {'story': 'story_skip', 'get_items': 'map_get_items'}.get(wait_for)
-        confirm_timer = Timer(1.5, count=3)
+        confirm_timer = Timer(4, count=3)
         previous_offset = None
         # What a stable map would confirm. A click alone does not prove movement.
         stable_result = 'recheck' if wait_for == 'stop' else None
@@ -422,12 +428,16 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 previous_offset = None
                 continue
 
-            if stable_result is None:
+            # Once the result is known, only wait for the map to settle.
+            if stable_result is not None:
+                confirm_timer.limit = 1.5
+            elif interacted or previous_offset is None or self.tb_message_appear():
+                confirm_timer.clear()
                 continue
             if stable_result == 'stopped' and early_stop is not None and early_stop():
                 return 'stopped'
             if confirm_timer.start().reached():
-                return stable_result
+                return stable_result or 'recheck'
 
         raise GameStuckError(f'Manual move ended without confirming {wait_for}')
 

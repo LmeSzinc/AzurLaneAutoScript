@@ -2,6 +2,7 @@ from functools import partial
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
 
+import numpy as np
 import pytest
 
 import module.os.fleet as fleet
@@ -11,6 +12,8 @@ from module.daemon.os_daemon import AzurLaneDaemon
 from module.exception import RequestHumanTakeover
 from module.handler.assets import STORY_SKIP_3
 from module.map.camera import Camera
+from module.map_detection.os_grid import OSGrid
+from module.map_detection.utils_assets import ASSETS
 from module.os.radar import Radar
 from module.os_handler.assets import CLICK_SAFE_AREA
 from module.retire.assets import RETIRE_APPEAR_1, RETIRE_APPEAR_3
@@ -110,6 +113,11 @@ class TestOSGotoWaitFor:
         main = manual(['moving', 'story_skip', 'map_get_items'] + STABLE_MAP)
         assert main.os_goto('target') == 'stopped'
 
+    def test_incidental_popups_without_reward_require_rescan(self, manual):
+        main = manual(['moving', 'ash_popup', 'map_archives'] + ['map'] * 6)
+        assert main.os_goto('target', wait_for='get_items') == 'recheck'
+        main.device.click.assert_called_once_with('target')
+
 
 class TestOSGotoMovement:
     @pytest.mark.parametrize('route', [
@@ -146,6 +154,88 @@ class TestOSGotoMovement:
         main.walk_grid_offset.side_effect = offsets
         assert main.os_goto('target') == result
         main.device.click.assert_called_once_with('target')
+
+
+class TestOSGotoIdleTimeout:
+    @pytest.mark.parametrize('interval,frames', [(0.25, 18), (3., 4)])
+    def test_idle_needs_both_time_and_clear_frames(self, manual, frame_clock, interval, frames):
+        main = manual(['map'] * frames, interval=interval)
+        assert main.os_goto('target', 'story') == 'recheck'
+        assert frame_clock.now == 100 + frames * interval
+        main.device.click.assert_called_once_with('target')
+
+    @pytest.mark.parametrize('interrupt', ['moving', 'offset', 'tb', 'searching', 'loading', 'lost_grid', 'dimmed'])
+    def test_only_consecutive_clear_frames_count(self, manual, interrupt):
+        main = manual(['map'] * 5 + [interrupt] + ['map'] * 5 + ['story_skip'] + STABLE_MAP)
+        in_map = main.is_in_map
+        main.is_in_map = lambda: main.device.image in ('lost_grid', 'dimmed', 'offset') or in_map()
+        main.match_template_color = lambda *a, **kw: main.device.image != 'dimmed'
+        if interrupt == 'offset':
+            main.walk_grid_offset.side_effect = [(52, 58)] * 5 + [(52, 92)] * 10
+        elif interrupt == 'lost_grid':
+            main.walk_grid_offset.side_effect = lambda: None if main.device.image == 'lost_grid' else (52, 58)
+        assert main.os_goto('target', 'story') == 'story'
+        main.device.click.assert_called_once_with('target')
+
+    def test_long_route_with_a_pause_cannot_satisfy_reward(self, manual, frame_clock):
+        frames = ['map'] * 4 + ['moving'] * 20 + ['map'] * 5 + ['moving'] + ['map'] * 6
+        main = manual(frames)
+        assert main.os_goto('target', 'get_items') == 'recheck'
+        assert frame_clock.now == 100 + len(frames)
+        main.device.click.assert_called_once_with('target')
+
+    def test_story_keeps_waiting_for_pending_reward(self, manual):
+        main = manual(['moving', 'story_skip'] + ['map'] * 12 + ['map_get_items'] + STABLE_MAP)
+        assert main.os_goto('target', 'get_items') == 'get_items'
+        main.device.click.assert_called_once_with('target')
+
+    def test_event_at_timeout_takes_priority_and_restarts_settling(self, manual, frame_clock):
+        main = manual(['map'] * 17 + ['story_skip'] + ['map'] * 8, interval=0.25)
+        assert main.os_goto('target', 'story') == 'story'
+        assert frame_clock.now == 106.5
+        main.device.click.assert_called_once_with('target')
+
+
+class TestOSGotoTapArea:
+    @staticmethod
+    def grid(box):
+        grid = object.__new__(OSGrid)
+        grid.location = (6, 0)
+        grid.button = box
+        return grid
+
+    def test_g1_next_to_radar(self, manual, monkeypatch):
+        # NumPy 1.16 requires mode even for zero padding.
+        pad = np.pad
+
+        def legacy_pad(array, pad_width, mode, **kwargs):
+            return pad(array, pad_width, mode=mode, **kwargs)
+
+        monkeypatch.setattr(np, 'pad', legacy_pad)
+        main = manual(['story_skip'] + STABLE_MAP)
+        grid = self.grid((1056, 82, 1123, 128))
+        assert main.os_goto(grid, 'story') == 'story'
+        main.device.click.assert_called_once()
+        button = main.device.click.call_args.args[0]
+        assert str(button) == 'G1'
+        x1, y1, x2, y2 = button.button
+        assert 1056 <= x1 < x2 <= 1123 and 82 <= y1 < y2 <= 128
+        mask = ASSETS.ui_mask_os_in_map
+        assert not mask[111, 1090]
+        assert mask[y1 - 6:y2 + 7, x1 - 6:x2 + 7].all()
+
+    def test_clear_grid_keeps_original_button(self, manual):
+        main = manual(STABLE_MAP)
+        grid = self.grid((800, 250, 860, 295))
+        assert main.os_goto(grid) == 'recheck'
+        assert main.device.click.call_args.args[0] is grid
+
+    @pytest.mark.parametrize('box', [(1100, 165, 1160, 200), (985, 162, 1060, 198), (-1, 240, 40, 292)])
+    def test_no_safe_area_refreshes_without_click(self, manual, box):
+        main = manual([])
+        assert main.os_goto(self.grid(box), 'story') == 'recheck'
+        main.device.click.assert_not_called()
+        main.device.screenshot.assert_called_once_with()
 
 
 class TestOSGotoInfoBar:
@@ -364,6 +454,12 @@ class TestOSGotoDockFull:
 
 
 class TestOSGotoAkashi:
+    def test_idle_before_approach_requires_rescan(self, manual):
+        main = manual(['map'] * 10 + ['shop'] + STABLE_MAP)
+        assert main.os_goto('akashi', 'akashi') == 'recheck'
+        main.device.click.assert_called_once_with('akashi')
+        main.os_shop_buy.assert_not_called()
+
     @pytest.mark.parametrize('approach', [
         ['story_skip', 'map', 'map'],
         ['map'] * 10 + ['moving', 'story_skip'],
