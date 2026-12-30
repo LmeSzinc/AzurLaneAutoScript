@@ -481,6 +481,46 @@ class TestOSGotoAkashi:
 
 
 class TestOSGotoStoryAndRewards:
+    @pytest.fixture
+    def story_walk(self, manual, monkeypatch):
+        # Numbers are the option counts seen on successive dialogue frames.
+        def match(button, image, **kwargs):
+            return button is STORY_SKIP_3 and isinstance(image, int)
+
+        monkeypatch.setattr(fleet.Button, 'match', match)
+
+        def build(frames):
+            main = manual(frames, interval=0.2)
+            del main.handle_story_skip, main.appear, main.interval_clear
+            main.config = SimpleNamespace(STORY_ALLOW_SKIP=False, STORY_OPTION=-2)
+            main.device.click_record = []
+            main.interval_timer = {}
+            for name in ('story_popup_timeout', '_story_confirm', '_story_option_timer', '_story_option_confirm'):
+                timer = getattr(main, name)
+                setattr(main, name, fleet.Timer(timer.limit, count=timer.count))
+            main._is_story_black = lambda: False
+            main._story_option_buttons_2 = lambda: list(range(1, main.device.image + 1))
+            return main
+
+        return build
+
+    def test_scan_waits_for_options_after_walking(self, story_walk):
+        main = story_walk(['map'] + ['moving'] * 10 + [0, 0, 1, 5, 5, 5] + ['map'] * 10)
+        assert main.os_goto('D7', wait_for='story') == 'story'
+        assert main.device.click.call_args_list == [call('D7'), call(4)]
+
+    def test_auto_resolved_choices_do_not_click_or_carry_over(self, story_walk):
+        main = story_walk(['map', 1, 2, 1] + ['map'] * 8 + [1, 3, 3, 'map'])
+        for _ in main.loop(skip_first=False):
+            assert not main.handle_map_event()
+        main.device.click.assert_not_called()
+
+    def test_persistent_dialogue_without_choices_advances(self, story_walk):
+        main = story_walk([0] * 5)
+        events = [main.handle_map_event() for _ in main.loop(skip_first=False)]
+        assert events == ['', '', '', 'story_skip', '']
+        main.device.click.assert_called_once_with(CLICK_SAFE_AREA)
+
     def test_box_confirmation_is_part_of_story_before_reward(self, manual):
         main = manual(['confirmation', 'map', 'map', 'map_get_items'] + STABLE_MAP)
         # Resume just after choosing the option to use a storage device.
