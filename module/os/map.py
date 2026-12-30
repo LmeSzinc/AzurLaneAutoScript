@@ -511,6 +511,9 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
                         if counter != walk_counter:
                             walk_counter = counter
                             self.device.stuck_record_clear()
+                            # A scanning device animation can delay auto search for several retries.
+                            self.device.click_record_remove(AUTO_SEARCH_OS_MAP_OPTION_OFF)
+                            self.device.click_record_remove(AUTO_SEARCH_OS_MAP_OPTION_OFF_DISABLED)
             else:
                 died_timer.reset()
 
