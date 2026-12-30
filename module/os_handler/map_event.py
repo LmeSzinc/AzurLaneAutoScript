@@ -54,44 +54,23 @@ class MapEventHandler(EnemySearchingHandler):
         if self.is_in_map():
             return False
 
-        if self.appear(GET_ITEMS_1, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ITEMS_1} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ITEMS_2, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ITEMS_2} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ITEMS_3, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ITEMS_3} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_ADAPTABILITY, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_ADAPTABILITY} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_MEOWFFICER_ITEMS_1, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_MEOWFFICER_ITEMS_1} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
-        if self.appear(GET_MEOWFFICER_ITEMS_2, interval=interval):
-            if drop:
-                drop.handle_add(main=self, before=2)
-            logger.info(f'{GET_MEOWFFICER_ITEMS_2} -> {CLICK_SAFE_AREA}')
-            self.device.click(CLICK_SAFE_AREA)
-            return True
+        # Prefer the usual layouts. GET_ITEMS_2 also matches some GET_ITEMS_3 screens.
+        buttons = (GET_ITEMS_1, GET_ITEMS_3, GET_ITEMS_2, GET_ADAPTABILITY,
+                   GET_MEOWFFICER_ITEMS_1, GET_MEOWFFICER_ITEMS_2)
+        button = next((b for b in buttons if self.appear(b, offset=(5, 5))), None)
+        if button is None:
+            return False
 
-        return False
+        timer = self.get_interval_timer(button, interval=interval, renew=True)
+        if not timer.reached():
+            return False
+        if drop:
+            drop.handle_add(main=self, before=2)
+        logger.info(f'{button} -> {CLICK_SAFE_AREA}')
+        self.device.click(CLICK_SAFE_AREA)
+        # Recording the drop can take the entire interval before the click.
+        timer.reset()
+        return True
 
     def handle_map_archives(self, drop=None):
         if self.appear(MAP_ARCHIVES, interval=5):

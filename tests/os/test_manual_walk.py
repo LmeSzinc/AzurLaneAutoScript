@@ -5,7 +5,9 @@ from unittest.mock import Mock
 import pytest
 
 import module.os.fleet as fleet
+from module.combat.assets import GET_ITEMS_2, GET_ITEMS_3
 from module.map.camera import Camera
+from module.os_handler.assets import CLICK_SAFE_AREA
 
 
 @pytest.fixture
@@ -61,3 +63,22 @@ class TestOSGotoTBMessage:
         assert main.handle_tb_message()
         assert main.device.image == 'story_skip'
         assert not main.handle_tb_message()
+
+class TestOSGotoCombat:
+    def test_same_reward_is_recorded_and_dismissed_once_after_combat(self, manual, frame_clock):
+        main = manual([])
+        main.interval_timer = {}
+        main.device.image = 'map_get_items'
+        # Both templates match this layout. Saving the drop may take the full click interval.
+        main.appear = lambda button, **kw: button in (GET_ITEMS_2, GET_ITEMS_3)
+        drop = Mock()
+
+        def save_drop(main, before):
+            frame_clock.now += 2.5
+
+        drop.handle_add.side_effect = save_drop
+        # The end check and the battle status handler see the same screenshot.
+        assert main.handle_map_event(drop=drop) == 'map_get_items'
+        assert not main.handle_get_items(drop=drop)
+        drop.handle_add.assert_called_once_with(main=main, before=2)
+        main.device.click.assert_called_once_with(CLICK_SAFE_AREA)
