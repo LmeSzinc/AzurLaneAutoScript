@@ -134,7 +134,7 @@ class LevelScanner(Scanner):
         self._results = []
         self.grids = CARD_LEVEL_GRIDS
         self.ocr_model = LevelOcr(self.grids.buttons,
-                                  name='DOCK_LEVEL_OCR', threshold=64)
+                                  name='DOCK_LEVEL_OCR')
 
     def _scan(self, image) -> List:
         return self.ocr_model.ocr(image)
