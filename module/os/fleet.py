@@ -248,10 +248,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         record = None
         confirm_timer = Timer(0.6, count=2).start()
         for _ in self.loop(skip_first=skip_first_screenshot):
-            if self.handle_tb_message():
-                record = None
-                confirm_timer.reset()
-                continue
             self.update_os()
             current = self.view.backend.homo_loca
             logger.attr('homo_loca', current)
@@ -303,13 +299,13 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         logger.hr(f'OpSi goto {grid}')
         logger.info(f'OpSi goto {grid}, wait_for={wait_for}')
         self.handle_info_bar()
-        self.handle_tb_message()
         while 1:
             button = self._os_walk_button(grid)
             if button is None:
                 logger.info(f'No safe tap area on {grid}, recheck the map')
-                self.device.screenshot()
                 return 'recheck'
+            # A fleet mechanism needs a new TB message as its arrival signal.
+            self.handle_tb_message(button=None if early_stop == self.tb_message_appear else button)
             self.device.click(button)
             outcome = self._os_goto_wait(wait_for, drop, early_stop=early_stop)
             if outcome != 'dock_full':
@@ -469,8 +465,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             return self.appear(PORT_ENTER, offset=(20, 20))
 
         confirm_timer = Timer(3, count=6).start()
-        while 1:
-            self.handle_tb_message()
+        for _ in self.loop():
             if allow_port_arrive and port_visible():
                 logger.info('Arrive port (port_arrive)')
                 break
@@ -478,7 +473,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             grid = self.radar.port_predict(self.device.image)
             logger.info(f'Port route at {grid}')
             if grid is None:
-                self.device.screenshot()
+                confirm_timer.reset()
                 continue
 
             if not np.any(grid):
@@ -488,7 +483,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 if confirm_timer.reached():
                     logger.warning('Arrive port on radar but port entrance not appear')
                     raise MapWalkError
-                self.device.screenshot()
                 continue
 
             confirm_timer.reset()
@@ -555,7 +549,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             self.predict()
         grid = self._waypoint_grid(waypoint)
         if grid is None:
-            self.device.screenshot()
             return 'recheck'
         return self.os_goto(grid, **kwargs)
 
@@ -576,12 +569,10 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             str: 'recheck' if no target matched, otherwise the waypoint result.
         """
         logger.info(f'Relative goto, {dict_to_kv(kwargs)}')
-        self.handle_tb_message()
         self.predict_radar()
         grids = self.radar.select(**kwargs)
         if not grids:
-            logger.info('No position to goto, stop')
-            self.device.screenshot()
+            logger.info('No matching radar position')
             return 'recheck'
         if near_by:
             grids = grids.sort_by_camera_distance((0, 0))
@@ -597,20 +588,19 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         """
         logger.hr('Goto room entrance')
         # Approach the entrance from two grids below it.
-        while 1:
+        for _ in self.loop():
             if self.appear(MAP_EXIT, offset=(20, 20)):
-                break
+                return
 
             result = self.relative_goto(has_fleet_step=True, near_by=True, relative_position=(3, -2), is_port=True)
             if result == 'arrived':
                 break
 
         logger.hr('Enter room entrance')
-        while 1:
+        for _ in self.loop():
             if self.appear(MAP_EXIT, offset=(20, 20)):
                 break
 
-            self.handle_tb_message()
             self.predict_radar()
             entrances = self.radar.select(is_exclamation=True)
             if not is_normal:
@@ -619,7 +609,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 else:
                     entrances = self.radar.select(is_question=True)
             if not entrances:
-                self.device.screenshot()
                 continue
             entrance = entrances.sort_by_camera_distance((0, 0))[0]
             self._goto_waypoint(radar_waypoint(entrance.location, has_fleet_step=True))
@@ -632,23 +621,23 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             has_fleet_step (bool): Limit each waypoint to three tiles of movement.
         """
         logger.hr('Question goto')
+        result = None
         while 1:
-            # A game bug that AUTO_SEARCH_REWARD from the last cleared zone popups
-            if self.appear_then_click(AUTO_SEARCH_REWARD, offset=(50, 50), interval=3):
-                self.device.screenshot()
-                continue
+            # A completed move leaves a fresh map frame. A recheck may not have moved at all.
+            for _ in self.loop(skip_first=result != 'recheck'):
+                # Rewards from the last cleared zone can appear over the new map.
+                if self.appear(AUTO_SEARCH_REWARD, offset=(50, 50)):
+                    self.os_auto_search_quit()
 
-            self.handle_tb_message()
-            self.update_os()
-            self.predict()
-            self.predict_radar()
-
-            fleets = self.view.select(is_current_fleet=True)
-            if fleets.count == 0:
+                self.update_os()
+                self.predict()
+                self.predict_radar()
+                if self.view.select(is_current_fleet=True).count:
+                    break
                 logger.warning('Current fleet not found on local view, reset camera view to current fleet.')
-                if self.fleet_reset_view():
-                    self.wait_until_camera_stable()
-                    continue
+                if not self.fleet_reset_view():
+                    break
+                self.wait_until_camera_stable()
 
             questions = self.radar.select(is_question=True)
             if not questions:
@@ -678,8 +667,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 Return None when the boss is visible or a standby fleet has no question mark.
         """
         second_move = False
-        while 1:
-            self.handle_tb_message()
+        for _ in self.loop():
             self.predict_radar()
             if self.radar.select(is_enemy=True):
                 return
@@ -688,7 +676,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             if not questions:
                 if relative_position != (0, 0):
                     return
-                self.device.screenshot()
                 continue
 
             if second_move and questions.count > 1:
@@ -698,6 +685,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 destination = np.add(questions[0].location, offset)
             waypoint = radar_waypoint(np.add(destination, relative_position), has_fleet_step)
             result = self._goto_waypoint(waypoint, drop=drop)
+            if result == 'recheck':
+                continue
             # Standby fleets only use a single question mark to get in range.
             if relative_position != (0, 0) or result == 'combat':
                 return result
@@ -717,8 +706,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             str or None: 'arrived', 'combat' or 'unreachable'. None if no enemy is on radar.
         """
         logger.hr('BOSS goto')
-        while 1:
-            self.handle_tb_message()
+        for _ in self.loop():
             self.predict_radar()
             boss = self.radar.select(is_enemy=True).first_or_none()
             if boss is None:
@@ -763,10 +751,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             out: is_in_map(), fleet not in boss.
         """
         logger.hr('BOSS leave')
-        # Update local view
-        self.update_os()
-        self.predict()
-
         click_timer = Timer(3)
         pause_interval = Timer(0.5, count=1)
         for _ in self.loop():
@@ -806,6 +790,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
             # Click leave button
             if self.is_in_map() and click_timer.reached():
+                self.update_os()
+                self.predict()
                 button = self.get_boss_leave_button()
                 if button is not None:
                     self.device.click(button)
@@ -919,8 +905,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             x, y = grid.location
             return (abs(x) <= abs(y)) and (y < 0)
 
-        while 1:
-            self.device.screenshot()
+        for _ in self.loop():
             self.question_goto(has_fleet_step=True)
 
             if self.radar.select(is_enemy=True).filter(is_at_front):
@@ -996,7 +981,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
         if self.walk_badge_appear():
             return False
-        if self.handle_tb_message():
+        if self.tb_message_appear():
             return False
         self.predict_radar()
         nearest = self.radar.nearest_object()

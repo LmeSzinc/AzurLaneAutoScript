@@ -1,4 +1,5 @@
 from module.base.timer import Timer
+from module.base.utils import area_cross_area, area_offset
 from module.combat.assets import *
 from module.exception import CampaignEnd
 from module.handler.assets import POPUP_CANCEL, POPUP_CONFIRM
@@ -31,10 +32,22 @@ class MapEventHandler(EnemySearchingHandler):
         """Check the portrait without advancing the current frame."""
         return self.appear(TB_MESSAGE, offset=(15, 15))
 
-    def handle_tb_message(self):
-        """Wait for TB's side message to clear before a manual map scan."""
+    def handle_tb_message(self, button=None):
+        """Wait for TB's side message to clear.
+
+        Args:
+            button (Button, OSGrid): If provided, only wait when the message covers the tap area.
+
+        Returns:
+            bool: True if the screen advanced, False if no wait was needed.
+        """
         if not self.tb_message_appear():
             return False
+        if button is not None:
+            # Include the text panel to the right of the matched portrait.
+            panel = area_offset((-8, -4, 298, 93), TB_MESSAGE.button[:2])
+            if not area_cross_area(button.button, panel):
+                return False
         # The portrait can remain visible behind story options.
         if not self.match_template_color(IN_MAP, offset=(200, 5)):
             return False

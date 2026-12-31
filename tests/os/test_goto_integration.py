@@ -23,8 +23,9 @@ def main():
     obj.view = Mock()
     obj.fleet_selector = Mock()
     obj._solved_map_event = set()
-    for name in ('os_goto', 'os_auto_search_run', 'handle_info_bar', 'handle_tb_message',
-                 'update_os', 'predict', 'predict_radar', 'appear', 'appear_then_click'):
+    obj.update_os = Mock(return_value=None)
+    for name in ('os_goto', 'os_auto_search_run', 'handle_info_bar',
+                 'predict', 'predict_radar', 'appear', 'appear_then_click'):
         setattr(obj, name, Mock(return_value=False))
     obj.convert_radar_to_local = Mock(side_effect=lambda location: location)
     return obj
@@ -300,6 +301,17 @@ class TestMapEvents:
             call(first, wait_for='stop', drop=None), call(shop, wait_for='akashi', drop=None),
         ]
         assert main._solved_map_event == {'is_akashi'}
+
+    def test_missing_question_grid_rescans_radar_before_click(self, main):
+        shop = show_event(main, 'is_akashi')
+        main.radar.predict_question.side_effect = [(0, -2), (0, -1)]
+        main.convert_radar_to_local.side_effect = [KeyError((5, -1)), shop]
+        main.os_goto.return_value = 'akashi'
+
+        assert main.clear_question()
+        main.device.screenshot.assert_called_once_with()
+        assert main.convert_radar_to_local.call_args_list == [call((0, -2)), call((0, -1))]
+        main.os_goto.assert_called_once_with(shop, wait_for='akashi', drop=None)
 
     def test_blocked_question_does_not_repeat_click(self, main):
         show_event(main, 'is_logging_tower')

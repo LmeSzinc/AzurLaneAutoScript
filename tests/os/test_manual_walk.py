@@ -40,8 +40,10 @@ def _manual(clock, frames, interval=1., cls=fleet.OSFleet):
     main.device = Mock(image='map')
     main.device.screenshot.side_effect = lambda: setattr(main.device, 'image', 'map')
     main.fleet_show_index = 1
+    main.view = MagicMock(backend=SimpleNamespace(lower_edge=None, upper_edge=None))
+    main.update_os = Mock(return_value=None)
     for name in ('handle_retirement', 'handle_os_game_tips', 'appear_then_click', 'interval_clear',
-                 'update_os', 'combat', 'os_shop_buy', 'ui_back'):
+                 'combat', 'os_shop_buy', 'ui_back'):
         setattr(main, name, Mock(return_value=False))
 
     def loop(skip_first=True):
@@ -78,7 +80,6 @@ def _daemon(manual, frames, contacts=((0, -1),), emp=False):
     main = manual(frames, cls=AzurLaneDaemon)
     main.config = MagicMock()
     main._nearest_object_click_timer = fleet.Timer(2)
-    main.view = Mock()
     main.convert_radar_to_local = Mock(side_effect=lambda location: location)
     scans = iter(contacts)
 
@@ -230,12 +231,26 @@ class TestOSGotoTapArea:
         assert main.os_goto(grid) == 'recheck'
         assert main.device.click.call_args.args[0] is grid
 
+    @pytest.mark.parametrize('box,mechanism,expected', [
+        ((300, 180, 360, 215), False, 'map'),
+        ((800, 250, 860, 295), False, 'tb'),
+        ((800, 250, 860, 295), True, 'map'),
+    ])
+    def test_wait_for_tb_only_on_covered_tap_or_mechanism(self, manual, box, mechanism, expected):
+        main = manual(['tb', 'map', 'map', 'moving'] + STABLE_MAP)
+        main.device.image = 'reward_tip'
+        main.device.screenshot.side_effect = lambda: setattr(main.device, 'image', 'tb')
+        clicked_on = []
+        main.device.click.side_effect = lambda grid: clicked_on.append(main.device.image)
+        assert main.os_goto(self.grid(box), early_stop=main.tb_message_appear if mechanism else None) == 'stopped'
+        assert clicked_on == [expected]
+
     @pytest.mark.parametrize('box', [(1100, 165, 1160, 200), (985, 162, 1060, 198), (-1, 240, 40, 292)])
-    def test_no_safe_area_refreshes_without_click(self, manual, box):
+    def test_no_safe_area_requests_rescan_without_click(self, manual, box):
         main = manual([])
         assert main.os_goto(self.grid(box), 'story') == 'recheck'
         main.device.click.assert_not_called()
-        main.device.screenshot.assert_called_once_with()
+        main.device.screenshot.assert_not_called()
 
 
 class TestOSGotoInfoBar:
@@ -276,13 +291,53 @@ class TestOSGotoTBMessage:
         main = manual(['map', 'tb', 'map', 'clear'], interval=0.35)
         main.is_in_map = lambda: True
         main.device.image = 'tb'
+        main.view = SimpleNamespace(backend=SimpleNamespace(lower_edge=451, upper_edge=None))
         scan = Mock(return_value=True)
         monkeypatch.setattr(Camera, '_update_view', scan)
         assert not main._update_view()
-        scan.assert_not_called()
+        scan.assert_called_once()
         assert main.device.image == 'clear'
         assert main._update_view()
-        scan.assert_called_once()
+        assert scan.call_count == 2
+
+    def test_message_away_from_map_edge_does_not_delay_scan(self, manual, monkeypatch):
+        main = manual(['clear'])
+        main.device.image = 'tb'
+        main.view = SimpleNamespace(backend=SimpleNamespace(lower_edge=50, upper_edge=None))
+        monkeypatch.setattr(Camera, '_update_view', lambda self: True)
+        assert main._update_view()
+        assert main.device.image == 'tb'
+
+    def test_update_os_leaves_tb_frame_for_caller(self, manual):
+        main = manual(['map', 'map'])
+        del main.update_os
+        main.device.image = 'tb'
+        main.view.backend.lower_edge = 451
+
+        assert main.update_os() is None
+        main.view.load.assert_called_once_with('tb')
+        assert main.device.image == 'tb'
+
+    @pytest.mark.parametrize('target,expected,waypoint', [
+        ((1, 0), 'tb', (1, 0)),
+        ((0, -2), 'map', (0, 1)),
+    ])
+    def test_manual_waypoint_rescans_only_if_tb_hides_target(self, manual, target, expected, waypoint):
+        main = manual(['map'])
+        main.device.image = 'tb'
+        del main.update_os
+        main.view.backend.lower_edge = 451
+        main.predict = Mock()
+        main.radar = Mock()
+        main.radar.port_predict.side_effect = lambda image: target if image == 'tb' else (0, 1)
+        # The false edge clips the row two tiles above the fleet.
+        main.convert_radar_to_local = {(1, 0): (1, 0), (0, 1): (0, 1)}.__getitem__
+        main.os_goto = Mock(return_value='unreachable')
+
+        with pytest.raises(fleet.MapWalkError):
+            main.port_goto(allow_port_arrive=False)
+        assert main.device.image == expected
+        main.os_goto.assert_called_once_with(waypoint, early_stop=None)
 
     def test_portrait_behind_story_does_not_block_dialogue(self, manual):
         main = manual(['story_skip'])
@@ -291,15 +346,6 @@ class TestOSGotoTBMessage:
         assert main.handle_tb_message()
         assert main.device.image == 'story_skip'
         assert not main.handle_tb_message()
-
-    def test_existing_messages_clear_before_the_single_tap(self, manual):
-        main = manual(['tb', 'map', 'map', 'moving'] + STABLE_MAP)
-        main.device.image = 'reward_tip'
-        main.device.screenshot.side_effect = lambda: setattr(main.device, 'image', 'tb')
-        clicked_on = []
-        main.device.click.side_effect = lambda grid: clicked_on.append(main.device.image)
-        assert main.os_goto('target') == 'stopped'
-        assert clicked_on == ['map']
 
     @pytest.mark.parametrize('wait_for,event', [('get_items', 'map_get_items'), ('akashi', 'shop')])
     def test_tb_does_not_complete_items_or_shop(self, manual, wait_for, event):
@@ -405,7 +451,11 @@ class TestOSGotoDockFull:
         main.handle_retirement.side_effect = lambda: main.device.image == 'dock'
         engaged = Mock(predict_caught_by_siren=lambda: True)
         sea = Mock(predict_caught_by_siren=lambda: False)
-        main.update_os.side_effect = lambda: setattr(main, 'view', [sea, engaged])
+
+        def update_os():
+            main.view.__iter__.return_value = [sea, engaged]
+
+        main.update_os.side_effect = update_os
         drop = Mock()
         assert main.os_goto('F3', 'combat', drop) == 'combat'
         assert main.device.click.call_args_list == [call('F3'), call(engaged)]
@@ -417,7 +467,7 @@ class TestOSGotoDockFull:
         # The dimmed map can still match by luminance behind the dock prompt.
         main.is_in_map = lambda: main.device.image in ('dock_full', 'map')
         main.match_template_color = lambda *a, **kw: main.device.image == 'map'
-        main.view = [Mock(predict_caught_by_siren=lambda: True) for _ in range(count)]
+        main.view.__iter__.return_value = [Mock(predict_caught_by_siren=lambda: True) for _ in range(count)]
         assert main.os_goto('target', 'combat') == 'recheck'
         main.device.click.assert_called_once_with('target')
 
@@ -481,10 +531,30 @@ class TestOSGotoAkashi:
 
 
 class TestOSGotoStoryAndRewards:
+    def test_question_scan_waits_for_reward_to_close(self, manual, monkeypatch):
+        main = manual(['reward', 'fade'] + STABLE_MAP)
+        main.device.image = 'reward'
+        main.interval_timer = {}
+        del main.appear
+        monkeypatch.setattr(fleet.Button, 'match',
+                            lambda button, image, **kw: button is fleet.AUTO_SEARCH_REWARD and image == 'reward')
+        main.ensure_no_info_bar = Mock(return_value=True)
+        main.predict = Mock()
+        main.radar = Radar(MagicMock())
+        scans = []
+        main.predict_radar = lambda: scans.append(main.device.image)
+
+        main.question_goto()
+
+        main.device.click.assert_called_once_with(fleet.AUTO_SEARCH_REWARD)
+        assert scans == ['map']
+
     @pytest.fixture
     def story_walk(self, manual, monkeypatch):
         # Numbers are the option counts seen on successive dialogue frames.
         def match(button, image, **kwargs):
+            if button is fleet.PORT_SUPPLY_CHECK:
+                return image == 'shop'
             return button is STORY_SKIP_3 and isinstance(image, int)
 
         monkeypatch.setattr(fleet.Button, 'match', match)
@@ -508,6 +578,12 @@ class TestOSGotoStoryAndRewards:
         main = story_walk(['map'] + ['moving'] * 10 + [0, 0, 1, 5, 5, 5] + ['map'] * 10)
         assert main.os_goto('D7', wait_for='story') == 'story'
         assert main.device.click.call_args_list == [call('D7'), call(4)]
+
+    def test_akashi_dialogue_selects_enter_shop_before_buying(self, story_walk):
+        main = story_walk([0, 2, 2, 2, 'shop'] + ['map'] * 10)
+        assert main.os_goto('D7', wait_for='akashi') == 'akashi'
+        assert main.device.click.call_args_list == [call('D7'), call(1)]
+        main.os_shop_buy.assert_called_once_with(select_func=main.os_shop_get_item_to_buy_in_akashi)
 
     def test_auto_resolved_choices_do_not_click_or_carry_over(self, story_walk):
         main = story_walk(['map', 1, 2, 1] + ['map'] * 8 + [1, 3, 3, 'map'])
@@ -604,7 +680,7 @@ class TestDaemonClickNearestObject:
         if reason == 'walking':
             main.device.image = 'moving'
         elif reason == 'tb':
-            main.handle_tb_message = Mock(return_value=True)
+            main.device.image = 'tb'
         elif reason == 'port':
             main.appear = lambda *a, **kw: True
         elif reason == 'offscreen':

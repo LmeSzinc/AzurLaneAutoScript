@@ -20,20 +20,17 @@ WALK_COUNTER_SEARCH_AREA = (570, 249, 598, 274)
 WALK_COUNTER_SIMILARITY = 0.95
 
 
-def _walk_badge_arc():
-    # Counter centre (584, 261). Only the upper left arc survives both
-    # two-digit numbers and overlap with the next fleet on the right.
-    y, x = np.mgrid[-14:9, -16:-6]
-    coverage = np.clip(1.7 - np.abs(np.hypot(x, y) - 11.2), 0, 1)
-    return (coverage * 255).astype(np.uint8)
-
-
-WALK_BADGE_ARC = _walk_badge_arc()
-
-
 class OSCamera(OSMapOperation, Camera):
     radar: Radar
     fleet_current: tuple
+
+    @cached_property
+    def _walk_badge_arc(self):
+        # Counter centre (584, 261). Only the upper left arc survives both
+        # two-digit numbers and overlap with the next fleet on the right.
+        y, x = np.mgrid[-14:9, -16:-6]
+        coverage = np.clip(1.7 - np.abs(np.hypot(x, y) - 11.2), 0, 1)
+        return (coverage * 255).astype(np.uint8)
 
     @staticmethod
     def _os_walk_button(grid):
@@ -64,10 +61,17 @@ class OSCamera(OSMapOperation, Camera):
         return super()._map_swipe(vector, box=box)
 
     def _update_view(self):
-        # The bottom of TB's message can be mistaken for a map edge.
-        if self.handle_tb_message():
+        if not super()._update_view():
             return False
-        return super()._update_view()
+
+        # Only global camera positioning uses map edges as absolute coordinates.
+        # With the fixed OpSi homography below, the bottom of TB's message
+        # at screen y=244 maps to y=451. Allow five screen pixels of tolerance.
+        backend = self.view.backend
+        for edge in (backend.lower_edge, backend.upper_edge):
+            if edge is not None and abs(edge - 451) <= 10:
+                return not self.handle_tb_message()
+        return True
 
     def _view_init(self):
         if not hasattr(self, 'view'):
@@ -105,14 +109,15 @@ class OSCamera(OSMapOperation, Camera):
         """Detect the turn badge without reading its value in the fleet-following view."""
         image = self.image_crop((564, 243, 582, 274), copy=False)
         gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-        scores = cv2.matchTemplate(gray, WALK_BADGE_ARC, cv2.TM_CCOEFF_NORMED)
+        arc = self._walk_badge_arc
+        scores = cv2.matchTemplate(gray, arc, cv2.TM_CCOEFF_NORMED)
         _, score, _, (x, y) = cv2.minMaxLoc(scores)
         if score < 0.65:
             return False
         # Normalized correlation alone also matches faint patterns on the sea.
-        h, w = WALK_BADGE_ARC.shape
+        h, w = arc.shape
         patch = gray[y:y + h, x:x + w]
-        return bool(patch[WALK_BADGE_ARC > 216].mean() > 170)
+        return bool(patch[arc > 216].mean() > 170)
 
     def get_walk_counter(self):
         """
@@ -174,10 +179,7 @@ class OSCamera(OSMapOperation, Camera):
             return button
 
     def update_os(self):
-        """
-        Similar to `Camera.update()`, but for OPSI.
-        """
-        # self.device.screenshot()
+        """Detect the local OpSi map once on the current frame."""
         self._view_init()
 
         try:
@@ -189,14 +191,17 @@ class OSCamera(OSMapOperation, Camera):
             def empty(*args, **kwargs):
                 pass
 
+            # Build a centered view on the same image without running detection again.
             backup, self.view.backend.load = self.view.backend.load, empty
             self.view.backend.homo_loca = (53, 60)
             self.view.backend.left_edge = False
             self.view.backend.right_edge = False
             self.view.backend.lower_edge = False
             self.view.backend.upper_edge = False
-            self.view.load(self.device.image)
-            self.view.backend.load = backup
+            try:
+                self.view.load(self.device.image)
+            finally:
+                self.view.backend.load = backup
 
     def convert_radar_to_local(self, location):
         """

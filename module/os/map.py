@@ -664,32 +664,31 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         return finished_combat
 
     def clear_question(self, drop=None):
-        """
-        Clear nearly (and 3 grids from above) question marks on radar.
-        Try 3 times at max to avoid loop tries on 2 adjacent fleet mechanism.
+        """Try up to three moves to avoid alternating between adjacent fleet mechanisms.
 
         Args:
-            drop:
+            drop (DropImage): Optional drop recorder.
 
         Returns:
-            bool: If cleared
+            bool: True after a shop visit, tower or scan, False if nothing was cleared.
         """
         logger.hr('Clear question', level=2)
+        result = None
         for _ in range(3):
-            self.handle_tb_message()
-            grid = self.radar.predict_question(self.device.image, in_port=self.zone.is_port)
-            if grid is None:
-                logger.info('No question mark above current fleet on this radar')
-                return False
+            for image in self.loop(skip_first=result != 'recheck'):
+                if self.handle_info_bar():
+                    continue
+                location = self.radar.predict_question(image, in_port=self.zone.is_port)
+                if location is None:
+                    logger.info('No question mark above current fleet on this radar')
+                    return False
+                self.update_os()
+                self.predict()
+                grid = self._waypoint_grid(location)
+                if grid is not None:
+                    break
 
-            logger.info(f'Found question mark on {grid}')
-            self.handle_info_bar()
-
-            self.update_os()
-            self.view.predict()
-            self.view.show()
-
-            grid = self.convert_radar_to_local(grid)
+            logger.info(f'Found question mark on {location}')
             if grid.is_akashi:
                 wait_for = 'akashi'
             elif grid.is_logging_tower or grid.is_scanning_device:
@@ -710,12 +709,9 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
                 self._solved_map_event.add('is_scanning_device')
                 self.os_auto_search_run(drop=drop)
                 return True
-            else:
-                logger.warning(f'Arrive question with unexpected result: {result}, expected: {grid.str}')
-                continue
+            logger.warning(f'Question mark on {grid} remains unresolved after {result}')
 
-        logger.warning('Failed to goto question mark after 5 trail, '
-                       'this might be 2 adjacent fleet mechanism, stopped')
+        logger.warning('Stopped after three attempts, possibly adjacent fleet mechanisms')
         return False
 
     def run_auto_search(self, question=True, rescan=None, after_auto_search=True):
@@ -834,6 +830,8 @@ class OSMap(OSFleet, Map, GlobeCamera, StrategicSearchHandler):
         if 'is_akashi' not in self._solved_map_event and grids and grids[0].is_akashi:
             grid = grids[0]
             logger.info(f'Found Akashi on {grid}')
+            # story_skip advances the dialogue and picks "Enter shop" (-2 of two options).
+            # Skipping the entire scene would bypass the choice.
             with self.config.temporary(STORY_ALLOW_SKIP=False):
                 result = self.os_goto(grid, wait_for='akashi', drop=drop)
             if result != 'akashi':
