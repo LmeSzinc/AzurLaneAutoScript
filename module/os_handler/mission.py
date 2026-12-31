@@ -11,13 +11,21 @@ from module.os.globe_operation import GlobeOperation
 from module.os.globe_zone import Zone, ZoneManager
 from module.os_handler.assets import *
 
+# Search offsets of the 4 visible slots in mission list, from top to bottom
+MISSION_LIST_SLOT_OFFSETS = [
+    (-20, -50, 20, 50),
+    (-20, 63, 20, 163),
+    (-20, 176, 20, 276),
+    (-20, 289, 20, 389)
+]
+
 
 class MissionAtCurrentZone(Exception):
     pass
 
 
 class MissionHandler(GlobeOperation, ZoneManager):
-    _os_mission_submitted = False
+    _os_exchange_mission_claimed = False
 
     def get_mission_zone(self):
         """
@@ -54,21 +62,11 @@ class MissionHandler(GlobeOperation, ZoneManager):
         for _ in self.loop():
             # End
             if self.is_in_os_mission() \
-                    and not self.appear(MISSION_FINISH, offset=(20, 20)) \
-                    and not self.match_template_color(MISSION_CHECKOUT, offset=(20, 20)):
-                # No mission found, wait to confirm. Missions might not be loaded so fast.
+                    and not self.appear(MISSION_FINISH, offset=(-20, -20, 20, 400)):
+                # Either no exchange mission or not enough currency to finish it.
+                # Wait to confirm, missions might not be loaded so fast.
                 if confirm_timer.reached():
-                    logger.info('No OS mission found.')
-                    break
-            elif self.is_in_os_mission():
-                if self.match_template_color(MISSION_CHECKOUT, offset=(20, 20)):
-                    # Found one mission.
-                    logger.info('Found at least one OS missions.')
-                    break
-                # When hoarding a lots missions that consumes purple coins, check MISSION_MONTHLY_BOSS also
-                if self.appear(MISSION_MONTHLY_BOSS, offset=(-20, -20, 20, 400)):
-                    # If monthly BOSS hasn't been killed, there is always a task.
-                    logger.info('Found BOSS mission.')
+                    logger.info('No OS exchange mission to claim.')
                     break
             else:
                 confirm_timer.reset()
@@ -79,11 +77,15 @@ class MissionHandler(GlobeOperation, ZoneManager):
                 if self.appear_then_click(MISSION_ENTER, offset=(200, 5), interval=5):
                     confirm_timer.reset()
                     continue
-            if self.appear_then_click(MISSION_FINISH, offset=(20, 20), interval=2):
+            # Offset covers all 4 visible slots
+            if self.appear_then_click(MISSION_FINISH, offset=(-20, -20, 20, 400), interval=2):
                 confirm_timer.reset()
                 continue
+            # This also matches the network reconnection popup,
+            # either way os_daily should run another round
             if self.handle_popup_confirm('MISSION_FINISH'):
                 confirm_timer.reset()
+                self._os_exchange_mission_claimed = True
                 continue
             if self.handle_map_get_items():
                 confirm_timer.reset()
@@ -121,16 +123,21 @@ class MissionHandler(GlobeOperation, ZoneManager):
         """
         self.os_mission_enter()
 
-        checkout_offset = (20, 20)
-        if self.appear(MISSION_MONTHLY_BOSS, offset=(20, 20)):
-            # If monthly BOSS hasn't been killed, there is always a task.
-            logger.info('Monthly BOSS mission found, checking missions bellow it')
-            checkout_offset = (-20, 100, 20, 150)
+        checkout_offset = None
 
-        if not self.match_template_color(MISSION_CHECKOUT, offset=checkout_offset):
+        for offset in MISSION_LIST_SLOT_OFFSETS:
+            # Monthly BOSS also has MISSION_CHECKOUT, skip it
+            if self.appear(MISSION_MONTHLY_BOSS, offset=offset):
+                logger.info('Monthly BOSS mission found, skip')
+                continue
             # If not having enough items to claim a mission,
             # there will still be MISSION_CHECKOUT, but button is transparent.
             # So here needs to use both template matching and color detection.
+            if self.match_template_color(MISSION_CHECKOUT, offset=offset):
+                checkout_offset = offset
+                break
+
+        if not checkout_offset:
             logger.info('No more OS missions')
             self.os_mission_quit()
             return False

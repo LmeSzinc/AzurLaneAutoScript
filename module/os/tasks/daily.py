@@ -68,6 +68,7 @@ class OpsiDaily(OSMap):
             self.tuning_sample_use()
 
         while True:
+            self._os_exchange_mission_claimed = False
             # If unable to receive more dailies, finish them and try again.
             success = self.os_mission_overview_accept()
             # Re-init zone name
@@ -75,11 +76,18 @@ class OpsiDaily(OSMap):
             # need to confirm that the animation has ended,
             # or it will click on MAP_GOTO_GLOBE
             self.zone_init()
-            self.os_finish_daily_mission()
+            finished_mission_count = self.os_finish_daily_mission()
+            logger.attr('Exchange_mission_claimed', self._os_exchange_mission_claimed)
+            logger.attr('Finished_mission_count', finished_mission_count)
             if self.is_in_opsi_explore():
                 self.os_port_mission()
                 break
             if success:
+                break
+            # Only finished or claimed missions count as progress,
+            # accepting missions from overview does not
+            if finished_mission_count == 0 and not self._os_exchange_mission_claimed:
+                logger.info('No progress in OS missions, stop')
                 break
 
         self.config.task_delay(server_update=True)
