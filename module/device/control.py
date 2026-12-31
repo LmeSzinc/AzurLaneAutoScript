@@ -2,6 +2,7 @@ from module.base.button import Button
 from module.base.decorator import cached_property
 from module.base.timer import Timer
 from module.base.utils import *
+from module.device.method import framebus
 from module.device.method.hermit import Hermit
 from module.device.method.maatouch import MaaTouch
 from module.device.method.minitouch import Minitouch
@@ -24,7 +25,12 @@ class Control(Hermit, Minitouch, Scrcpy, MaaTouch, NemuIpc):
             'Hermit': self.click_hermit,
             'MaaTouch': self.click_maatouch,
             'nemu_ipc': self.click_nemu_ipc,
+            'FrameBus': self.click_framebus,
         }
+
+    def click_framebus(self, x, y):
+        if not framebus.gesture(self, (x, y)):
+            self.click_adb(x, y)
 
     def click(self, button, control_check=True):
         """Method to click a button.
@@ -82,6 +88,9 @@ class Control(Hermit, Minitouch, Scrcpy, MaaTouch, NemuIpc):
             self.long_click_maatouch(x, y, duration)
         elif method == 'nemu_ipc':
             self.long_click_nemu_ipc(x, y, duration)
+        elif method == 'FrameBus':
+            if not framebus.gesture(self, (x, y), duration=duration):
+                self.swipe_adb((x, y), (x, y), duration)
         else:
             self.swipe_adb((x, y), (x, y), duration)
 
@@ -92,7 +101,7 @@ class Control(Hermit, Minitouch, Scrcpy, MaaTouch, NemuIpc):
         method = self.config.Emulator_ControlMethod
         if method == 'uiautomator2':
             logger.info('Swipe %s -> %s, %s' % (point2str(*p1), point2str(*p2), duration))
-        elif method in ['minitouch', 'MaaTouch', 'scrcpy', 'nemu_ipc']:
+        elif method in ['minitouch', 'MaaTouch', 'scrcpy', 'nemu_ipc', 'FrameBus']:
             logger.info('Swipe %s -> %s' % (point2str(*p1), point2str(*p2)))
         else:
             # ADB needs to be slow, or swipe doesn't work
@@ -116,6 +125,9 @@ class Control(Hermit, Minitouch, Scrcpy, MaaTouch, NemuIpc):
             self.swipe_maatouch(p1, p2)
         elif method == 'nemu_ipc':
             self.swipe_nemu_ipc(p1, p2)
+        elif method == 'FrameBus':
+            if not framebus.gesture(self, p1, p2, duration):
+                self.swipe_adb(p1, p2, duration=duration * 2.5)
         else:
             self.swipe_adb(p1, p2, duration=duration)
 
@@ -167,6 +179,9 @@ class Control(Hermit, Minitouch, Scrcpy, MaaTouch, NemuIpc):
             self.drag_maatouch(p1, p2, point_random=point_random, hold_duration=hold_duration)
         elif method == 'nemu_ipc':
             self.drag_nemu_ipc(p1, p2, point_random=point_random, hold_duration=hold_duration)
+        elif method == 'FrameBus' and framebus.gesture(
+                self, p1, p2, ensure_time(swipe_duration), hold=ensure_time(hold_duration)):
+            return
         else:
             logger.warning(f'Control method {method} does not support drag well, '
                            f'falling back to ADB swipe may cause unexpected behaviour')

@@ -43,6 +43,7 @@ Emulator:
       DroidCast_raw,
       nemu_ipc,
       ldopengl,
+      FrameBus,
     ]
   ControlMethod:
     value: MaaTouch
@@ -52,6 +53,7 @@ Emulator:
       minitouch,
       Hermit,
       MaaTouch,
+      FrameBus,
     ]
   ScreenshotDedithering: false
   AdbRestart: false

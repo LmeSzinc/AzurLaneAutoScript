@@ -15,6 +15,7 @@ from module.config.utils import get_server_next_update
 from module.device.app_control import AppControl
 from module.device.control import Control
 from module.device.input import Input
+from module.device.method import framebus
 from module.device.screenshot import Screenshot
 from module.exception import (EmulatorNotRunningError, GameNotRunningError, GameStuckError, GameTooManyClickError,
                               RequestHumanTakeover)
@@ -215,6 +216,7 @@ class Device(Screenshot, Control, AppControl, Input):
         return super().dump_hierarchy()
 
     def release_during_wait(self):
+        framebus.release(self)
         # Scrcpy server is still sending video stream,
         # stop it during wait
         if self.config.Emulator_ScreenshotMethod == 'scrcpy':

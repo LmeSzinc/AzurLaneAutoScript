@@ -474,7 +474,8 @@
       "DroidCast": "DroidCast",
       "DroidCast_raw": "DroidCast_raw",
       "nemu_ipc": "nemu_ipc",
-      "ldopengl": "ldopengl"
+      "ldopengl": "ldopengl",
+      "FrameBus": "FrameBus"
     },
     "ControlMethod": {
       "name": "Control Method",
@@ -483,7 +484,8 @@
       "uiautomator2": "uiautomator2",
       "minitouch": "minitouch",
       "Hermit": "Hermit",
-      "MaaTouch": "MaaTouch"
+      "MaaTouch": "MaaTouch",
+      "FrameBus": "FrameBus"
     },
     "ScreenshotDedithering": {
       "name": "Image Color De-dithering",
