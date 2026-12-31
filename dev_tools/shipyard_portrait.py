@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 from module.base.utils import area_offset, color_mask, crop, rgb2luma, save_image
-from module.shipyard.portrait import PORTRAIT_AREA, PORTRAIT_LIFT, SHIPYARD_PORTRAITS
+from module.shipyard.portrait import PORTRAIT_AREA, PORTRAIT_LIFT, SHIPYARD_SERIES, find_shipyard_portrait
 from module.shipyard.ui_globals import SHIPYARD_FACE_GRID
 
 UNSELECTED_AREA = area_offset(PORTRAIT_AREA, (0, PORTRAIT_LIFT))
@@ -77,15 +77,13 @@ def collect(image, series, selected=None):
     slots, selected = detect_slots(image, selected)
     faces = {slot: SHIPYARD_FACE_GRID.buttons[slot - 1] for slot in slots}
     names = {}
-    for portrait in SHIPYARD_PORTRAITS.values():
-        if portrait.series != series:
-            continue
-        button, raised = portrait.locate(image)
+    for rarity, ship_name in SHIPYARD_SERIES.get(series, ()):
+        button, raised = find_shipyard_portrait(image, ship_name)
         if button is None:
             continue
         if button not in faces.values() or raised != (button == faces[selected]) or button in names:
             raise ValueError(f'Conflicting portrait at {button}. Check the selection and capture a stable frame.')
-        names[button] = Path(portrait.file).stem
+        names[button] = f'{rarity}{series}_{ship_name}'
 
     portraits = {}
     for slot, button in faces.items():

@@ -2,7 +2,7 @@ from datetime import datetime
 
 from module.config.utils import get_server_last_update
 from module.logger import logger
-from module.shipyard.portrait import SHIPYARD_PORTRAITS
+from module.shipyard.portrait import SHIPYARD_SHIPS
 from module.shipyard.ui import ShipyardUI
 from module.ui.page import page_shipyard
 
@@ -10,62 +10,62 @@ from module.ui.page import page_shipyard
 class RewardShipyard(ShipyardUI):
     _shipyard_bp_rarity = 'PR'
 
-    def _shipyard_buy(self, portrait, count):
-        """
-        Buy up to the configured number of BPs
-        Supports buying in both DEV and FATE
+    def _shipyard_buy(self, count):
+        """Buy blueprints in the current enhancement stage.
 
         Args:
-            portrait (ShipyardPortrait): Target ship
-            count (int): Total to buy
+            count (int): Remaining purchase allowance.
+
+        Returns:
+            int: Unspent allowance after the confirmed purchase.
         """
         logger.hr('shipyard_buy')
-        while count > 0:
-            if not self._shipyard_buy_enter(portrait):
-                break
+        selected = self._shipyard_prepare(count)
+        if not selected:
+            return count
+        self._shipyard_buy_confirm(selected, 'BP_BUY')
+        if self._shipyard_bp_rarity == 'DR':
+            self.config.ShipyardDr_LastRun = datetime.now().replace(microsecond=0)
+        else:
+            self.config.Shipyard_LastRun = datetime.now().replace(microsecond=0)
+        return count - selected
 
-            # The client caps the selection by balance, today's discounts and enhancement progress.
-            selected = self._shipyard_prepare(portrait, count)
-            if not selected:
-                break
-            if not self._shipyard_buy_confirm(portrait, 'BP_BUY'):
-                break
+    def _shipyard_use(self):
+        """Spend owned blueprints before buying.
 
-            count -= selected
-            if self._shipyard_bp_rarity == 'DR':
-                self.config.ShipyardDr_LastRun = datetime.now().replace(microsecond=0)
-            else:
-                self.config.Shipyard_LastRun = datetime.now().replace(microsecond=0)
-
-    def _shipyard_use(self, portrait):
-        """Spend existing BPs first. Only proceed to buying after they run out."""
+        Returns:
+            bool: True if this stage can now use coins, False if capped or blueprints remain.
+        """
         logger.hr('shipyard_use')
-        while True:
-            button = self._shipyard_buy_enter(portrait)
-            if not button:
-                return False
-
-            count = self._shipyard_get_bp_count(button)
-            if count <= 0:
-                return count == 0
-            if not self._shipyard_prepare(portrait, count):
-                return False
-            if not self._shipyard_buy_confirm(portrait, 'BP_USE'):
-                return False
+        owned = self._shipyard_get_bp_count()
+        if not owned:
+            return True
+        stage = self._shipyard_get_append()
+        selected = self._shipyard_prepare(owned)
+        if not selected:
+            return False
+        self._shipyard_buy_confirm(selected, 'BP_USE')
+        # The last owned BP can finish DEV and open FATE.
+        return self._shipyard_buy_enter(stage) and self._shipyard_get_bp_count() == 0
 
     def shipyard_run(self, ship_name, count):
         """Select the configured ship, use its blueprints and buy up to count more."""
         if count <= 0 or ship_name == 'none':
             return False
 
-        portrait = SHIPYARD_PORTRAITS.get((self._shipyard_bp_rarity, ship_name))
-        if portrait is None:
+        rarity, _ = SHIPYARD_SHIPS.get(ship_name, (None, None))
+        if rarity != self._shipyard_bp_rarity:
             logger.warning(f'Unknown {self._shipyard_bp_rarity} shipyard target: {ship_name}')
             return False
 
         self.ui_ensure(page_shipyard)
-        if self.shipyard_set_focus(portrait) and self._shipyard_use(portrait):
-            self._shipyard_buy(portrait, count)
+        if not self.shipyard_set_focus(ship_name):
+            return True
+
+        if self._shipyard_buy_enter('DEV') and self._shipyard_use():
+            count = self._shipyard_buy(count)
+        if count and self._shipyard_buy_enter('FATE') and self._shipyard_use():
+            self._shipyard_buy(count)
 
         return True
 
