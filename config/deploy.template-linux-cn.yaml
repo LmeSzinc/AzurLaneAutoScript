@@ -146,6 +146,10 @@ Deploy:
     # [In most cases] true
     # [In few cases] false to make Alas smaller, if you have a low resolution but high DPI scaling.
     DpiScaling: true
+    # Windows desktop only: disable renderer accessibility to work around focus stutters
+    # Affects screen readers and other accessibility tools; restart the desktop app to apply
+    # [Default] false
+    DisableRendererAccessibility: false
     # --key. Password of web ui
     # Useful when expose Alas to the public network
     Password: null
