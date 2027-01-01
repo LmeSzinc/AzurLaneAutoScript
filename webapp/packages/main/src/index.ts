@@ -1,7 +1,7 @@
 import {app, Menu, Tray, BrowserWindow, ipcMain, globalShortcut} from 'electron';
 import {URL} from 'url';
 import {PyShell} from '/@/pyshell';
-import {webuiArgs, webuiPath, dpiScaling} from '/@/config';
+import {webuiArgs, webuiPath, dpiScaling, disableRendererAccessibility} from '/@/config';
 
 const path = require('path');
 
@@ -13,6 +13,11 @@ if (!isSingleInstance) {
 }
 
 app.disableHardwareAcceleration();
+
+// Opt-in workaround for Windows desktop focus stutters. This affects screen readers.
+if (process.platform === 'win32' && disableRendererAccessibility) {
+  app.commandLine.appendSwitch('disable-renderer-accessibility');
+}
 
 // Install "Vue.js devtools"
 if (import.meta.env.MODE === 'development') {
