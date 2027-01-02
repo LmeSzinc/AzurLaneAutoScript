@@ -135,3 +135,19 @@ def coalition_to_little_academy(value):
 def island_waitress_redirect(value):
     """Rename automatic restaurant staffing to business-grade priority."""
     return 'business_grade' if value in ('any', 'auto') else value
+
+
+def shipyard_redirect(value, rarity):
+    """Map the old 1-based position assuming all ships in the series are unlocked."""
+    from module.shipyard.portrait import SHIPYARD_SERIES
+
+    try:
+        series, index = map(int, value)
+    except (TypeError, ValueError):
+        return 'none'
+    # The old settings offered DR through series 5 and PR through series 6.
+    ships = SHIPYARD_SERIES.get(series, ())
+    if series > (5 if rarity == 'DR' else 6) or not 1 <= index <= len(ships):
+        return 'none'
+    ship_rarity, name = ships[index - 1]
+    return name if ship_rarity == rarity else 'none'

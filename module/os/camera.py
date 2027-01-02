@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 
 from module.base.button import Button
@@ -7,6 +8,7 @@ from module.logger import logger
 from module.map.camera import Camera
 from module.map.map_base import location2node, location_ensure
 from module.map_detection.os_grid import OSGrid
+from module.map_detection.utils_assets import ASSETS
 from module.map_detection.view import View
 from module.os.assets import TEMPLATE_WALK_COUNTER_1, TEMPLATE_WALK_COUNTER_2, TEMPLATE_WALK_COUNTER_3
 from module.os.map_operation import OSMapOperation
@@ -22,8 +24,54 @@ class OSCamera(OSMapOperation, Camera):
     radar: Radar
     fleet_current: tuple
 
+    @cached_property
+    def _walk_badge_arc(self):
+        # Counter centre (584, 261). Only the upper left arc survives both
+        # two-digit numbers and overlap with the next fleet on the right.
+        y, x = np.mgrid[-14:9, -16:-6]
+        coverage = np.clip(1.7 - np.abs(np.hypot(x, y) - 11.2), 0, 1)
+        return (coverage * 255).astype(np.uint8)
+
+    @staticmethod
+    def _os_walk_button(grid):
+        """Confine the entire randomized tap to the visible part of the grid."""
+        if not isinstance(grid, OSGrid):
+            return grid
+        x1, y1, x2, y2 = grid.button
+        mask = ASSETS.ui_mask_os_in_map
+        if not (0 <= x1 <= x2 < mask.shape[1] and 0 <= y1 <= y2 < mask.shape[0]):
+            return None
+        # random_rectangle_point includes both endpoints.
+        visible = mask[y1:y2 + 1, x1:x2 + 1]
+        if visible.all():
+            return grid
+
+        # Chessboard distance gives an inscribed square even for a curved radar edge.
+        padded = np.pad(visible, 1, mode='constant', constant_values=0)
+        distance = cv2.distanceTransform(padded, cv2.DIST_C, 3)
+        _, size, _, (x, y) = cv2.minMaxLoc(distance)
+        radius = int(size) - 1 - 6  # Leave six pixels between the tap and the boundary.
+        if radius < 2:
+            return None
+        x, y = x1 + x - 1, y1 + y - 1
+        area = (x - radius, y - radius, x + radius, y + radius)
+        return Button(area=area, color=(), button=area, name=str(grid))
+
     def _map_swipe(self, vector, box=(239, 128, 993, 628)):
         return super()._map_swipe(vector, box=box)
+
+    def _update_view(self):
+        if not super()._update_view():
+            return False
+
+        # Only global camera positioning uses map edges as absolute coordinates.
+        # With the fixed OpSi homography below, the bottom of TB's message
+        # at screen y=244 maps to y=451. Allow five screen pixels of tolerance.
+        backend = self.view.backend
+        for edge in (backend.lower_edge, backend.upper_edge):
+            if edge is not None and abs(edge - 451) <= 10:
+                return not self.handle_tb_message()
+        return True
 
     def _view_init(self):
         if not hasattr(self, 'view'):
@@ -47,6 +95,29 @@ class OSCamera(OSMapOperation, Camera):
         """
         self.radar.predict(self.device.image)
         self.radar.show()
+
+    def walk_grid_offset(self):
+        """Return the grid offset without substituting a centered view on detection failure."""
+        self._view_init()
+        try:
+            self.view.load(self.device.image)
+        except MapDetectionError:
+            return None
+        return self.view.backend.homo_loca
+
+    def walk_badge_appear(self):
+        """Detect the turn badge without reading its value in the fleet-following view."""
+        image = self.image_crop((564, 243, 582, 274), copy=False)
+        gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+        arc = self._walk_badge_arc
+        scores = cv2.matchTemplate(gray, arc, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (x, y) = cv2.minMaxLoc(scores)
+        if score < 0.65:
+            return False
+        # Normalized correlation alone also matches faint patterns on the sea.
+        h, w = arc.shape
+        patch = gray[y:y + h, x:x + w]
+        return bool(patch[arc > 216].mean() > 170)
 
     def get_walk_counter(self):
         """
@@ -108,10 +179,7 @@ class OSCamera(OSMapOperation, Camera):
             return button
 
     def update_os(self):
-        """
-        Similar to `Camera.update()`, but for OPSI.
-        """
-        # self.device.screenshot()
+        """Detect the local OpSi map once on the current frame."""
         self._view_init()
 
         try:
@@ -123,14 +191,17 @@ class OSCamera(OSMapOperation, Camera):
             def empty(*args, **kwargs):
                 pass
 
+            # Build a centered view on the same image without running detection again.
             backup, self.view.backend.load = self.view.backend.load, empty
             self.view.backend.homo_loca = (53, 60)
             self.view.backend.left_edge = False
             self.view.backend.right_edge = False
             self.view.backend.lower_edge = False
             self.view.backend.upper_edge = False
-            self.view.load(self.device.image)
-            self.view.backend.load = backup
+            try:
+                self.view.load(self.device.image)
+            finally:
+                self.view.backend.load = backup
 
     def convert_radar_to_local(self, location):
         """

@@ -964,11 +964,12 @@
       "6": "6"
     },
     "Fleet1Formation": {
-      "name": "Fleet.Fleet1Formation.name",
-      "help": "Fleet.Fleet1Formation.help",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond"
+      "name": "第一艦隊の陣形",
+      "help": "",
+      "line_ahead": "単縦陣",
+      "double_line": "複縦陣",
+      "diamond": "輪形陣",
+      "fantasque": "ちょいロマン物語"
     },
     "Fleet1Mode": {
       "name": "Fleet.Fleet1Mode.name",
@@ -999,11 +1000,12 @@
       "6": "6"
     },
     "Fleet2Formation": {
-      "name": "Fleet.Fleet2Formation.name",
-      "help": "Fleet.Fleet2Formation.help",
-      "line_ahead": "line_ahead",
-      "double_line": "double_line",
-      "diamond": "diamond"
+      "name": "第二艦隊の陣形",
+      "help": "",
+      "line_ahead": "単縦陣",
+      "double_line": "複縦陣",
+      "diamond": "輪形陣",
+      "fantasque": "ちょいロマン物語"
     },
     "Fleet2Mode": {
       "name": "Fleet.Fleet2Mode.name",
@@ -1999,70 +2001,70 @@
   },
   "ShipyardDr": {
     "_info": {
-      "name": "ShipyardDr._info.name",
-      "help": "ShipyardDr._info.help"
+      "name": "DR強化ユニットの購入設定",
+      "help": "DRとPRの購入割引は別々に計算されます。"
     },
-    "ResearchSeries": {
-      "name": "ShipyardDr.ResearchSeries.name",
-      "help": "ShipyardDr.ResearchSeries.help",
-      "2": "2",
-      "3": "3",
-      "4": "4",
-      "5": "5"
-    },
-    "ShipIndex": {
-      "name": "ShipyardDr.ShipIndex.name",
-      "help": "ShipyardDr.ShipIndex.help",
-      "0": "0",
-      "1": "1",
-      "2": "2",
-      "3": "3",
-      "4": "4",
-      "5": "5",
-      "6": "6"
+    "ShipName": {
+      "name": "対象艦船",
+      "help": "研究期を自動で切り替え、アイコンで艦船を識別します。旧設定の番号は、その期の全艦を開発したときの並び順で変換します。未開発の艦船がある場合は、対象艦船をご確認ください。",
+      "none": "購入しない",
+      "azuma": "第2期 吾妻",
+      "friedrich": "第2期 フリードリヒ・デア・グローセ",
+      "drake": "第3期 ドレイク",
+      "hakuryu": "第4期 白龍",
+      "agir": "第4期 エーギル",
+      "plymouth": "第5期 プリマス",
+      "brest": "第5期 ブレスト"
     },
     "BuyAmount": {
-      "name": "ShipyardDr.BuyAmount.name",
-      "help": "ShipyardDr.BuyAmount.help"
+      "name": "購入数",
+      "help": "毎日最初の2枚は無料です。"
     },
     "LastRun": {
-      "name": "ShipyardDr.LastRun.name",
-      "help": "ShipyardDr.LastRun.help"
+      "name": "前回の購入日時",
+      "help": "同じ日に繰り返し購入しないよう、自動で記録されます。"
     }
   },
   "Shipyard": {
     "_info": {
-      "name": "Shipyard._info.name",
-      "help": "Shipyard._info.help"
+      "name": "PR強化ユニットの購入設定",
+      "help": ""
     },
-    "ResearchSeries": {
-      "name": "Shipyard.ResearchSeries.name",
-      "help": "Shipyard.ResearchSeries.help",
-      "1": "1",
-      "2": "2",
-      "3": "3",
-      "4": "4",
-      "5": "5",
-      "6": "6"
-    },
-    "ShipIndex": {
-      "name": "Shipyard.ShipIndex.name",
-      "help": "Shipyard.ShipIndex.help",
-      "0": "0",
-      "1": "1",
-      "2": "2",
-      "3": "3",
-      "4": "4",
-      "5": "5",
-      "6": "6"
+    "ShipName": {
+      "name": "対象艦船",
+      "help": "研究期を自動で切り替え、アイコンで艦船を識別します。旧設定の番号は、その期の全艦を開発したときの並び順で変換します。未開発の艦船がある場合は、対象艦船をご確認ください。",
+      "none": "購入しない",
+      "neptune": "第1期 ネプチューン",
+      "monarch": "第1期 モナーク",
+      "ibuki": "第1期 伊吹",
+      "izumo": "第1期 出雲",
+      "roon": "第1期 ローン",
+      "saintlouis": "第1期 サン・ルイ",
+      "seattle": "第2期 シアトル",
+      "georgia": "第2期 ジョージア",
+      "kitakaze": "第2期 北風",
+      "gascogne": "第2期 ガスコーニュ",
+      "cheshire": "第3期 チェシャー",
+      "mainz": "第3期 マインツ",
+      "odin": "第3期 オーディン",
+      "champagne": "第3期 シャンパーニュ",
+      "anchorage": "第4期 アンカレッジ",
+      "august": "第4期 アウグスト・フォン・パーセヴァル",
+      "marcopolo": "第4期 マルコ・ポーロ",
+      "rupprecht": "第5期 プリンツ・ループレヒト",
+      "harbin": "第5期 ハルビン",
+      "chkalov": "第5期 チカロフ",
+      "shimanto": "第6期 四万十",
+      "schultz": "第6期 フィリックス・シュルツ",
+      "flandre": "第6期 フランドル"
     },
     "BuyAmount": {
-      "name": "Shipyard.BuyAmount.name",
-      "help": "Shipyard.BuyAmount.help"
+      "name": "購入数",
+      "help": "毎日最初の2枚は無料です。"
     },
     "LastRun": {
-      "name": "Shipyard.LastRun.name",
-      "help": "Shipyard.LastRun.help"
+      "name": "前回の購入日時",
+      "help": "同じ日に繰り返し購入しないよう、自動で記録されます。"
     }
   },
   "Gacha": {
@@ -2476,8 +2478,8 @@
       "help": "OpsiAshBeacon.OneHitMode.help"
     },
     "DossierAutoAttackMode": {
-      "name": "OpsiAshBeacon.DossierAutoAttackMode.name",
-      "help": "OpsiAshBeacon.DossierAutoAttackMode.help"
+      "name": "敵情記憶の自動戦闘",
+      "help": "「敵情記憶」で初回の戦闘を終えた後、自動戦闘を開始します。"
     },
     "RequestAssist": {
       "name": "OpsiAshBeacon.RequestAssist.name",
@@ -2903,7 +2905,7 @@
   "OpsiDaemon": {
     "_info": {
       "name": "OpsiDaemon._info.name",
-      "help": "OpsiDaemon._info.help"
+      "help": "戦闘準備、リザルト、ストーリー、ポップアップを自動で処理します。海域の切り替えは手動で行ってください。付近の敵や物資の自動選択がオフの場合は目標も手動で選択してください。"
     },
     "RepairShip": {
       "name": "OpsiDaemon.RepairShip.name",
@@ -2911,7 +2913,7 @@
     },
     "SelectEnemy": {
       "name": "OpsiDaemon.SelectEnemy.name",
-      "help": "OpsiDaemon.SelectEnemy.help"
+      "help": "付近の敵や物資を選択し、戦闘を自動で行います。明石に遭遇すると、明石ショップのフィルターに従って商品を自動購入します。取りこぼしや誤操作があった場合は手動で対応してください。"
     }
   },
   "EventStory": {

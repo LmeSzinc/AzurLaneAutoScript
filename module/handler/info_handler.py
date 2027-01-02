@@ -311,7 +311,7 @@ class InfoHandler(ModuleBase):
 
     _story_confirm = Timer(0.5, count=1)
     _story_option_timer = Timer(2)
-    _story_option_record = 0
+    _story_option_record = None  # No dialogue yet. Zero means dialogue without options.
     _story_option_confirm = Timer(0.3, count=0)
 
     def _story_option_buttons(self):
@@ -460,6 +460,10 @@ class InfoHandler(ModuleBase):
             options = self._story_option_buttons_2()
             options_count = len(options)
             logger.attr('Story_options', options_count)
+            # OpSi can resolve choices automatically while the buttons are still fading.
+            # Only count consecutive frames without options towards a safe-area tap.
+            if not self.config.STORY_ALLOW_SKIP and (options_count or self._story_option_record != 0):
+                self._story_confirm.reset()
             if not options_count:
                 self._story_option_record = 0
                 self._story_option_confirm.reset()
@@ -474,12 +478,14 @@ class InfoHandler(ModuleBase):
                     self.story_popup_timeout.reset()
                     self.interval_reset(STORY_SKIP_3)
                     self.interval_reset(STORY_LETTERS_ONLY)
-                    self._story_option_record = 0
+                    self._story_option_record = None
                     self._story_option_confirm.reset()
                     return True
             else:
                 self._story_option_record = options_count
                 self._story_option_confirm.reset()
+        else:
+            self._story_option_record = None
         if self.appear(STORY_SKIP_3, offset=(20, 20), interval=2):
             # Confirm it's story
             # When story play speed is Very Fast, Alas clicked story skip but story disappeared

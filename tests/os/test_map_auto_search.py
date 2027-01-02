@@ -1,3 +1,4 @@
+from collections import deque
 from functools import partial
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -16,11 +17,13 @@ def make_auto_search(monkeypatch, frames):
     monkeypatch.setattr(timer_module, 'time', lambda: clock.now)
     device = SimpleNamespace(
         image=None, detect_record=set(), stuck_long_wait_list=[], stuck_detection=True,
+        click_record=deque(maxlen=15),
         stuck_timer=Timer(60, count=60).start(),
         stuck_timer_long=Timer(180, count=180).start(),
         app_is_running=lambda: True,
     )
     device.stuck_record_clear = Mock(wraps=partial(Device.stuck_record_clear, device))
+    device.click_record_remove = partial(Device.click_record_remove, device)
 
     def loop():
         for frame in frames:
@@ -52,6 +55,21 @@ def make_auto_search(monkeypatch, frames):
         handle_map_event=lambda: device.image.get('event', False),
     )
     return main, clock
+
+
+class TestAutoSearchClickRecord:
+    @pytest.mark.parametrize('counter', [0, 1])
+    def test_scan_retries_expire_only_after_movement(self, monkeypatch, counter):
+        main, _ = make_auto_search(monkeypatch, [{'auto': 'off'}, {'auto': 'on', 'counter': counter}])
+        retries = [str(map_module.AUTO_SEARCH_OS_MAP_OPTION_OFF)] * 4
+        retries.append(str(map_module.AUTO_SEARCH_OS_MAP_OPTION_OFF_DISABLED))
+        history = ['STORY_OPTION_4_OF_5'] + retries + ['CLICK_SAFE_AREA']
+        main.device.click_record.extend(history)
+
+        map_module.OSMap.os_auto_search_daemon(main)
+
+        expected = ['STORY_OPTION_4_OF_5', 'CLICK_SAFE_AREA'] if counter else history
+        assert list(main.device.click_record) == expected
 
 
 @pytest.mark.parametrize('frames,clears', [

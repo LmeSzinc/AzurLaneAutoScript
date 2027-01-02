@@ -92,11 +92,11 @@ class GeneratedConfig:
 
     # Group `Fleet`
     Fleet_Fleet1 = 1  # 1, 2, 3, 4, 5, 6
-    Fleet_Fleet1Formation = 'double_line'  # line_ahead, double_line, diamond
+    Fleet_Fleet1Formation = 'double_line'  # line_ahead, double_line, diamond, fantasque
     Fleet_Fleet1Mode = 'combat_auto'  # combat_auto, combat_manual, stand_still_in_the_middle, hide_in_bottom_left, hide_in_upper_left
     Fleet_Fleet1Step = 3  # 2, 3, 4, 5
     Fleet_Fleet2 = 2  # 0, 1, 2, 3, 4, 5, 6
-    Fleet_Fleet2Formation = 'double_line'  # line_ahead, double_line, diamond
+    Fleet_Fleet2Formation = 'double_line'  # line_ahead, double_line, diamond, fantasque
     Fleet_Fleet2Mode = 'combat_auto'  # combat_auto, combat_manual, stand_still_in_the_middle, hide_in_bottom_left, hide_in_upper_left
     Fleet_Fleet2Step = 2  # 2, 3, 4, 5
     Fleet_FleetOrder = 'fleet1_mob_fleet2_boss'  # fleet1_mob_fleet2_boss, fleet1_boss_fleet2_mob, fleet1_all_fleet2_standby, fleet1_standby_fleet2_all
@@ -276,7 +276,7 @@ class GeneratedConfig:
 
     # Group `GuildShop`
     GuildShop_Refresh = True
-    GuildShop_Filter = 'PlateT4 > BookT3 > PR > CatT3 > Chip > BookT2 > Retrofit > FoodT6 > FoodT5 > CatT2 > BoxT4'
+    GuildShop_Filter = 'PlateT4 > BookT3 > Chip > BookT2 > CatT3 > FoodT6 > FoodT5 > CatT2'
     GuildShop_BOX_T3 = 'ironblood'  # eagle, royal, sakura, ironblood
     GuildShop_BOX_T4 = 'ironblood'  # eagle, royal, sakura, ironblood
     GuildShop_BOOK_T2 = 'red'  # red, blue, yellow
@@ -308,14 +308,12 @@ class GeneratedConfig:
     CoreShop_Filter = 'Array'
 
     # Group `ShipyardDr`
-    ShipyardDr_ResearchSeries = 2  # 2, 3, 4, 5
-    ShipyardDr_ShipIndex = 0  # 0, 1, 2, 3, 4, 5, 6
+    ShipyardDr_ShipName = 'none'  # none, azuma, friedrich, drake, hakuryu, agir, plymouth, brest
     ShipyardDr_BuyAmount = 2
     ShipyardDr_LastRun = datetime.datetime(2020, 1, 1, 0, 0)
 
     # Group `Shipyard`
-    Shipyard_ResearchSeries = 1  # 1, 2, 3, 4, 5, 6
-    Shipyard_ShipIndex = 0  # 0, 1, 2, 3, 4, 5, 6
+    Shipyard_ShipName = 'none'  # none, neptune, monarch, ibuki, izumo, roon, saintlouis, seattle, georgia, kitakaze, gascogne, cheshire, mainz, odin, champagne, anchorage, august, marcopolo, rupprecht, harbin, chkalov, shimanto, schultz, flandre
     Shipyard_BuyAmount = 2
     Shipyard_LastRun = datetime.datetime(2020, 1, 1, 0, 0)
 

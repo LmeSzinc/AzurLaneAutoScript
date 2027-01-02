@@ -50,50 +50,37 @@ class MissionHandler(GlobeOperation, ZoneManager):
             out: MISSION_CHECK
         """
         logger.info('OS mission enter')
-        confirm_timer = Timer(2, count=6).start()
         for _ in self.loop():
             # End
-            if self.is_in_os_mission() \
-                    and not self.appear(MISSION_FINISH, offset=(20, 20)) \
-                    and not self.match_template_color(MISSION_CHECKOUT, offset=(20, 20)):
-                # No mission found, wait to confirm. Missions might not be loaded so fast.
-                if confirm_timer.reached():
+            if self.is_in_os_mission() and not self.appear(MISSION_FINISH, offset=(20, 20)):
+                if self.appear(MISSION_EMPTY, offset=(20, 20)):
                     logger.info('No OS mission found.')
                     break
-            elif self.is_in_os_mission():
-                if self.match_template_color(MISSION_CHECKOUT, offset=(20, 20)):
-                    # Found one mission.
-                    logger.info('Found at least one OS missions.')
+                # A disabled checkout button also means the list has loaded.
+                # os_get_next_mission checks its color before clicking.
+                if self.appear(MISSION_CHECKOUT, offset=(20, 20)):
+                    logger.info('Found at least one OS mission.')
                     break
-                # When hoarding a lots missions that consumes purple coins, check MISSION_MONTHLY_BOSS also
+                # The monthly boss may be below several supply coin missions.
                 if self.appear(MISSION_MONTHLY_BOSS, offset=(-20, -20, 20, 400)):
-                    # If monthly BOSS hasn't been killed, there is always a task.
                     logger.info('Found BOSS mission.')
                     break
-            else:
-                confirm_timer.reset()
 
             # Click
             if self.is_in_map():
                 self.wait_os_map_buttons()
                 if self.appear_then_click(MISSION_ENTER, offset=(200, 5), interval=5):
-                    confirm_timer.reset()
                     continue
             if self.appear_then_click(MISSION_FINISH, offset=(20, 20), interval=2):
-                confirm_timer.reset()
                 continue
             if self.handle_popup_confirm('MISSION_FINISH'):
-                confirm_timer.reset()
                 continue
             if self.handle_map_get_items():
-                confirm_timer.reset()
                 continue
             if self.handle_info_bar():
-                confirm_timer.reset()
                 continue
             if self.appear_then_click(GLOBE_GOTO_MAP, offset=(20, 20), interval=2):
                 # Accidentally entered globe
-                confirm_timer.reset()
                 continue
 
     def os_mission_quit(self):

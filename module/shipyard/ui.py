@@ -1,35 +1,19 @@
-from module.base.decorator import cached_property
 from module.base.timer import Timer
 from module.base.utils import area_pad
-from module.campaign.campaign_status import OCR_COIN
-from module.handler.assets import LOGIN_ANNOUNCE
+from module.handler.assets import LOGIN_ANNOUNCE, POPUP_CANCEL
 from module.logger import logger
+from module.shipyard.portrait import SHIPYARD_SHIPS, find_shipyard_portrait
 from module.shipyard.ui_globals import *
 from module.ui.assets import SHIPYARD_CHECK
-from module.ui.navbar import Navbar
-from module.ui.page import page_main_white
 from module.ui.ui import UI
-
-
-class ShipyardNavbar(Navbar):
-    def is_button_active(self, button, main):
-        if main.image_color_count(button, color=(33, 113, 222), threshold=30, count=400):
-            return True
-        # Color on Odin's shoulder
-        if main.image_color_count(button, color=(41, 85, 165), threshold=30, count=400):
-            return True
-        return False
 
 
 class ShipyardUI(UI):
     def _shipyard_cannot_strengthen(self):
-        """
-        Shorthand for appear if a ship can no longer
-        be strengthened either in 'DEV' or 'FATE'
-        interface
+        """Check the level and enhancement limits, including the selection preview.
 
         Returns:
-            bool if appear
+            bool: True at the current limit, False if no limit is shown.
         """
         if self.appear(SHIPYARD_PROGRESS_DEV, offset=(20, 20)) \
                 or self.appear(SHIPYARD_PROGRESS_FATE, offset=(20, 20)) \
@@ -53,87 +37,71 @@ class ShipyardUI(UI):
             return 'DEV'
 
     def _shipyard_get_total(self):
-        """
-        Retrieve read total value
-        in current game screen; dynamic
-        UI varies between PR season
+        """Locate both buttons and read the quantity on the same frame.
 
         Returns:
-            Button, Button, int (ocr read value)
+            tuple: Plus button, minus button and selected quantity, or None for an unreadable quantity.
         """
-        # Game UI is messy here. Situation varies with DEV/FATE and MAX button.
-        # Having a MAX button is like:
-        # | - |   0   | + | | MAX |
-        # Not having a MAX button is like:
-        # | - |       0       | + |
-        # Here make a dynamic detection, and produce new ocr area.
         append = self._shipyard_get_append()
         ocr = globals()[f'OCR_SHIPYARD_TOTAL_{append}']
         minus = globals()[f'SHIPYARD_MINUS_{append}']
         plus = globals()[f'SHIPYARD_PLUS_{append}']
-        self.wait_until_appear(minus, offset=(20, 20), skip_first_screenshot=True)
-        self.wait_until_appear(plus, offset=(150, 20), skip_first_screenshot=True)
+        # The buttons move when MAX appears.
+        if not self.appear(minus, offset=(20, 20)) or not self.appear(plus, offset=(150, 20)):
+            return plus, minus, None
         area = ocr.buttons[0]
         ocr.buttons = [(minus.button[2] + 3, area[1], plus.button[0] - 3, area[3])]
-
         return plus, minus, ocr.ocr(self.device.image)
 
-    def _shipyard_ensure_index(self, count, skip_first_screenshot=True):
-        """
-        Primitive 'ui_ensure_index'-like implementation
-
-        Try to adjust for all of count if interface allows
-        for it otherwise leave as the number allowed
+    def _shipyard_prepare(self, count, skip_first_screenshot=True):
+        """Set the blueprint quantity to the requested count or the available maximum.
 
         Args:
-            count (int): Target number to ensure index
+            count (int): Number of blueprints to use or buy.
+            skip_first_screenshot (bool): Reuse the current image on the first iteration.
 
         Returns:
-            int remaining BPs that cannot be consumed
+            int: Requested count if reached, otherwise the highest selectable count (possibly zero).
         """
-        if count < 0:
-            logger.warning('_shipyard_ensure_index --> Non-positive '
-                           '\'count\' cannot continue')
-            return None
-
-        current = diff = 0
-        for _ in range(3):
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-
+        retry = Timer(1, count=2)
+        previous = None
+        unchanged = 0
+        for _ in self.loop(skip_first=skip_first_screenshot):
             plus, minus, current = self._shipyard_get_total()
+            if current is None:
+                continue
+
             if current == count:
-                logger.info(f'Capable of consuming all {count} BPs')
-                return 0
+                return count
+            if current < count and self._shipyard_cannot_strengthen():
+                return current
+            if not retry.reached():
+                continue
 
-            diff = count - current
-            button = plus if diff > 0 else minus
-            self.device.multi_click(button, n=diff, interval=(0.3, 0.5))
-            self.device.sleep((0.3, 0.5))
+            # A coin limit has no indicator. Retry + once to rule out a missed tap.
+            unchanged = unchanged + 1 if current == previous else 0
+            if current < count and unchanged >= 2:
+                return current
+            previous = current
 
-        logger.info(f'Current interface does not allow consumption of {count} BPs\n')
-        logger.info(f'Capable of consuming at most {current} of the {count} BPs')
-        return diff
+            # Start with at most ten taps for large inventories and recheck as the count grows.
+            button = plus if current < count else minus
+            clicks = 1 if unchanged else min(abs(count - current), current + 10)
+            self.device.multi_click(button, n=clicks, interval=(0.3, 0.5))
+            retry.reset()
 
-    def _shipyard_get_bp_count(self, index=0):
-        """
-        Args:
-            index (int): Target index's BP count
+    def _shipyard_get_bp_count(self):
+        """Read the BP count below the selected portrait.
 
         Returns:
-            Ocr'ed count for index
+            int: Number of blueprints in inventory.
         """
-        # index(config.SHIPYARD_INDEX) start from 1
-        # Base Case
-        if index <= 0 or index > len(SHIPYARD_BP_COUNT_GRID.buttons):
-            logger.warning(f'Cannot parse for count from index {index}')
-            return -1
-
-        result = OCR_SHIPYARD_BP_COUNT_GRID.ocr(self.device.image)
-
-        return result[index - 1]
+        area = self._shipyard_selected_slot.crop((136, 81, 181, 111), name='OCR_BP_COUNT')
+        ocr = ShipyardTotal(area, letter=(255, 247, 247))
+        for image in self.loop():
+            count = ocr.ocr(image)
+            if count is not None:
+                return count
 
     def _shipyard_in_ui(self):
         """
@@ -169,217 +137,168 @@ class ShipyardUI(UI):
         series_button = SHIPYARD_SERIES_GRID.buttons[series - 1]
         self.ui_click(series_button, appear_button=SHIPYARD_SERIES_SELECT_CHECK,
                       check_button=self._shipyard_in_ui,
+                      additional=self._shipyard_handle_fate_help,
                       skip_first_screenshot=skip_first_screenshot)
 
         return True
 
-    @cached_property
-    def _shipyard_bottom_navbar(self):
-        """
-        Shipyard bottom nav bar used to switch between ships within a selected series
-        Location varies on own's research progress, so users
-        must verify the index for themselves
-        """
-        return ShipyardNavbar(
-            grids=SHIPYARD_FACE_GRID,
-            inactive_color=(49, 60, 82), inactive_threshold=30, inactive_count=50)
+    def _shipyard_select_ship(self, ship_name):
+        """Select a portrait in the current series and wait for its slot to settle.
 
-    def shipyard_bottom_navbar_ensure(self, left=None, right=None, skip_first_screenshot=True):
-        """
-        Ensure transition to target ship's page in interface
-        according to index
+        Even locked ships can be selected in the portrait row.
 
         Args:
-            left (int):
-            right (int):
-            skip_first_screenshot (bool):
+            ship_name (str): Ship name from the shipyard settings.
 
         Returns:
-            bool, whether Navbar was successfully set
+            bool: True when the target stays selected, False for an unknown ship.
         """
-        if left is None and right is not None:
-            left = right
-            right = None
-        if left is not None:
-            if left <= 0 or left > len(SHIPYARD_FACE_GRID.buttons):
-                logger.warning(f'Index for bottom Navbar {left} is not selectable')
+        self._shipyard_selected_slot = None
+        if ship_name not in SHIPYARD_SHIPS:
+            return False
+
+        click_timer = Timer(2, count=4)
+        confirm_timer = Timer(1.5, count=3)
+        previous = None
+        for image in self.loop():
+            if self._shipyard_handle_fate_help():
+                previous = None
+                continue
+            button, selected = find_shipyard_portrait(image, ship_name)
+            if button is None or not self._shipyard_in_ui():
+                previous = None
+                continue
+
+            if selected:
+                if previous != button:
+                    confirm_timer.reset()
+                    previous = button
+                elif confirm_timer.reached():
+                    logger.info(f'Selected {ship_name} at {button}')
+                    self._shipyard_selected_slot = button
+                    return True
+                continue
+
+            previous = None
+            if click_timer.reached_and_reset():
+                logger.info(f'Select {ship_name} at {button}')
+                self.device.click(button)
+
+    def shipyard_set_focus(self, ship_name, skip_first_screenshot=True):
+        """Select the series and prepare the target ship for blueprint use.
+
+        Claim the ship if research is complete. After a claim, select the
+        portrait again because its slot can change.
+
+        Args:
+            ship_name (str): Ship name from the shipyard settings.
+            skip_first_screenshot (bool): Reuse the current image when opening the series menu.
+
+        Returns:
+            bool: True when the target is selected and researched, False if
+                unavailable, locked or unfinished.
+        """
+        _, series = SHIPYARD_SHIPS.get(ship_name, (None, None))
+        if series is None or not self._shipyard_set_series(series, skip_first_screenshot=skip_first_screenshot):
+            return False
+        if not self._shipyard_select_ship(ship_name):
+            return False
+        if self.appear(SHIPYARD_RESEARCH_COMPLETE, offset=(20, 20)):
+            self._shipyard_get_ship()
+            if not self._shipyard_select_ship(ship_name):
                 return False
 
-        ensured = False
-        if self._shipyard_bottom_navbar.set(self, left=left, right=right, skip_first_screenshot=skip_first_screenshot):
-            ensured = True
-
-        # After navbar set, wait until
-        # full transition for delayed assets
-        confirm_timer = Timer(1.5, count=3).start()
-        while 1:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-
-            # End
-            if self._shipyard_in_ui():
-                if confirm_timer.reached():
-                    break
-            else:
-                confirm_timer.reset()
-
-        return ensured
-
-    def shipyard_set_focus(self, series=1, index=1, skip_first_screenshot=True):
-        """
-        Args:
-            series (int): Target research series to set view
-            index (int): Target index to set view
-            skip_first_screenshot (bool):
-
-        Returns:
-            bool whether successful
-        """
-        if series > 2 and index > 5:
-            logger.warning(f'Research Series {series} is limited to indexes 1-5, cannot set focus to index {index}')
+        if self.appear(SHIPYARD_RESEARCH_LOCKED, offset=(20, 20)) \
+                or self.appear(SHIPYARD_RESEARCH_INCOMPLETE, offset=(20, 20)) \
+                or self.appear(SHIPYARD_RESEARCH_IN_PROGRESS, offset=(20, 20)):
+            logger.warning(f'{ship_name} has not yet been fully researched')
             return False
-        return self._shipyard_set_series(series, skip_first_screenshot) \
-               and self.shipyard_bottom_navbar_ensure(left=index, skip_first_screenshot=skip_first_screenshot)
+        return True
 
     def _shipyard_get_ship(self, skip_first_screenshot=True):
-        """
-        Handles screen transitions to get the completely
-        researched ship
+        """Claim a researched ship and wait for the shipyard to return.
 
         Args:
-            skip_first_screenshot (bool):
+            skip_first_screenshot (bool): Reuse the current image on the first iteration.
         """
         from module.combat.assets import GET_SHIP
 
-        confirm_timer = Timer(1, count=2).start()
-        while 1:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
+        confirm_timer = Timer(1, count=2)
+        for _ in self.loop(skip_first=skip_first_screenshot):
+            if self.match_template_color(SHIPYARD_CONFIRM_DEV):
+                if confirm_timer.start().reached():
+                    return
+                continue
+            confirm_timer.clear()
 
-            if self.appear_then_click(SHIPYARD_RESEARCH_COMPLETE,
-                                      interval=1, offset=(20, 20)):
-                confirm_timer.reset()
+            # The client calls the skin projection tutorial PHANTOM_HELP.
+            # Switch back to development after the last hint closes.
+            if self.appear_then_click(SHIPYARD_PHANTOM_NEXT, offset=(40, 150), interval=1):
+                continue
+            if self.appear(SHIPYARD_PHANTOM_HELP, offset=(5, 5), interval=1) \
+                    or self.match_template_color(SHIPYARD_PHANTOM_SWITCH, offset=(2, 2), interval=1):
+                self.device.click(SHIPYARD_PHANTOM_SWITCH)
                 continue
 
+            if self.appear_then_click(SHIPYARD_RESEARCH_COMPLETE, interval=1, offset=(20, 20)):
+                continue
             if self.story_skip():
-                confirm_timer.reset()
                 continue
-
             if self.appear_then_click(GET_SHIP, offset=(20, 20), interval=1):
-                confirm_timer.reset()
                 continue
-
             if self.handle_popup_confirm('LOCK_SHIP'):
-                confirm_timer.reset()
                 continue
 
-            if self.appear(SHIPYARD_CONFIRM_DEV, offset=(20, 20)):
-                if confirm_timer.reached():
-                    break
-            else:
-                confirm_timer.reset()
+    def _shipyard_handle_fate_help(self):
+        if self.story_skip():
+            return True
+        # FATE help reuses the login announcement's close button at a different position.
+        return self.appear_then_click(LOGIN_ANNOUNCE, offset=area_pad((-300, 127, -300, 127), pad=-50), interval=3)
 
-    def _shipyard_buy_confirm(self, text, skip_first_screenshot=True):
-        """
-        Handles screen transitions to use/buy BPs
+    def _shipyard_buy_confirm(self, text):
+        """Submit the selection and wait for the quantity to reset or DEV to unlock FATE.
 
         Args:
-            text (str): for handle_popup_confirm
-            skip_first_screenshot (bool):
+            text (str): BP_BUY for a coin purchase, BP_USE for owned blueprints.
         """
-        success = False
-        append = self._shipyard_get_append()
-        button = globals()[f'SHIPYARD_CONFIRM_{append}']
-        ocr_timer = Timer(10, count=10).start()
-        confirm_timer = Timer(1, count=2).start()
-        self.interval_clear(button)
-
-        while 1:
-            if skip_first_screenshot:
-                skip_first_screenshot = False
-            else:
-                self.device.screenshot()
-
-            if ocr_timer.reached():
-                logger.warning('Failed to detect for normal exit routine, resort to OCR check')
-                _, _, current = self._shipyard_get_total()
-                if not current:
-                    logger.info('Confirm action has completed, setting flag for exit')
-                    self.interval_reset(button)
-                    success = True
-                ocr_timer.reset()
+        buy = text == 'BP_BUY'
+        stage = self._shipyard_get_append()
+        button = globals()[f'SHIPYARD_CONFIRM_{stage}']
+        confirmed = False
+        for _ in self.loop():
+            # The purchase dialog can also match the FATE help close button.
+            if buy and self.appear(POPUP_CANCEL, offset=self._popup_offset):
+                if self.handle_popup_confirm(text):
+                    confirmed = True
+                continue
+            if self._shipyard_handle_fate_help():
+                continue
+            if not self._shipyard_in_ui() or self.info_bar_count():
                 continue
 
-            if self.appear_then_click(button, offset=(20, 20), interval=3):
-                continue
+            unlocked = stage == 'DEV' and self.appear(SHIPYARD_GO_FATE, offset=(20, 20))
+            current = None if unlocked else self._shipyard_get_total()[2]
+            if (not buy or confirmed) and (unlocked or current == 0):
+                return
+            if not confirmed and current:
+                self.appear_then_click(button, offset=(20, 20), interval=3)
 
-            if self.handle_popup_confirm(text):
-                self.interval_reset(button)
-                ocr_timer.reset()
-                confirm_timer.reset()
-                continue
+    def _shipyard_buy_enter(self, stage):
+        """Open the requested enhancement panel if available.
 
-            if self.story_skip():
-                self.interval_reset(button)
-                success = True
-                ocr_timer.reset()
-                confirm_timer.reset()
-                continue
-
-            if self.handle_info_bar():
-                self.interval_reset(button)
-                success = True
-                ocr_timer.reset()
-                confirm_timer.reset()
-                continue
-
-            # A popup of FATE info shows when ship DEV finished entering FATE
-            if self.appear_then_click(LOGIN_ANNOUNCE, offset=area_pad((-300, 127, -300, 127), pad=-50), interval=3):
-                self.interval_reset(button)
-                success = True
-                ocr_timer.reset()
-                confirm_timer.reset()
-                continue
-
-            # End
-            if success and self._shipyard_in_ui():
-                if confirm_timer.reached():
-                    break
-            else:
-                confirm_timer.reset()
-
-    def _shipyard_buy_enter(self):
-        """
-        Transitions to appropriate buying interface
+        Args:
+            stage (str): DEV or FATE.
 
         Returns:
-            bool whether entered
+            bool: True if this stage accepts blueprints, False if unavailable or completed.
         """
-        if self.appear(SHIPYARD_RESEARCH_INCOMPLETE, offset=(20, 20)) \
-                or self.appear(SHIPYARD_RESEARCH_IN_PROGRESS, offset=(20, 20)):
-            logger.warning('Cannot enter buy interface, focused '
-                           'ship has not yet been fully researched')
-            return False
-
-        if self.appear(SHIPYARD_RESEARCH_COMPLETE, offset=(20, 20)):
-            self._shipyard_get_ship()
-
         if self.appear(SHIPYARD_GO_FATE, offset=(20, 20)):
-            self.device.click(SHIPYARD_GO_FATE)
-            self.wait_until_appear(SHIPYARD_IN_FATE, offset=(20, 20))
+            if stage == 'DEV':
+                return False
+            self.ui_click(SHIPYARD_GO_FATE, check_button=SHIPYARD_IN_FATE, offset=(20, 20),
+                          additional=self._shipyard_handle_fate_help, retry_wait=2, skip_first_screenshot=True)
 
-        return True
-
-    def _shipyard_get_coin(self):
-        """
-        Returns:
-            int: Coin amount
-        """
-        if self.ui_page_appear(page_main_white):
-            return MAIN_OCR_COIN.ocr(self.device.image)
-        else:
-            return OCR_COIN.ocr(self.device.image)
+        if stage != self._shipyard_get_append():
+            return False
+        button = globals()[f'SHIPYARD_CONFIRM_{stage}']
+        return self.appear(button, offset=(20, 20)) and not self._shipyard_cannot_strengthen()
