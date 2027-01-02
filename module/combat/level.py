@@ -1,5 +1,3 @@
-import module.config.server as server
-
 from module.base.base import ModuleBase
 from module.base.button import *
 from module.base.decorator import Config
@@ -43,7 +41,7 @@ class Level(ModuleBase):
 
     @Config.when(SERVER='jp')
     def _lv_grid(self):
-        return ButtonGrid(origin=(34, 125), delta=(0, 100), button_shape=(68, 19), grid_shape=(1, 6))
+        return ButtonGrid(origin=(68, 125), delta=(0, 100), button_shape=(34, 19), grid_shape=(1, 6))
 
     @Config.when(SERVER=None)
     def _lv_grid(self):
@@ -105,10 +103,15 @@ class Level(ModuleBase):
 
 
 class LevelOcr(Digit):
+    # Text in fleet sidebar is semi-transparent, not pure white. Tested on JP only
+    def __init__(self, buttons, lang='azur_lane', letter=(222, 227, 239), threshold=160, alphabet='0123456789IDSB-',
+                 name=None):
+        super().__init__(buttons, lang=lang, letter=letter, threshold=threshold, alphabet=alphabet, name=name)
+
     def pre_process(self, image):
         # Check the max value of red channel to find out whether the image is masked.
         # It would be no larger than COLOR_MASKED[0]=107 iff masked.
-        # Crop before checking to cut off the "need repair" icon while preserving upper part of char 'V'.
+        # Crop before checking to cut off the "need repair" icon while preserving upper part of the text.
         max_red = image[:8, :, 0].max()
         if max_red <= COLOR_MASKED[0]:
             # The mask on low hp ships turns COLOR_WHITE=(255, 255, 255) to COLOR_MASKED=(107, 105, 107),
@@ -116,39 +119,17 @@ class LevelOcr(Digit):
             scalar = np.mean(COLOR_WHITE) / np.mean(COLOR_MASKED)
             image = cv2.addWeighted(image, scalar, image, 0, 0)
 
-        # Deal with the blue background of chars before converting to greyscale.
-        # The background is semi-transparent. It turns (0, 0, 0) to (33, 65, 115), and (255, 255, 255)
-        # to (107, 138, 189). We use the middle point (70, 102, 152).
-        bg = (70, 102, 152)
-        # BT.601
-        luma_trans = (0.299, 0.587, 0.114)
-        luma_bg = np.dot(bg, luma_trans)
-        image = cv2.subtract(image, (*bg, 0)).dot(luma_trans).round().astype(np.uint8)
-        image = cv2.subtract(255, cv2.multiply(image, 255 / (255 - luma_bg)))
-        # Find 'L' to strip 'LV.'.
-        # Return an empty image if 'L' is not found.
-        if server.server != 'jp':
-            letter_l = np.nonzero(image[9:15, :].max(axis=0) < 127)[0]
-            if len(letter_l):
-                first_digit = letter_l[0] + 17
-                if first_digit + 3 < 46:  # LV_GRID_MAIN.button_shape[0] = 46
-                    return image[:, first_digit:]
-        else:
-            letter_l = np.nonzero(image[5:11, :].max(axis=0) < 63)[0]
-            if len(letter_l):
-                first_digit = letter_l[0] + 23  # maximal size in dock and minimal size in sea grid
-                if first_digit + 3 < 70:  # LV_GRID_MAIN.button_shape[0] = 46
-                    image = image[:, first_digit:]
-                    image = cv2.copyMakeBorder(image, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(255, 255, 255))
-                    return image
-        return np.array([[255]], dtype=np.uint8)
+        image = super().pre_process(image)
+        # Digits may be close to the edge of image, leave a margin for OCR models.
+        # Keep it at 1px, with 2px a dim 'LV.110' in fleet sidebar is read as '-10'
+        image = cv2.copyMakeBorder(image, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+        return image
 
     def after_process(self, result):
-        result = result.replace('I', '1').replace('D', '0').replace('S', '5')
-        result = result.replace('B', '8')
-
-        # No correction log, cause levels are usually empty
-        # Like: [23, 0, 0, 100, 0, 0]
-        result = int(result) if result else 0
-
+        # OCR models have no '.', 'LV.125' is read as '-125', or 'I-125' if 'LV' is taken as a digit
+        raw = result
+        result = super().after_process(result.rsplit('-', 1)[-1])
+        if result > 125:
+            logger.warning(f'Unexpected ship level: {raw}')
+            result = 0
         return result
