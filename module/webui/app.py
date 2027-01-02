@@ -1460,7 +1460,7 @@ def startup():
     if State.deploy_config.DiscordRichPresence:
         init_discord_rpc()
     if State.deploy_config.StartOcrServer:
-        start_ocr_server_process(State.deploy_config.OcrServerPort)
+        start_ocr_server_process(State.deploy_config.OcrServerPort, State.deploy_config.OcrServerDevice)
     if (
             State.deploy_config.EnableRemoteAccess
             and State.deploy_config.Password is not None
