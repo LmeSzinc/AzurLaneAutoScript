@@ -429,7 +429,11 @@ class UI(InfoHandler):
         if self.appear_then_click(MAIL_FULL, offset=(10, 10), interval=2):
             return True
         # OpenGL render warning popup
-        if self.appear(OPENGL_WARNING_POPUP, offset=(20, 20), interval=3):
+        if self.config.SERVER == 'cn':
+            # The "Go to" button on the right fails the generic confirm check.
+            if self.appear(OPENGL_WARNING_POPUP, offset=(20, 20)):
+                return self.handle_reminder(OPENGL_WARNING_CANCEL, OPENGL_WARNING_UNCHECKED)
+        elif self.appear(OPENGL_WARNING_POPUP, offset=(20, 20), interval=3):
             if self.handle_popup_cancel('OPENGL_WARING'):
                 return True
         # Routed from confirm click
