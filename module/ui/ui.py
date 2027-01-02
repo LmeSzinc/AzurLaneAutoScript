@@ -1,7 +1,8 @@
 from module.base.button import Button
-from module.base.decorator import run_once
+from module.base.decorator import cached_property, run_once
 from module.base.timer import Timer
 from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2, GET_SHIP
+from module.config.deep import deep_get
 from module.exception import (GameNotRunningError, GamePageUnknownError,
                               RequestHumanTakeover, ScriptError)
 from module.exercise.assets import EXERCISE_PREPARATION
@@ -13,10 +14,10 @@ from module.map.assets import (FLEET_PREPARATION, MAP_PREPARATION,
 from module.meowfficer.assets import MEOWFFICER_BUY
 from module.ocr.ocr import Ocr
 from module.os_handler.assets import (AUTO_SEARCH_REWARD, EXCHANGE_CHECK, RESET_FLEET_PREPARATION, RESET_TICKET_POPUP)
-from module.raid.assets import *
+from module.raid.assets import RAID_FLEET_PREPARATION
 from module.ui.assets import *
-from module.ui.page import Page, page_academy, page_campaign, page_event, page_main, page_main_white, page_sp, \
-    page_tactical
+from module.ui.page import (Page, page_academy, page_campaign, page_event, page_main, page_main_white,
+                            page_sp, page_tactical)
 from module.ui_white.assets import *
 
 
@@ -152,6 +153,31 @@ class UI(InfoHandler):
         else:
             return self.appear(check_button, offset=offset)
 
+    @cached_property
+    def _event_pages(self):
+        """Load page definitions for the selected map and the server's current events."""
+        from importlib import import_module
+
+        pages = []
+        selected = getattr(self.config, 'Campaign_Event', '')
+        for task in ('Raid', 'Coalition'):
+            key = f'{task}.Campaign.Event.option_{self.config.SERVER}'
+            folders = deep_get(self.config.args, key, default=[])
+            if selected and selected.startswith(task.lower() + '_') and selected not in folders:
+                folders = [selected, *folders]
+            for folder in folders:
+                try:
+                    module = import_module(f'campaign.{folder}._page')
+                except ModuleNotFoundError as e:
+                    # Events using a shared page do not need a separate page module.
+                    if e.name in (f'campaign.{folder}', f'campaign.{folder}._page'):
+                        continue
+                    raise
+                for page in module.EVENT_PAGES:
+                    if page not in pages:
+                        pages.append(page)
+        return pages
+
     def ui_get_current_page(self, skip_first_screenshot=True):
         """
         Args:
@@ -161,6 +187,14 @@ class UI(InfoHandler):
             Page:
         """
         logger.info("UI get current page")
+
+        @run_once
+        def event_check():
+            # Check newly registered pages on the same screenshot, before falling back to HOME.
+            known = set(Page.iter_pages())
+            for page in self._event_pages:
+                if page not in known and self.ui_page_appear(page):
+                    return page
 
         @run_once
         def app_check():
@@ -196,15 +230,18 @@ class UI(InfoHandler):
                     self.ui_current = page
                     return page
 
+            page = event_check()
+            if page is not None:
+                logger.attr("UI", page.name)
+                self.ui_current = page
+                return page
+
             # Unknown page but able to handle
             logger.info("Unknown ui page")
             if self.appear_then_click(GOTO_MAIN, offset=(30, 30), interval=2):
                 timeout.reset()
                 continue
             if self.appear_then_click(GOTO_MAIN_WHITE, offset=(30, 30), interval=2):
-                timeout.reset()
-                continue
-            if self.appear_then_click(RPG_HOME, offset=(30, 30), interval=2):
                 timeout.reset()
                 continue
             if self.ui_additional():
@@ -614,24 +651,6 @@ class UI(InfoHandler):
             self.device.click(GOTO_MAIN)
             return True
 
-        # RPG event (raid_20240328)
-        # if self.appear_then_click(RPG_STATUS_POPUP, offset=(30, 30), interval=3):
-        #     return True
-        # Hospital event (20250327)
-        # if self.appear_then_click(HOSIPITAL_CLUE_CHECK, offset=(20, 20), interval=2):
-        #     return True
-        # if self.appear_then_click(HOSPITAL_BATTLE_EXIT, offset=(20, 20), interval=2):
-        #     return True
-        # Neon city (coalition_20250626)
-        # FASHION (coalition_20260122) reuse NEONCITY
-        # if self.appear(NEONCITY_FLEET_PREPARATION, offset=(20, 20), interval=3):
-        #     logger.info(f'{NEONCITY_FLEET_PREPARATION} -> {NEONCITY_PREPARATION_EXIT}')
-        #     self.device.click(NEONCITY_PREPARATION_EXIT)
-        #     return True
-        # DATE A LANE (coalition_20251120)
-        # if self.appear_then_click(DAL_DIFFICULTY_EXIT, offset=(20, 20), interval=3):
-        #     return True
-
         # Idle page
         if self.handle_idle_page():
             return True
@@ -679,8 +698,8 @@ class UI(InfoHandler):
             self.interval_reset(REWARD_GOTO_TACTICAL_WHITE)
         if button == REWARD_GOTO_TACTICAL_WHITE:
             self.interval_reset(REWARD_GOTO_TACTICAL)
-        if button in [MAIN_GOTO_CAMPAIGN, MAIN_GOTO_CAMPAIGN_WHITE]:
-            # Shinano event has the same title as raid
+        if button in [MAIN_GOTO_CAMPAIGN, MAIN_GOTO_CAMPAIGN_WHITE] and RAID_CHECK.name in self.interval_timer:
+            # Shinano shares its title with legacy raids.
             self.interval_reset(RAID_CHECK)
         if button == SHOP_GOTO_SUPPLY_PACK:
             self.interval_reset(EXCHANGE_CHECK)

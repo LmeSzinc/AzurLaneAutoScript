@@ -3,10 +3,8 @@ from module.base.utils import random_rectangle_vector
 from module.config.config import TaskEnd
 from module.event_hospital.assets import *
 from module.event_hospital.clue import HospitalClue
-from module.event_hospital.combat import HospitalCombat
 from module.exception import OilExhausted, ScriptEnd
 from module.logger import logger
-from module.ui.page import page_hospital, page_campaign_menu
 from module.ui.switch import Switch
 
 
@@ -31,7 +29,7 @@ HOSPITAL_TAB.add_state('LOCATION', check_button=TAB_LOCATION)
 HOSPITAL_TAB.add_state('CHARACTER', check_button=TAB_CHARACTER)
 
 
-class Hospital(HospitalClue, HospitalCombat):
+class Hospital(HospitalClue):
     def daily_red_dot_appear(self):
         return self.image_color_count(DAILY_RED_DOT, color=(189, 69, 66), threshold=30, count=35)
 
@@ -59,7 +57,7 @@ class Hospital(HospitalClue, HospitalCombat):
         # Enter reward
         logger.info('Daily reward enter')
         skip_first_screenshot = True
-        self.interval_clear(page_hospital.check_button)
+        self.interval_clear(self.event_page.check_button)
         while 1:
             if skip_first_screenshot:
                 skip_first_screenshot = False
@@ -67,8 +65,8 @@ class Hospital(HospitalClue, HospitalCombat):
                 self.device.screenshot()
             if self.is_in_daily_reward():
                 break
-            if self.ui_page_appear(page_hospital, interval=2):
-                logger.info(f'{page_hospital} -> {HOSPITAL_GOTO_DAILY}')
+            if self.ui_page_appear(self.event_page, interval=2):
+                logger.info(f'{self.event_page} -> {HOSPITAL_GOTO_DAILY}')
                 self.device.click(HOSPITAL_GOTO_DAILY)
                 continue
 
@@ -108,7 +106,7 @@ class Hospital(HospitalClue, HospitalCombat):
             else:
                 self.device.screenshot()
 
-            if self.ui_page_appear(page_hospital):
+            if self.ui_page_appear(self.event_page):
                 break
             if self.is_in_daily_reward(interval=2):
                 self.device.click(HOSIPITAL_CLUE_CHECK)
@@ -118,28 +116,20 @@ class Hospital(HospitalClue, HospitalCombat):
         return True
 
     def loop_invest(self):
-        """
-        Do all invest in page
-        """
+        """Run one investigation and claim the selected notebook page's reward."""
         self.config.override(Fleet_FleetOrder='fleet1_all_fleet2_standby')
-        while 1:
-            logger.hr('Loop hospital invest', level=2)
-            # Scheduler
-            # May raise ScriptEnd
-            self.emotion.check_reduce(battle=1)
+        logger.hr('Loop hospital invest', level=2)
+        self.emotion.check_reduce(battle=1)
 
-            entered = self.invest_enter()
-            if not entered:
-                break
-            self.hospital_combat()
-
-            # Scheduler
-            # May raise TaskEnd
+        # The notebook resets the selected page after each investigation.
+        if self.invest_enter():
+            if self.get_oil() < max(500, self.config.StopCondition_OilLimit):
+                raise OilExhausted
+            if self.config.TaskBalancer_Enable and self.triggered_task_balancer():
+                self.handle_task_balancer()
+            self.coalition_combat()
             if self.config.task_switched():
                 self.config.task_stop()
-
-            # Aside reset after combat, so we should loop in aside again
-            break
 
         self.claim_invest_reward()
         logger.info('Loop hospital invest end')
@@ -233,9 +223,8 @@ class Hospital(HospitalClue, HospitalCombat):
         # Check if event available
         if self.event_time_limit_triggered():
             self.config.task_stop()
-        self.ui_ensure(page_campaign_menu)
-        if self.is_event_entrance_available():
-            self.ui_goto(page_hospital)
+        self.ui_goto_event()
+        self.coalition_ensure_mode()
 
         # Receive rewards
         self.daily_reward_receive()

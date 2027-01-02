@@ -1,65 +1,21 @@
-import copy
-import importlib
-import os
 import random
 
 from module.campaign.campaign_base import CampaignBase
-from module.campaign.campaign_event import CampaignEvent
 from module.campaign.campaign_ui import MODE_SWITCH_1
-from module.config.config import AzurLaneConfig
-from module.exception import CampaignEnd, RequestHumanTakeover, ScriptEnd
-from module.handler.fast_forward import map_files, to_map_file_name
+from module.campaign.loader import CampaignLoader
+from module.campaign.stage import map_files
+from module.exception import CampaignEnd, ScriptEnd
+from module.handler.fast_forward import to_map_file_name
 from module.logger import logger
 from module.notify import handle_notify
 from module.ui.page import page_campaign
 
 
-class CampaignRun(CampaignEvent):
-    folder: str
-    name: str
-    stage: str
-    module = None
-    config: AzurLaneConfig
+class CampaignRun(CampaignLoader):
     campaign: CampaignBase
     run_count: int
     run_limit: int
     is_stage_loop = False
-
-    def load_campaign(self, name, folder='campaign_main'):
-        """
-        Args:
-            name (str): Name of .py file under module.campaign.
-            folder (str): Name of the file folder under campaign.
-
-        Returns:
-            bool: If load.
-        """
-        if self.module is not None and (folder, name) == (self.folder, self.name):
-            return False
-
-        try:
-            module = importlib.import_module('.' + name, f'campaign.{folder}')
-        except ModuleNotFoundError:
-            logger.warning(f'Map file not found: campaign.{folder}.{name}')
-            if not os.path.exists(f'./campaign/{folder}'):
-                logger.warning(f'Folder not exists: ./campaign/{folder}')
-            else:
-                files = map_files(folder)
-                logger.warning(f'Existing files: {files}')
-
-            logger.critical(f'Possible reason #1: This event ({folder}) does not have {name}')
-            logger.critical(f'Possible reason #2: You are using an old Alas, '
-                            'please check for update, or make map files yourself using dev_tools/map_extractor.py')
-            raise RequestHumanTakeover
-
-        config = copy.deepcopy(self.config).merge(module.Config())
-        self.campaign = module.Campaign(config=config, device=self.device)
-        self.module = module
-        self.name = name
-        self.folder = folder
-        self.stage = '-'.join(name.split('_')[1:3]) if folder.startswith('campaign_') else name
-
-        return True
 
     def triggered_stop_condition(self, oil_check=True):
         """
@@ -414,7 +370,6 @@ class CampaignRun(CampaignEvent):
             else:
                 self.campaign.ensure_campaign_ui(name=self.stage, mode=mode)            
             self.config.override(Campaign_Mode=self.campaign.config.Campaign_Mode)
-            self.disable_raid_on_event()
             self.handle_commission_notice()
 
             # if in hard mode, check remain times

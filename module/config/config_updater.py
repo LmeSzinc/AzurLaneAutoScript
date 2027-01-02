@@ -37,8 +37,6 @@ GEMS_FARMINGS = ['GemsFarming']
 RAIDS = ['Raid', 'RaidDaily']
 WAR_ARCHIVES = ['WarArchives']
 COALITIONS = ['Coalition', 'CoalitionSp']
-MARITIME_ESCORTS = ['MaritimeEscort']
-HOSPITAL = ['Hospital']
 
 
 class Event:
@@ -652,10 +650,6 @@ class ConfigUpdater:
         #  'GemsFarming.GemsFarming.ChangeVanguard',
         #  change_ship_redirect),
         # ('Alas.DropRecord.API', 'Alas.DropRecord.API', api_redirect2)
-        # 2025.04.17
-        # ('Coalition.Coalition.Mode', 'Coalition.Coalition.Mode', coalition_to_frostfall),
-        # 2025.06.26
-        # ('Coalition.Coalition.Mode', 'Coalition.Coalition.Mode', coalition_to_little_academy),
         # ('IslandProduction.IslandProduction.UseManjuuByDefault',
         #  'IslandProduction.IslandProduction.UseWorkerjuuByDefault'),
         # UseManjuuByDefault never shipped, UseWorkerjuuByDefault is a new key,
@@ -751,8 +745,14 @@ class ConfigUpdater:
 
         for task in EVENTS + WAR_ARCHIVES:
             default_stage(task, 'D3')
-        for task in COALITIONS:
-            default_stage(task, 'area1-normal')
+
+        # Raid and Coalition used to hide Campaign.Name and store the stage in Mode.
+        if not is_template:
+            for task in ['Raid', 'Coalition']:
+                key = f'{task}.Campaign.Name'
+                if deep_get(old, key) in (None, '', 'dynamic', '7-2', '12-4'):
+                    stage = deep_get(old, f'{task}.{task}.Mode')
+                    deep_set(new, key, stage or deep_get(self.args, f'{key}.value'))
 
         # Update to latest island season
         season_path = 'IslandGeneral.IslandGeneral.Season'

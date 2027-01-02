@@ -151,7 +151,7 @@ class AzurLaneConfig(ConfigUpdater, ManualConfig, GeneratedConfig, ConfigWatcher
             func.startswith("Event")
             or func.startswith("Raid")
             or func.startswith("Coalition")
-            or func in ["MaritimeEscort", "GemsFarming"]
+            or func == "GemsFarming"
         ):
             if "EventGeneral" not in func_list:
                 func_list.insert(0, "EventGeneral")
@@ -640,6 +640,8 @@ class AzurLaneConfig(ConfigUpdater, ManualConfig, GeneratedConfig, ConfigWatcher
         Sub-directory name when saving drop record.
         """
         name = self.Campaign_Name.lower().replace("-", "_")
+        if self.Campaign_Event.startswith(("raid_", "coalition_")):
+            return f"{self.Campaign_Event}_{name}"
         if name[0].isdigit():
             name = "campaign_" + str(name)
         if self.Campaign_Mode == "hard":

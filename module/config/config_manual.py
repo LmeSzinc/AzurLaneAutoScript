@@ -27,8 +27,8 @@ class ManualConfig:
     > IslandOrder > IslandTransport
     > Daily > Hard > OpsiAshBeacon > OpsiAshAssist > OpsiMonthBoss
     > Sos > EventSp > EventA > EventB > EventC > EventD
-    > RaidDaily > CoalitionSp > WarArchives > MaritimeEscort
-    > Event > Event2 > Raid > Hospital > Coalition > Main > Main2 > Main3
+    > RaidDaily > CoalitionSp > WarArchives
+    > Event > Event2 > Raid > Coalition > Main > Main2 > Main3
     > IslandProduction
     > OpsiMeowfficerFarming
     > GemsFarming
@@ -66,6 +66,11 @@ class ManualConfig:
         ('event_20221124_cn', 'TH'): 'TH1 > TH2 > TH3 > TH4 > TH5',
         ('event_20250724_cn', 'TS'): 'TS1 > TS2 > TS3 > TS4 > TS5',
     }
+
+    """
+    module.coalition
+    """
+    COALITION_BATTLES = 0
 
     """
     module.combat.level

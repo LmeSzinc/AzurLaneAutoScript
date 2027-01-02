@@ -94,13 +94,8 @@ Event:
       - EnemyPriority
     Raid:
       - Scheduler
-      - Raid
       - Campaign
-      - StopCondition
-      - Emotion
-    Hospital:
-      - Scheduler
-      - Hospital
+      - Raid
       - StopCondition
       - Emotion
     Coalition:

@@ -41,7 +41,7 @@ class CoalitionCombat(CoalitionUI, CampaignBase):
                 # Stop clicking BATTLE_STATUS because combat ends
                 status_clicked = False
                 continue
-            # Coalition 20251120 has ship drop
+            # coalition_20251120_cn has ship drops
             if self.handle_get_ship():
                 continue
             if self.handle_battle_status():
@@ -72,7 +72,7 @@ class CoalitionCombat(CoalitionUI, CampaignBase):
             while 1:
                 logger.hr(f'{self.FUNCTION_NAME_BASE}{self.battle_count}', level=2)
                 self.auto_search_combat_execute(
-                    emotion_reduce=self.battle_count == 0 or self.config.Coalition_Fleet == 'single',
+                    emotion_reduce=self.battle_count == 0 or self.is_single_fight,
                     fleet_index=1
                 )
                 self.coalition_combat_re_enter()

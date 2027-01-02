@@ -1,31 +1,32 @@
 from module.base.button import Button
-from module.campaign.assets import EVENT_20260417_PT_ICON, EVENT_20260417_DETAIL, EVENT_20260417_DETAIL_CHECK, EVENT_20260417_DETAIL_WHITE, EVENT_20260417_ENTRANCE
+from module.campaign.assets import EVENT_20260417_DETAIL_CHECK, EVENT_20260417_ENTRANCE, EVENT_20260417_PT_ICON
 from module.campaign.campaign_base import CampaignBase as CampaignBase_
 from module.logger import logger
-from module.ui.page import page_campaign_menu, page_event, page_main_white
+from module.ui.page import page_event, page_main
+from ._page import page_beachside
 
 EVENT_ANIMATION = Button(area=(49, 229, 119, 400), color=(118, 215, 240), button=(49, 229, 119, 400),
                          name='EVENT_ANIMATION')
 
 
 class CampaignBase(CampaignBase_):
+    @property
+    def event_page(self):
+        return page_event if self.config.SERVER == 'tw' else page_beachside
+
     def ui_goto_event(self):
-        if self.appear(EVENT_20260417_PT_ICON, offset=(40, 20)) and self.ui_page_appear(page_event):
-            logger.info('Already at EVENT_20260417')
+        if self.config.SERVER == 'tw':
+            return super().ui_goto_event()
+        return super().ui_goto_event(source=page_main)
+
+    def is_current_event(self):
+        return self.appear(EVENT_20260417_PT_ICON, offset=(40, 20))
+
+    def ui_additional(self):
+        if self.config.SERVER != 'tw' and self.appear(EVENT_20260417_DETAIL_CHECK, offset=(30, 30), interval=3):
+            self.device.click(EVENT_20260417_ENTRANCE)
             return True
-        self.ui_ensure(page_campaign_menu)
-        if self.is_event_entrance_available():
-            if self.config.SERVER == 'tw':
-                self.ui_goto(page_event)
-            else:
-                self.ui_goto_main()
-                if self.ui_page_appear(page_main_white):
-                    self.ui_click(EVENT_20260417_DETAIL_WHITE, check_button=EVENT_20260417_DETAIL_CHECK)
-                else:
-                    self.ui_click(EVENT_20260417_DETAIL, check_button=EVENT_20260417_DETAIL_CHECK)
-                self.ui_click(EVENT_20260417_ENTRANCE, check_button=EVENT_20260417_PT_ICON,
-                              appear_button=EVENT_20260417_DETAIL_CHECK, offset=(40, 20))
-                return True
+        return super().ui_additional()
 
     @staticmethod
     def _campaign_ocr_result_process(result):

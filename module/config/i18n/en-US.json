@@ -82,12 +82,8 @@
       "name": "Raid",
       "help": ""
     },
-    "Hospital": {
-      "name": "Valley Hospital",
-      "help": ""
-    },
     "Coalition": {
-      "name": "The Transfer Student of Veritas Academy",
+      "name": "Coalition Battle Event",
       "help": ""
     },
     "EventShop": {
@@ -123,7 +119,7 @@
       "help": ""
     },
     "CoalitionSp": {
-      "name": "The Transfer Student of Veritas Academy SP",
+      "name": "Coalition Battle Event Daily SP",
       "help": ""
     },
     "Commission": {
@@ -724,13 +720,15 @@
       "name": "Event Name",
       "help": "Automatically selects to the latest event",
       "campaign_main": "campaign_main",
-      "coalition_20230323": "Frostfall",
-      "coalition_20240627": "Welcome to Little Academy",
-      "coalition_20250626": "The Neon City Investigator",
-      "coalition_20251120": "DATE A LANE",
-      "coalition_20260122": "Light & Shadow Fashion Shoot!",
-      "coalition_20260723": "Authentic Horror Story",
-      "coalition_20261124": "The Transfer Student of Veritas Academy",
+      "coalition_20230323_cn": "Frostfall",
+      "coalition_20240328_cn": "From Zero to Hero Rerun",
+      "coalition_20240627_cn": "Welcome to Little Academy",
+      "coalition_20250327_cn": "Letters from Valley Hospital",
+      "coalition_20250626_cn": "The Neon City Investigator",
+      "coalition_20251120_cn": "DATE A LANE",
+      "coalition_20260122_cn": "Light & Shadow Fashion Shoot!",
+      "coalition_20260723_cn": "Authentic Horror Story",
+      "coalition_20261124_cn": "The Transfer Student of Veritas Academy",
       "event_20200227_cn": "Northern Overture",
       "event_20200312_cn": "The Solomon Ranger Rerun",
       "event_20200326_cn": "Microlayer Medley",
@@ -822,18 +820,17 @@
       "event_20261022_cn": "Tempesta and the Corridor of Fog",
       "event_20261203_cn": "Capsule Rerun",
       "event_20261216_cn": "To You My Hero",
-      "raid_20200624": "Air Raid Drills with Essex Rerun",
-      "raid_20210708": "Cross Wave rerun",
-      "raid_20220127": "Mystery Investigation",
-      "raid_20220630": "Angel of Iris",
-      "raid_20221027": "Fight On Royal Maids!(Part 3)",
-      "raid_20230118": "Winter Pathfinder",
-      "raid_20230629": "Reflections of the Oasis",
-      "raid_20240130": "Spring Festive Fiasco",
-      "raid_20240328": "From Zero to Hero Rerun",
-      "raid_20250116": "Spring Fashion Festa",
-      "raid_20260212": "Spring Auction Adventure",
-      "raid_20260827": "The Big Shots Proclamation",
+      "raid_20200624_cn": "Air Raid Drills with Essex Rerun",
+      "raid_20210708_cn": "Cross Wave rerun",
+      "raid_20220127_cn": "Mystery Investigation",
+      "raid_20220630_cn": "Angel of Iris",
+      "raid_20221027_cn": "Fight On Royal Maids!(Part 3)",
+      "raid_20230118_cn": "Winter Pathfinder",
+      "raid_20230629_cn": "Reflections of the Oasis",
+      "raid_20240130_cn": "Spring Festive Fiasco",
+      "raid_20250116_cn": "Spring Fashion Festa",
+      "raid_20260212_cn": "Spring Auction Adventure",
+      "raid_20260827_cn": "The Big Shots Proclamation",
       "war_archives_20180607_cn": "archives Ink Stained Steel Sakura",
       "war_archives_20180726_cn": "archives Iris of Light and Dark",
       "war_archives_20181020_en": "archives Strive Wish and Strategize",
@@ -1311,7 +1308,7 @@
     },
     "PtLimit": {
       "name": "Event PT Limit",
-      "help": "When the total PT reaches the given value, disable all event tasks. 0 means no limit. Cannot trigger instantly when using auto search\nWith this enabled, you only need to enable all the event tasks, and you don't need to count how many times to run"
+      "help": "All events use the same PT limit. When an event reaches the limit, only tasks for that event stop. Set to 0 for no limit. Auto Search may delay the check."
     },
     "TimeLimit": {
       "name": "Event Time Limit",
@@ -1358,14 +1355,6 @@
       "name": "Raid Settings",
       "help": ""
     },
-    "Mode": {
-      "name": "Raid Mode",
-      "help": "",
-      "easy": "Easy",
-      "normal": "Normal",
-      "hard": "Hard",
-      "ex": "EX"
-    },
     "UseTicket": {
       "name": "Use Ticket(s)",
       "help": ""
@@ -1381,32 +1370,14 @@
       "help": "Generally does not need to be modified or re-arranged but can do so if desired\nCan save on oil consumption if less are attacked\nSupports EX difficulty if specified, submarine is force called to increase clearing rate"
     }
   },
-  "Hospital": {
-    "_info": {
-      "name": "Event Settings",
-      "help": ""
-    },
-    "UseRecommendFleet": {
-      "name": "Use Fleet Recommendation",
-      "help": "If turned off, you need to manually prepare fleets of all 15 stages in advance"
-    }
-  },
   "Coalition": {
     "_info": {
-      "name": "Event Settings",
-      "help": "Fleets must be prepared manually in game before running"
-    },
-    "Mode": {
-      "name": "Mode",
-      "help": "SP needs to use event daily SP to run",
-      "easy": "EASY",
-      "normal": "NORMAL",
-      "hard": "HARD",
-      "sp": "SP"
+      "name": "Coalition Battle Settings",
+      "help": ""
     },
     "Fleet": {
       "name": "Fleet",
-      "help": "",
+      "help": "Set up your fleets in the game before starting.",
       "single": "Solo Challenge",
       "multi": "Coalition Battle"
     }

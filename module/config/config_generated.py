@@ -172,17 +172,12 @@ class GeneratedConfig:
     EventDaily_LastStage = 0
 
     # Group `Raid`
-    Raid_Mode = 'hard'  # easy, normal, hard, ex
     Raid_UseTicket = False
 
     # Group `RaidDaily`
     RaidDaily_StageFilter = 'hard > normal > easy'
 
-    # Group `Hospital`
-    Hospital_UseRecommendFleet = True
-
     # Group `Coalition`
-    Coalition_Mode = 'hard'  # easy, normal, hard, sp
     Coalition_Fleet = 'single'  # single, multi
 
     # Group `EventShop`

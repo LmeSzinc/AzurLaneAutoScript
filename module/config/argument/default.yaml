@@ -17,6 +17,12 @@ GemsFarming:
 
 # ==================== Event ====================
 
+Raid:
+  Campaign:
+    Name: hard
+Coalition:
+  Campaign:
+    Name: hard
 EventA:
   EventDaily:
     StageFilter: |-

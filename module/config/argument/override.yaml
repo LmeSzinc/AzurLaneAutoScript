@@ -156,7 +156,6 @@ EventSp:
     AutoSearchMode: sub_standby
 Raid:
   Campaign:
-    Name: dynamic
     Mode: normal
     UseClearMode: true
     UseFleetLock: true
@@ -169,22 +168,6 @@ Raid:
     GetNewShip: false
     ReachLevel: 0
   Emotion:
-    Fleet2Value: 119
-    Fleet2Record: 2020-01-01 00:00:00
-    Fleet2Control: prevent_yellow_face
-    Fleet2Recover: not_in_dormitory
-    Fleet2Oath: false
-Hospital:
-  StopCondition:
-    RunCount: 0
-    MapAchievement: non_stop
-    StageIncrease: false
-    GetNewShip: false
-    ReachLevel: 0
-  Emotion:
-    Fleet1Control: prevent_yellow_face
-    Fleet1Recover: not_in_dormitory
-    Fleet1Oath: false
     Fleet2Value: 119
     Fleet2Record: 2020-01-01 00:00:00
     Fleet2Control: prevent_yellow_face
@@ -221,16 +204,12 @@ Coalition:
     FailureInterval: 30
     ServerUpdate: 00:00
   Campaign:
-    Name: dynamic
     Mode: normal
     UseClearMode: true
     UseFleetLock: true
     UseAutoSearch: false
     Use2xBook: false
     AmbushEvade: true
-  Coalition:
-    Mode:
-      option: [ easy, normal, hard, sp ]
   StopCondition:
     MapAchievement: non_stop
     StageIncrease: false
@@ -255,9 +234,6 @@ CoalitionSp:
     UseAutoSearch: false
     Use2xBook: false
     AmbushEvade: true
-  Coalition:
-    # CoalitionSp hard-codes Mode='sp'
-    Mode: sp
   StopCondition:
     MapAchievement: non_stop
     StageIncrease: false

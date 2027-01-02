@@ -1,19 +1,18 @@
 import cv2
 
+from campaign.coalition_20261124_cn.campaign_base import VeritasUI
 from module.base.decorator import cached_property
 from module.base.timer import Timer
 from module.base.utils import color_similar, get_color
-from module.coalition.ui import CoalitionUI
 from module.eventstory.assets import *
 from module.eventstory.eventstory_base import EventStoryBase
 from module.logger import logger
-from module.ui.page import page_coalition
 
 
-class EventStory20261124(EventStoryBase, CoalitionUI):
+class EventStory20261124(VeritasUI, EventStoryBase):
     def ui_goto_event_story(self):
-        self.ui_goto_coalition()
-        self.coalition_ensure_mode(event='coalition_20261124', mode='story')
+        self.ui_goto_event()
+        self.coalition_ensure_mode(mode='story')
 
         state = 'unknown'
         for _ in range(3):
@@ -30,8 +29,8 @@ class EventStory20261124(EventStoryBase, CoalitionUI):
             if state == 'unknown':
                 # Story page get swiped, can't find story entrance
                 # Reset mode to reset swipe
-                self.coalition_ensure_mode(event='coalition_20261124', mode='battle')
-                self.coalition_ensure_mode(event='coalition_20261124', mode='story')
+                self.coalition_ensure_mode(mode='battle')
+                self.coalition_ensure_mode(mode='story')
                 continue
             else:
                 break
@@ -99,6 +98,6 @@ class EventStory20261124(EventStoryBase, CoalitionUI):
         return False
 
     def combat_expected_end(self):
-        if self.ui_page_appear(page_coalition):
+        if self.ui_page_appear(self.event_page):
             return True
         return False

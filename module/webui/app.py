@@ -40,6 +40,7 @@ from pywebio.pin import pin, pin_on_change
 from pywebio.session import download, go_app, info, local, register_thread, run_js, set_env
 
 import module.webui.lang as lang
+from module.campaign.stage import event_stage_names
 from module.config.config import AzurLaneConfig, Function
 from module.config.deep import deep_get, deep_iter, deep_set
 from module.config.env import IS_ON_PHONE_CLOUD
@@ -343,6 +344,10 @@ class AlasGUI(Frame):
             value = str(value) if isinstance(value, datetime) else value
             # Default value
             output_kwargs["value"] = value
+            if task in ("Raid", "Coalition") and group_name == "Campaign" and arg_name == "Name":
+                folder = deep_get(config, [task, "Campaign", "Event"])
+                if folder and folder.startswith(("raid_", "coalition_")):
+                    output_kwargs["datalist"] = event_stage_names(folder)
             # Options
             options = output_kwargs.pop("option", [])
             server_options = output_kwargs.get(f"option_{server}")

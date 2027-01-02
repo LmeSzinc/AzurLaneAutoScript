@@ -1,8 +1,8 @@
+from module.campaign.stage import map_files
 from module.config.config import TaskEnd
 from module.config.utils import get_server_last_update
 from module.event.base import STAGE_FILTER, EventBase, EventStage
 from module.exception import ScriptEnd, RequestHumanTakeover
-from module.handler.fast_forward import map_files
 from module.logger import logger
 
 
