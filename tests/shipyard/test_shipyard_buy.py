@@ -126,7 +126,7 @@ class TestShipyardBuy:
         assert shipyard.shipyard_run('ibuki', 2)
         shipyard._shipyard_select_ship.assert_called_once_with('ibuki')
         shipyard.device.multi_click.assert_not_called()
-        shipyard._shipyard_buy_confirm.assert_called_once_with(2, 'BP_BUY')
+        shipyard._shipyard_buy_confirm.assert_called_once_with('BP_BUY')
 
     def test_unreadable_quantity_does_not_confirm_or_repeat_purchase(self, shipyard):
         def confirm(text):

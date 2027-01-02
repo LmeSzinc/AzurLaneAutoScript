@@ -255,42 +255,33 @@ class ShipyardUI(UI):
         # FATE help reuses the login announcement's close button at a different position.
         return self.appear_then_click(LOGIN_ANNOUNCE, offset=area_pad((-300, 127, -300, 127), pad=-50), interval=3)
 
-    def _shipyard_buy_confirm(self, selected, text):
-        """Wait for the quantity to reset or for DEV to unlock FATE.
+    def _shipyard_buy_confirm(self, text):
+        """Submit the selection and wait for the quantity to reset or DEV to unlock FATE.
 
         Args:
-            selected (int): Quantity shown before submitting.
             text (str): BP_BUY for a coin purchase, BP_USE for owned blueprints.
         """
         buy = text == 'BP_BUY'
         stage = self._shipyard_get_append()
         button = globals()[f'SHIPYARD_CONFIRM_{stage}']
         confirmed = False
-        stable = Timer(1, count=2)
         for _ in self.loop():
             # The purchase dialog can also match the FATE help close button.
             if buy and self.appear(POPUP_CANCEL, offset=self._popup_offset):
                 if self.handle_popup_confirm(text):
                     confirmed = True
-                stable.clear()
                 continue
             if self._shipyard_handle_fate_help():
-                stable.clear()
                 continue
             if not self._shipyard_in_ui() or self.info_bar_count():
-                stable.clear()
                 continue
 
             unlocked = stage == 'DEV' and self.appear(SHIPYARD_GO_FATE, offset=(20, 20))
             current = None if unlocked else self._shipyard_get_total()[2]
             if (not buy or confirmed) and (unlocked or current == 0):
-                if stable.start().reached():
-                    return
-                continue
-            stable.clear()
-            if not confirmed and current == selected:
-                if self.appear_then_click(button, offset=(20, 20), interval=3):
-                    continue
+                return
+            if not confirmed and current:
+                self.appear_then_click(button, offset=(20, 20), interval=3)
 
     def _shipyard_buy_enter(self, stage):
         """Open the requested enhancement panel if available.

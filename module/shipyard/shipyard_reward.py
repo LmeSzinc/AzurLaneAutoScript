@@ -23,7 +23,7 @@ class RewardShipyard(ShipyardUI):
         selected = self._shipyard_prepare(count)
         if not selected:
             return count
-        self._shipyard_buy_confirm(selected, 'BP_BUY')
+        self._shipyard_buy_confirm('BP_BUY')
         if self._shipyard_bp_rarity == 'DR':
             self.config.ShipyardDr_LastRun = datetime.now().replace(microsecond=0)
         else:
@@ -41,10 +41,9 @@ class RewardShipyard(ShipyardUI):
         if not owned:
             return True
         stage = self._shipyard_get_append()
-        selected = self._shipyard_prepare(owned)
-        if not selected:
+        if not self._shipyard_prepare(owned):
             return False
-        self._shipyard_buy_confirm(selected, 'BP_USE')
+        self._shipyard_buy_confirm('BP_USE')
         # The last owned BP can finish DEV and open FATE.
         return self._shipyard_buy_enter(stage) and self._shipyard_get_bp_count() == 0
 
